@@ -56,9 +56,15 @@
         </div>
         <div class="ba-campo">
             <label>Famílias <span class="ba-muted" style="font-weight:500;">(nenhuma marcada = todas)</span>
-                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" id="ba-limpar-fam" style="margin-left:8px;">Limpar</button></label>
-            <input type="search" class="eui-input" id="ba-busca-fam" placeholder="Buscar família…" style="max-width:320px;">
+                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-limpar="ba-familias" style="margin-left:8px;">Limpar</button></label>
+            <input type="search" class="eui-input" data-busca="ba-familias" placeholder="Buscar família…" style="max-width:320px;">
             <div class="ba-familias" id="ba-familias"><span class="ba-muted">Consulte um período para listar as famílias.</span></div>
+        </div>
+        <div class="ba-campo">
+            <label>Grupos <span class="ba-muted" style="font-weight:500;">(nenhum marcado = todos)</span>
+                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-limpar="ba-grupos" style="margin-left:8px;">Limpar</button></label>
+            <input type="search" class="eui-input" data-busca="ba-grupos" placeholder="Buscar grupo…" style="max-width:320px;">
+            <div class="ba-familias" id="ba-grupos"><span class="ba-muted">Consulte um período para listar os grupos.</span></div>
         </div>
     </div>
 
@@ -73,8 +79,8 @@
     <div class="eui-card" style="padding:0;">
         <div class="ba-table-wrap">
             <table class="erp-table">
-                <thead><tr><th>Data</th><th>Saída</th><th>Código</th><th>Descrição</th><th>Família</th><th class="ba-num">Qtde</th><th>Un.</th><th class="ba-num">Valor</th><th>Depósito</th><th>Retirado por</th></tr></thead>
-                <tbody id="ba-tbody"><tr><td colspan="10" class="ba-empty">Escolha o período e clique em Consultar.</td></tr></tbody>
+                <thead><tr><th>Data</th><th>Saída</th><th>Código</th><th>Descrição</th><th>Família</th><th>Grupo</th><th class="ba-num">Qtde</th><th>Un.</th><th class="ba-num">Valor</th><th>Depósito</th><th>Retirado por</th></tr></thead>
+                <tbody id="ba-tbody"><tr><td colspan="11" class="ba-empty">Escolha o período e clique em Consultar.</td></tr></tbody>
             </table>
         </div>
     </div>
@@ -110,18 +116,23 @@
         $("ba-desde").value = iso(ini); $("ba-ate").value = iso(fim);
     }
 
-    const marcadas = () => [...document.querySelectorAll("#ba-familias input:checked")].map((i) => i.value);
+    // Familia e grupo: listas de marcar independentes; nenhuma marcada = todas.
+    const marcadas = (id) => [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
     const visiveis = () => {
-        const alvo = new Set(marcadas());
-        return (dados ? dados.linhas : []).filter((l) => !alvo.size || alvo.has(l.familia));
+        const fam = new Set(marcadas("ba-familias")), grp = new Set(marcadas("ba-grupos"));
+        return (dados ? dados.linhas : []).filter((l) => (!fam.size || fam.has(l.familia)) && (!grp.size || grp.has(l.grupo)));
     };
 
-    function renderFamilias() {
+    function renderLista(id, campo, valores) {
         const cont = {};
-        dados.linhas.forEach((l) => { cont[l.familia] = (cont[l.familia] || 0) + 1; });
-        $("ba-familias").innerHTML = dados.familias.length
-            ? dados.familias.map((f) => `<label data-fam="${esc(f.toLowerCase())}"><input type="checkbox" value="${esc(f)}"> <span>${esc(f)}</span><span class="qt">${cont[f]}</span></label>`).join("")
+        dados.linhas.forEach((l) => { cont[l[campo]] = (cont[l[campo]] || 0) + 1; });
+        $(id).innerHTML = valores.length
+            ? valores.map((f) => `<label data-fam="${esc(f.toLowerCase())}"><input type="checkbox" value="${esc(f)}"> <span>${esc(f)}</span><span class="qt">${cont[f]}</span></label>`).join("")
             : '<span class="ba-muted">Nenhuma baixa no período.</span>';
+    }
+    function renderFamilias() {
+        renderLista("ba-familias", "familia", dados.familias);
+        renderLista("ba-grupos", "grupo", dados.grupos || []);
     }
 
     function renderTabela() {
@@ -131,22 +142,22 @@
         $("ba-k-valor").textContent = brl(linhas.reduce((s, l) => s + (l.valor || 0), 0));
         $("ba-excel").disabled = !linhas.length;
         if (!linhas.length) {
-            $("ba-tbody").innerHTML = '<tr><td colspan="10" class="ba-empty">Nenhuma baixa avulsa no período/famílias escolhidos.</td></tr>';
+            $("ba-tbody").innerHTML = '<tr><td colspan="11" class="ba-empty">Nenhuma baixa avulsa no período/famílias escolhidos.</td></tr>';
             return;
         }
         const mostrar = linhas.slice(0, MAX_TELA);
         $("ba-tbody").innerHTML = mostrar.map((l) => `<tr>
             <td class="ba-nowrap">${dataBr(l.data)}</td><td>${esc(l.saida)}</td><td class="ba-nowrap">${esc(l.codigo)}</td>
-            <td>${esc(l.descricao)}</td><td>${esc(l.familia)}</td><td class="ba-num">${qtd(l.qtde)}</td><td>${esc(l.unidade)}</td>
+            <td>${esc(l.descricao)}</td><td>${esc(l.familia)}</td><td>${esc(l.grupo)}</td><td class="ba-num">${qtd(l.qtde)}</td><td>${esc(l.unidade)}</td>
             <td class="ba-num">${brl(l.valor)}</td><td class="ba-nowrap">${esc(l.deposito ?? "")}${l.deposito_destino != null ? " → " + esc(l.deposito_destino) : ""}</td>
             <td>${esc(l.retirado_por)}</td></tr>`).join("")
-            + (linhas.length > MAX_TELA ? `<tr><td colspan="10" class="ba-empty">Mostrando ${MAX_TELA.toLocaleString("pt-BR")} de ${linhas.length.toLocaleString("pt-BR")} linhas - baixe o Excel para ver todas.</td></tr>` : "");
+            + (linhas.length > MAX_TELA ? `<tr><td colspan="11" class="ba-empty">Mostrando ${MAX_TELA.toLocaleString("pt-BR")} de ${linhas.length.toLocaleString("pt-BR")} linhas - baixe o Excel para ver todas.</td></tr>` : "");
     }
 
     async function consultar() {
         const desde = $("ba-desde").value, ate = $("ba-ate").value;
         $("ba-consultar").disabled = true;
-        $("ba-tbody").innerHTML = '<tr><td colspan="10" class="ba-empty"><i class="fas fa-spinner fa-spin"></i> Consultando o ERP…</td></tr>';
+        $("ba-tbody").innerHTML = '<tr><td colspan="11" class="ba-empty"><i class="fas fa-spinner fa-spin"></i> Consultando o ERP…</td></tr>';
         try {
             const r = await fetch(`/api/logistica/estoque/baixas-avulsas?desde=${desde}&ate=${ate}`);
             const d = await r.json().catch(() => ({}));
@@ -157,21 +168,25 @@
             renderFamilias(); renderTabela();
         } catch (e) {
             toast(e.message);
-            $("ba-tbody").innerHTML = `<tr><td colspan="10" class="ba-empty">${esc(e.message)}</td></tr>`;
+            $("ba-tbody").innerHTML = `<tr><td colspan="11" class="ba-empty">${esc(e.message)}</td></tr>`;
         } finally { $("ba-consultar").disabled = false; }
     }
 
     document.querySelectorAll("[data-atalho]").forEach((b) => b.addEventListener("click", () => { atalho(b.dataset.atalho); consultar(); }));
     $("ba-consultar").addEventListener("click", consultar);
-    $("ba-familias").addEventListener("change", renderTabela);
-    $("ba-limpar-fam").addEventListener("click", () => { document.querySelectorAll("#ba-familias input").forEach((i) => { i.checked = false; }); renderTabela(); });
-    $("ba-busca-fam").addEventListener("input", (e) => {
-        const t = e.target.value.trim().toLowerCase();
-        document.querySelectorAll("#ba-familias label").forEach((l) => l.classList.toggle("hidden", !!t && !l.dataset.fam.includes(t)));
-    });
+    ["ba-familias", "ba-grupos"].forEach((id) => $(id).addEventListener("change", renderTabela));
+    document.querySelectorAll("[data-limpar]").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll(`#${b.dataset.limpar} input`).forEach((i) => { i.checked = false; });
+        renderTabela();
+    }));
+    document.querySelectorAll("[data-busca]").forEach((inp) => inp.addEventListener("input", () => {
+        const t = inp.value.trim().toLowerCase();
+        document.querySelectorAll(`#${inp.dataset.busca} label`).forEach((l) => l.classList.toggle("hidden", !!t && !l.dataset.fam.includes(t)));
+    }));
     $("ba-excel").addEventListener("click", () => {
         const p = new URLSearchParams({ desde: consultado.desde, ate: consultado.ate });
-        marcadas().forEach((f) => p.append("familia", f));
+        marcadas("ba-familias").forEach((f) => p.append("familia", f));
+        marcadas("ba-grupos").forEach((g) => p.append("grupo", g));
         window.location.href = `/api/logistica/estoque/baixas-avulsas.xlsx?${p}`;
     });
     atalho("mes");

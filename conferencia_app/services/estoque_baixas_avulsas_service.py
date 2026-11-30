@@ -24,6 +24,7 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 LIMITE_LINHAS = 20000
 MAX_DIAS = 731
 SEM_FAMILIA = "(sem família)"
+SEM_GRUPO = "(sem grupo)"
 
 
 def _data(valor, nome: str) -> date:
@@ -67,6 +68,7 @@ def _linha(r: dict) -> dict:
         "codigo": str(r.get("codigo") or "").strip(),
         "descricao": str(r.get("descricao") or "").strip(),
         "familia": str(r.get("familia") or "").strip() or SEM_FAMILIA,
+        "grupo": str(r.get("grupo") or "").strip() or SEM_GRUPO,
         "qtde": qtde,
         "unidade": str(r.get("unidade") or "").strip(),
         "custo_unitario": custo,
@@ -89,22 +91,25 @@ def consultar(desde, ate) -> dict:
     except Exception as exc:  # noqa: BLE001 - integracao nunca derruba a tela
         from flask import current_app
         current_app.logger.warning("baixas_avulsas: falha ao consultar o GRV (%s)", type(exc).__name__)
-        return {**base, "linhas": [], "familias": [], "truncado": False,
+        return {**base, "linhas": [], "familias": [], "grupos": [], "truncado": False,
                 "erro": "Não foi possível consultar o ERP agora. Tente de novo em instantes."}
     linhas = [_linha(r) for r in rows]
     return {**base, "linhas": linhas, "familias": sorted({l["familia"] for l in linhas}),
+            "grupos": sorted({l["grupo"] for l in linhas}),
             "truncado": len(rows) >= LIMITE_LINHAS, "erro": None}
 
 
-def filtrar(linhas: list[dict], familias: list[str] | None) -> list[dict]:
-    alvo = {f for f in (familias or []) if f}
-    return [l for l in linhas if l["familia"] in alvo] if alvo else linhas
+def filtrar(linhas: list[dict], familias: list[str] | None, grupos: list[str] | None = None) -> list[dict]:
+    """Nenhuma marcada = todas (vale para familia e grupo, independentes)."""
+    fam = {f for f in (familias or []) if f}
+    grp = {g for g in (grupos or []) if g}
+    return [l for l in linhas if (not fam or l["familia"] in fam) and (not grp or l["grupo"] in grp)]
 
 
 AZUL = "1B3B6F"
 _COLUNAS = (
     ("Mês", "mes", 10, None), ("Data", "data", 12, "DD/MM/YYYY"), ("Saída", "saida", 10, None),
-    ("Código", "codigo", 16, None), ("Descrição", "descricao", 46, None), ("Família", "familia", 34, None),
+    ("Código", "codigo", 16, None), ("Descrição", "descricao", 46, None), ("Família", "familia", 34, None), ("Grupo", "grupo", 30, None),
     ("Qtde", "qtde", 12, "#,##0.00"), ("Unidade", "unidade", 9, None),
     ("Custo unit. (cadastro)", "custo_unitario", 16, '"R$" #,##0.0000'), ("Valor", "valor", 15, '"R$" #,##0.00'),
     ("Depósito origem", "deposito", 10, "0"), ("Depósito destino", "deposito_destino", 10, "0"),
@@ -120,7 +125,8 @@ def _cabecalho(ws, titulos, linha=1):
         c.alignment = Alignment(vertical="center", wrap_text=True)
 
 
-def exportar_xlsx(linhas: list[dict], desde: str, ate: str, familias: list[str] | None) -> bytes:
+def exportar_xlsx(linhas: list[dict], desde: str, ate: str, familias: list[str] | None,
+                  grupos: list[str] | None = None) -> bytes:
     """Aba de dados como Tabela do Excel (filtro por mes, data, familia em
     cada coluna) + resumo valor por familia x mes."""
     wb = Workbook()
@@ -144,30 +150,33 @@ def exportar_xlsx(linhas: list[dict], desde: str, ate: str, familias: list[str] 
         tabela.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
         ws.add_table(tabela)
 
-    # Resumo: valor por familia (linhas) x mes (colunas).
+    # Resumo: valor por familia + grupo (linhas) x mes (colunas).
     rs = wb.create_sheet("Resumo por família")
     meses = sorted({l["mes"] for l in linhas if l["mes"]})
     soma = defaultdict(float)
     for l in linhas:
-        soma[(l["familia"], l["mes"])] += l["valor"] or 0
-    familias_rel = sorted({l["familia"] for l in linhas})
+        soma[((l["familia"], l["grupo"]), l["mes"])] += l["valor"] or 0
+    chaves = sorted({(l["familia"], l["grupo"]) for l in linhas})
+    filtros = (f" · famílias: {', '.join(familias)}" if familias else "") + (f" · grupos: {', '.join(grupos)}" if grupos else "")
     rs.cell(row=1, column=1, value=f"Baixas avulsas de {date.fromisoformat(desde):%d/%m/%Y} a {date.fromisoformat(ate):%d/%m/%Y}"
-            + (f" · famílias: {', '.join(familias)}" if familias else "")).font = Font(bold=True, size=12)
+            + filtros).font = Font(bold=True, size=12)
     rs.cell(row=2, column=1, value="Valor = quantidade × custo atual do cadastro do produto no ERP.").font = Font(italic=True, color="666666")
-    _cabecalho(rs, ["Família", *meses, "Total"], linha=4)
-    for i, fam in enumerate(familias_rel, start=5):
-        rs.cell(row=i, column=1, value=fam)
-        for j, mes in enumerate(meses, start=2):
-            rs.cell(row=i, column=j, value=round(soma.get((fam, mes), 0), 2)).number_format = '"R$" #,##0.00'
-        rs.cell(row=i, column=len(meses) + 2, value=round(sum(soma.get((fam, m), 0) for m in meses), 2)).number_format = '"R$" #,##0.00'
-    total = 5 + len(familias_rel)
+    _cabecalho(rs, ["Família", "Grupo", *meses, "Total"], linha=4)
+    for i, chave in enumerate(chaves, start=5):
+        rs.cell(row=i, column=1, value=chave[0])
+        rs.cell(row=i, column=2, value=chave[1])
+        for j, mes in enumerate(meses, start=3):
+            rs.cell(row=i, column=j, value=round(soma.get((chave, mes), 0), 2)).number_format = '"R$" #,##0.00'
+        rs.cell(row=i, column=len(meses) + 3, value=round(sum(soma.get((chave, m), 0) for m in meses), 2)).number_format = '"R$" #,##0.00'
+    total = 5 + len(chaves)
     rs.cell(row=total, column=1, value="Total").font = Font(bold=True)
-    for j, mes in enumerate([*meses, None], start=2):
-        v = sum(soma.get((f, mes), 0) for f in familias_rel) if mes else sum(soma.values())
+    for j, mes in enumerate([*meses, None], start=3):
+        v = sum(soma.get((k, mes), 0) for k in chaves) if mes else sum(soma.values())
         c = rs.cell(row=total, column=j, value=round(v, 2))
         c.number_format, c.font = '"R$" #,##0.00', Font(bold=True)
     rs.column_dimensions["A"].width = 40
-    for j in range(2, len(meses) + 3):
+    rs.column_dimensions["B"].width = 32
+    for j in range(3, len(meses) + 4):
         rs.column_dimensions[get_column_letter(j)].width = 15
 
     buf = BytesIO()

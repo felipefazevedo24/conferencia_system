@@ -38,8 +38,9 @@ def api_baixas_avulsas_xlsx():
         return jsonify({"error": str(exc)}), 400
     if dados["erro"]:
         return jsonify({"error": dados["erro"]}), 502
-    familias = request.args.getlist("familia")
-    conteudo = svc.exportar_xlsx(svc.filtrar(dados["linhas"], familias), dados["desde"], dados["ate"], familias)
+    familias, grupos = request.args.getlist("familia"), request.args.getlist("grupo")
+    conteudo = svc.exportar_xlsx(svc.filtrar(dados["linhas"], familias, grupos), dados["desde"], dados["ate"],
+                                 familias, grupos)
     return send_file(BytesIO(conteudo), as_attachment=True,
                      download_name=f"baixas-avulsas-{dados['desde']}-a-{dados['ate']}.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

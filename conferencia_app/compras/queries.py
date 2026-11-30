@@ -2421,6 +2421,7 @@ SELECT h.codigo AS saida,
        TRIM(p.codigo_interno) AS codigo,
        COALESCE(p.nome, '') AS descricao,
        COALESCE(f.nome, '') AS familia,
+       COALESCE(TRIM(g.nome), '') AS grupo,
        COALESCE(i.qtde, 0)::double precision AS qtde,
        COALESCE(NULLIF(TRIM(i.unidade), ''), NULLIF(TRIM(p.unidade), ''), 'UN') AS unidade,
        i.cod_deposito AS deposito,
@@ -2430,6 +2431,8 @@ FROM public.tsaidaax i
 JOIN public.tsaida_e h ON h.cod_empresa = i.cod_empresa AND h.codigo = i.cod_rel
 JOIN public.tproduto p ON p.cod_empresa = i.cod_empresa AND p.codigo = i.cod_produto
 LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.cod_familia
+LEFT JOIN public.tfamgrp g
+  ON g.cod_empresa = p.cod_empresa AND g.cod_familia = p.cod_familia AND g.codigo = p.cod_grupo
 WHERE i.cod_empresa = %(cod_empresa)s
   AND COALESCE(h.estoque_baixado, 0) = 1
   AND COALESCE(h.dt_efetiva, h.data) >= %(desde)s::date
