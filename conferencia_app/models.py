@@ -5491,6 +5491,27 @@ class InventarioGeralDistribuicaoItem(db.Model):
     endereco = db.Column(db.String(120), nullable=False, default="")
 
 
+class InventarioGeralTransferencia(db.Model):
+    """Lista passada do 1o para o 2o conferente: quem fez a primeira contagem
+    nao faz a segunda (30/11/2026). A ultima linha da distribuicao e' a que
+    vale (da' pra trocar o 2o conferente). Tabela a parte pra nao precisar de
+    migration."""
+
+    __tablename__ = "inventario_geral_transferencia"
+
+    id = db.Column(db.Integer, primary_key=True)
+    distribuicao_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_distribuicao.id"), nullable=False, index=True)
+    de = db.Column(db.String(80), nullable=False)
+    para = db.Column(db.String(80), nullable=False, index=True)
+    nao_lidos = db.Column(db.Integer, nullable=False, default=0)  # linhas sem leitura quando transferiu
+    transferido_por = db.Column(db.String(100))
+    transferido_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    distribuicao = db.relationship(
+        "InventarioGeralDistribuicao",
+        backref=db.backref("transferencias", cascade="all, delete-orphan", order_by="InventarioGeralTransferencia.id"))
+
+
 class InventarioGeralResultado(db.Model):
     """Indicadores congelados no encerramento do inventario geral (tela de
     gestao). Base: linhas concluidas (confere / divergencia confirmada);
@@ -5610,6 +5631,68 @@ class InventarioGeralCancelamento(db.Model):
 
     inventario = db.relationship("InventarioGeral",
                                  backref=db.backref("cancelamento", uselist=False, cascade="all, delete-orphan"))
+
+
+class InventarioGeralConfig(db.Model):
+    """Configuracao do inventario geral (chave/valor). Hoje so' a chave
+    "preparacao": ligada, os PROXIMOS inventarios abrem como simulacao."""
+
+    __tablename__ = "inventario_geral_config"
+
+    CHAVE_PREPARACAO = "preparacao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(60), nullable=False, unique=True)
+    valor = db.Column(db.String(200), nullable=False, default="")
+    atualizado_por = db.Column(db.String(100))
+    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
+class InventarioGeralPreparacao(db.Model):
+    """Carimbo de simulacao: o inventario com esta linha nasceu em modo
+    Preparacao e fica assim ate' o fim, mesmo que a chave seja desligada.
+    Nunca grava no ERP e so' avalia o que foi distribuido. Tabela a parte pra
+    nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_preparacao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, unique=True)
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    inventario = db.relationship("InventarioGeral",
+                                 backref=db.backref("preparacao", uselist=False, cascade="all, delete-orphan"))
+
+
+class InventarioGeralEvento(db.Model):
+    """O que a leitura sozinha nao guarda, gravado so' na Preparacao: entrada
+    na contagem, tentativa com erro, leitura excluida (com a hora original),
+    fechamento de rodada, queda de rede e saldo que mudou no ERP durante a
+    simulacao. E' a base das metricas de tempo e retrabalho."""
+
+    __tablename__ = "inventario_geral_evento"
+
+    ENTRADA = "entrada"
+    ERRO = "erro"
+    EXCLUSAO = "exclusao"
+    RODADA = "rodada"          # rodada encerrada (campo rodada: 2 ou 3)
+    TRANSFERENCIA = "transferencia"
+    REDE = "rede"              # quantidade = tentativas que nao chegaram ao servidor
+    MOVIMENTO = "movimento"    # saldo do ERP mudou (codigo = cod_produto, quantidade = saldo novo)
+    MOVIMENTO_OK = "movimento_ok"        # conferencia de movimento feita
+    MOVIMENTO_FALHOU = "movimento_falhou"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    tipo = db.Column(db.String(20), nullable=False, index=True)
+    usuario = db.Column(db.String(100))
+    em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    codigo = db.Column(db.String(60))
+    local = db.Column(db.String(80))
+    quantidade = db.Column(db.Float)
+    rodada = db.Column(db.Integer)
+    lido_em = db.Column(db.DateTime)  # exclusao: quando a leitura apagada tinha sido feita
+    detalhe = db.Column(db.String(300))
 
 
 class InventarioCiclicoDistribuicao(db.Model):

@@ -8,11 +8,16 @@
     do item e' a soma dos locais (o ERP nao tem saldo por local). A 2a e' uma
     varredura livre; o gestor encerra e o que nao bateu vai pra 3a, dirigida
     aos locais onde o item foi lido (21/10/2026).
-      2a = 1a           -> Confere com o sistema
-      2a != 1a          -> pede a 3a
-      3a = 1a           -> Confere com o sistema (a 2a e' ignorada)
-      3a = 2a (!= 1a)   -> Divergencia confirmada (vale o contado)
-      nenhuma bate      -> Sem correspondencia -> "limpar e recontar"
+    Desde 30/11/2026 TODO item e' contado por duas pessoas (2a e 3a), mesmo
+    que a 2a bata com o sistema:
+      3a = 2a = 1a         -> Confere com o sistema
+      3a = 2a (!= 1a)      -> Divergencia confirmada (vale o contado)
+      3a != 2a, uma = 1a   -> Confere com o sistema
+      nenhuma bate         -> Sem correspondencia -> "limpar e recontar"
+  - Transferencia: o gestor passa a lista do 1o para o 2o conferente quando a
+    primeira contagem dela termina; isso encerra a 2a das linhas da lista. Codigo
+    que tambem esta' em outra lista so' encerra quando a ultima for transferida
+    (a contagem e' a soma dos enderecos).
   - Lido no fisico sem saldo no sistema: entra na hora com 1a contagem = 0.
   - Sem fluxo de gestor/Finance: finalizado, o resultado vai pro CPS pela
     API (/simular e depois /aplicar), e o retorno fica registrado.
@@ -23,6 +28,7 @@ import json
 import re
 from datetime import datetime
 
+from flask import current_app
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import contains_eager, selectinload
 
@@ -42,6 +48,10 @@ from ..models import InventarioGeralDistribuicao as Distribuicao
 from ..models import InventarioGeralDistribuicaoItem as DistItem
 from ..models import InventarioGeralRetratoErp as RetratoErp
 from ..models import InventarioGeralRetratoGrv as RetratoGrv
+from ..models import InventarioGeralConfig as Config
+from ..models import InventarioGeralEvento as Evento
+from ..models import InventarioGeralPreparacao as Preparacao
+from ..models import InventarioGeralTransferencia as Transferencia
 from ..models import EstoqueGrvEspelho as EspelhoLinha, EstoqueGrvEspelhoSync as EspelhoSync
 from . import erp_estoque_service as erp
 from . import estoque_espelho_service as espelho
@@ -89,13 +99,15 @@ def inventario_ativo() -> Inventario | None:
 
 
 def numeros() -> dict[int, str]:
-    """IG-AAAA-NNNN pela ordem de abertura no ano. Calculado, nao gravado:
-    inventario geral nao se exclui, entao a sequencia nao muda."""
+    """IG-AAAA-NNNN pela ordem de abertura no ano (simulacao: PREP-AAAA-NNNN,
+    sequencia propria). Calculado, nao gravado: inventario geral nao se
+    exclui, entao a sequencia nao muda."""
     resultado, por_ano = {}, {}
+    simulacoes = {i for (i,) in db.session.query(Preparacao.inventario_id)}
     for inv_id, aberto_em in db.session.query(Inventario.id, Inventario.aberto_em).order_by(Inventario.id):
-        ano = (aberto_em or datetime.now()).year
-        por_ano[ano] = por_ano.get(ano, 0) + 1
-        resultado[inv_id] = f"IG-{ano}-{por_ano[ano]:04d}"
+        chave = ("PREP" if inv_id in simulacoes else "IG", (aberto_em or datetime.now()).year)
+        por_ano[chave] = por_ano.get(chave, 0) + 1
+        resultado[inv_id] = f"{chave[0]}-{chave[1]}-{por_ano[chave]:04d}"
     return resultado
 
 
@@ -115,13 +127,88 @@ def numero_confere(inv: Inventario, digitado) -> bool:
     return digitado.isdigit() and int(digitado) == int(certo.rsplit("-", 1)[-1])
 
 
-def abrir(usuario: str, descricao: str = "") -> Inventario:
+# ── Modo Preparacao (simulacao com o time, 30/11/2026) ──────────────────
+def preparacao_ligada() -> bool:
+    cfg = Config.query.filter_by(chave=Config.CHAVE_PREPARACAO).first()
+    return bool(cfg and cfg.valor == "1")
+
+
+def ligar_preparacao(ligar: bool, usuario: str) -> bool:
+    cfg = Config.query.filter_by(chave=Config.CHAVE_PREPARACAO).first()
+    if not cfg:
+        cfg = Config(chave=Config.CHAVE_PREPARACAO)
+        db.session.add(cfg)
+    cfg.valor, cfg.atualizado_por, cfg.atualizado_em = ("1" if ligar else "0"), usuario, agora_br()
+    db.session.commit()
+    return bool(ligar)
+
+
+def eh_preparacao(inv: Inventario) -> bool:
+    return inv.preparacao is not None
+
+
+def registrar_evento(inv: Inventario | None, tipo: str, usuario: str | None, **campos) -> None:
+    """So' na Preparacao. Metrica nunca pode derrubar a contagem: se a
+    gravacao falhar, segue sem ela. Comita - chame fora de transacao aberta."""
+    if not inv or not eh_preparacao(inv):
+        return
+    for campo, limite in (("codigo", 60), ("local", 80), ("detalhe", 300)):
+        if campos.get(campo) is not None:
+            campos[campo] = _txt(campos[campo])[:limite]
+    try:
+        db.session.add(Evento(inventario_id=inv.id, tipo=tipo, usuario=usuario, em=agora_br(), **campos))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.warning("Inventario geral: evento de preparacao nao gravado", exc_info=True)
+
+
+def filtro_escopo(inv: Inventario) -> list:
+    """Condicoes de Item que valem no inventario. Oficial: todos. Preparacao:
+    so' os codigos distribuidos (sem distribuicao nenhuma, so' o que foi
+    lido) - senao o que ninguem foi contar viraria zero/divergencia."""
+    if not eh_preparacao(inv):
+        return []
+    distribuidos = (db.session.query(db.func.upper(DistItem.codigo)).join(Distribuicao)
+                    .filter(Distribuicao.inventario_id == inv.id, Distribuicao.cancelado_em.is_(None)))
+    if distribuidos.first():
+        return [db.func.upper(Item.codigo_interno).in_(distribuidos)]
+    return [Item.id.in_(db.session.query(Leitura.item_id).filter(Leitura.inventario_id == inv.id))]
+
+
+def _conferir_movimento(inv: Inventario, usuario: str) -> None:
+    """Na simulacao a fabrica nao para: compara o saldo do ERP agora com o da
+    abertura e marca o que andou (some da acuracidade 'sem movimento')."""
+    try:
+        antes = {p.cod_produto: p.qtde_total for p in Produto.query.filter_by(inventario_id=inv.id)}
+        no_escopo = {c for (c,) in db.session.query(Item.cod_produto).filter(Item.inventario_id == inv.id, *filtro_escopo(inv))}
+        agora = {int(p["cod_produto"]): float(p.get("qtde_total") or 0) for p in cps.listar_deposito()}
+        momento = agora_br()
+        for cod in sorted(no_escopo):
+            if cod in antes and not _igual(antes[cod], agora.get(cod, 0.0)):
+                db.session.add(Evento(inventario_id=inv.id, tipo=Evento.MOVIMENTO, usuario=usuario, em=momento,
+                                      codigo=str(cod), quantidade=agora.get(cod, 0.0)))
+        db.session.add(Evento(inventario_id=inv.id, tipo=Evento.MOVIMENTO_OK, usuario=usuario, em=momento))
+        db.session.commit()
+    except Exception as exc:  # ERP fora nao impede de encerrar a rodada
+        db.session.rollback()
+        registrar_evento(inv, Evento.MOVIMENTO_FALHOU, usuario, detalhe=str(exc))
+
+
+def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None) -> Inventario:
+    """preparacao: o modo que a pessoa viu na tela ao confirmar. Se a chave
+    mudou no meio, recusa - senao um oficial abriria como teste (ou o contrario)."""
     if inventario_ativo():
         raise ValueError("Já existe um inventário geral em andamento - encerre ou cancele antes de abrir outro.")
+    modo = preparacao_ligada()
+    if preparacao is not None and bool(preparacao) != modo:
+        raise ValueError("O modo Preparação mudou enquanto você abria o inventário. Recarregue a página e tente de novo.")
     produtos = cps.listar_deposito()
     inv = Inventario(descricao=_txt(descricao)[:160] or None, aberto_por=usuario, aberto_em=agora_br())
     db.session.add(inv)
     db.session.flush()
+    if modo:
+        db.session.add(Preparacao(inventario_id=inv.id))
     for p in produtos:
         cod = int(p["cod_produto"])
         base = {
@@ -301,12 +388,35 @@ def _nova_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str
         db.session.add(item)
         db.session.flush()
     rodada = _rodada_do_item(item)
+    if not item.recontagens:
+        _exigir_vez(inv, item, rodada, local, usuario)
     if rodada == 3 and any(l.lido_por.upper() == (usuario or "").upper() for l in _leituras(item, 2)):
         raise ValueError("A 3ª contagem deste item precisa ser feita por outra pessoa (você leu na 2ª).")
     leitura = Leitura(inventario_id=inv.id, item=item, rodada=rodada, recontagem=item.recontagens or 0,
                       local=local, quantidade=qtde, lido_por=usuario, lido_em=agora_br())
     db.session.add(leitura)
     return leitura
+
+
+def _exigir_vez(inv: Inventario, item: Item, rodada: int, local: str, usuario: str) -> None:
+    """Regras da lista transferida. Na recontagem (depois de sem
+    correspondencia) nao valem: ali so' conta quem leu a 2a."""
+    codigo, usuario = _txt(item.codigo_interno).upper(), _txt(usuario).upper()
+    transferidas = [d for d in _listas_do_codigo(inv, codigo) if d.transferencias]
+    if not transferidas:
+        return
+    if rodada == 3:
+        if any(d.conferente.upper() == usuario for d in transferidas):
+            raise ValueError("Você fez a primeira contagem desta lista - a segunda é de outra pessoa.")
+        return
+    # 2a ainda aberta: o codigo esta' tambem em outra lista que nao terminou.
+    abertas = [d for d in _listas_do_codigo(inv, codigo) if not d.transferencias]
+    if not abertas or any(d.conferente.upper() == usuario for d in abertas):
+        return
+    ja_contado = any(_chave(l.codigo, l.endereco) == (codigo, local) for d in transferidas for l in d.itens)
+    if ja_contado or any(d.transferencias[-1].para.upper() == usuario for d in transferidas):
+        raise ValueError(f"A primeira contagem deste item ainda está com {', '.join(sorted({d.conferente for d in abertas}))}. "
+                         "Conte depois que a lista for transferida.")
 
 
 def excluir_leitura(leitura: Leitura, usuario: str, gestor: bool = False) -> None:
@@ -320,32 +430,31 @@ def excluir_leitura(leitura: Leitura, usuario: str, gestor: bool = False) -> Non
                    or (leitura.rodada == 3 and item.status == Item.STATUS_AGUARDA_3A)))
     if not aberta:
         raise ValueError("A contagem desta leitura já foi encerrada - não dá mais para excluir.")
+    if eh_preparacao(item.inventario):  # o registro some daqui: guarda pra metrica de retrabalho
+        db.session.add(Evento(inventario_id=item.inventario_id, tipo=Evento.EXCLUSAO, usuario=usuario, em=agora_br(),
+                              codigo=item.codigo_interno, local=leitura.local, quantidade=leitura.quantidade,
+                              rodada=leitura.rodada, lido_em=leitura.lido_em, detalhe=leitura.lido_por))
     db.session.delete(leitura)
     db.session.commit()
 
 
 def encerrar_rodada(inv: Inventario, rodada: int, usuario: str) -> dict:
     """Gestor fecha a 2a ou a 3a: soma as leituras de todos os locais e aplica
-    a regra. Item sem leitura na rodada conta como 0 (nao achado)."""
+    a regra. Item sem leitura na rodada conta como 0 (nao achado). Na
+    Preparacao, so' as linhas do escopo (ver filtro_escopo)."""
     _exigir_aberto(inv)
     agora = agora_br()
     apurados = {}
     if rodada == 2:
-        for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE):
-            leituras = _leituras(item, 2)
-            item.contagem2 = round(sum(l.quantidade for l in leituras), 6)
-            item.contagem2_por, item.contagem2_em = _leitores(leituras) or None, agora
-            if _igual(item.contagem2, item.qtde_sistema):
-                item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
-            else:
-                item.status = Item.STATUS_AGUARDA_3A
+        for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE, so_escopo=True):
+            _fechar_2a(item, agora)  # sempre vai pra 3a: duas pessoas contam todo item
             apurados[item.status] = apurados.get(item.status, 0) + 1
     elif rodada == 3:
-        for item in _itens_com_leituras(inv, Item.STATUS_AGUARDA_3A):
+        for item in _itens_com_leituras(inv, Item.STATUS_AGUARDA_3A, so_escopo=True):
             leituras = _leituras(item, 3)
             item.contagem3 = round(sum(l.quantidade for l in leituras), 6)
             item.contagem3_por, item.contagem3_em = _leitores(leituras) or None, agora
-            if _igual(item.contagem3, item.qtde_sistema):
+            if _igual(item.contagem3, item.qtde_sistema) or _igual(item.contagem2, item.qtde_sistema):
                 item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
             elif _igual(item.contagem3, item.contagem2):
                 item.status, item.qtde_final = Item.STATUS_DIVERGENCIA, item.contagem3
@@ -357,7 +466,17 @@ def encerrar_rodada(inv: Inventario, rodada: int, usuario: str) -> dict:
     if not apurados:
         raise ValueError(f"Não há item na {rodada}ª contagem para encerrar.")
     db.session.commit()
+    if eh_preparacao(inv):
+        registrar_evento(inv, Evento.RODADA, usuario, rodada=rodada)
+        _conferir_movimento(inv, usuario)
     return apurados
+
+
+def _fechar_2a(item: Item, agora: datetime) -> None:
+    leituras = _leituras(item, 2)
+    item.contagem2 = round(sum(l.quantidade for l in leituras), 6)
+    item.contagem2_por, item.contagem2_em = _leitores(leituras) or None, agora
+    item.status = Item.STATUS_AGUARDA_3A
 
 
 def recontar(item: Item, usuario: str) -> Item:
@@ -385,17 +504,20 @@ def locais_anteriores(item: Item) -> list[str]:
     return sorted({l.local for l in leituras})
 
 
-def _itens_com_leituras(inv: Inventario, status: str | None = None) -> list[Item]:
+def _itens_com_leituras(inv: Inventario, status: str | None = None, so_escopo: bool = False) -> list[Item]:
     """Linhas com as leituras carregadas de uma vez: item a item eram
     milhares de consultas e a tela levava segundos no MySQL."""
     q = Item.query.filter(Item.inventario_id == inv.id).options(selectinload(Item.leituras))
+    if so_escopo:
+        q = q.filter(*filtro_escopo(inv))
     if status:
         q = q.filter(Item.status == status)
     return q.order_by(Item.id).all()
 
 
 def itens_com_leituras(inv: Inventario) -> list[Item]:
-    return _itens_com_leituras(inv)
+    """Linhas da tela e do Excel (na Preparacao, so' as da simulacao)."""
+    return _itens_com_leituras(inv, so_escopo=True)
 
 
 def _leitura_da_rodada_atual():
@@ -411,14 +533,14 @@ def resumo(inv: Inventario) -> dict:
     contagem = {s: 0 for s in (Item.STATUS_PENDENTE, Item.STATUS_AGUARDA_3A, Item.STATUS_CONFERE,
                                Item.STATUS_DIVERGENCIA, Item.STATUS_SEM_CORRESPONDENCIA)}
     for status, n in (db.session.query(Item.status, db.func.count(Item.id))
-                      .filter(Item.inventario_id == inv.id).group_by(Item.status)):
+                      .filter(Item.inventario_id == inv.id, *filtro_escopo(inv)).group_by(Item.status)):
         contagem[status] = n
     contagem["total"] = sum(contagem.values())
     contagem["abertos"] = contagem[Item.STATUS_PENDENTE] + contagem[Item.STATUS_AGUARDA_3A] + contagem[Item.STATUS_SEM_CORRESPONDENCIA]
     # Linhas da 2a/3a em andamento que ja tem alguma leitura (andamento da rodada).
     lidas = dict(db.session.query(Leitura.rodada, db.func.count(db.distinct(Leitura.item_id)))
                  .join(Item, Leitura.item_id == Item.id)
-                 .filter(Leitura.inventario_id == inv.id, _leitura_da_rodada_atual())
+                 .filter(Leitura.inventario_id == inv.id, _leitura_da_rodada_atual(), *filtro_escopo(inv))
                  .group_by(Leitura.rodada).all())
     contagem["lidas_2a"], contagem["lidas_3a"] = lidas.get(2, 0), lidas.get(3, 0)
     return contagem
@@ -430,11 +552,36 @@ def foto_em(inv: Inventario) -> datetime | None:
 
 
 def dirigidos(inv: Inventario) -> list[Item]:
-    """Linhas que voltaram pra contar: 3a contagem ou recontagem."""
-    return (Item.query.filter(Item.inventario_id == inv.id,
+    """Linhas pra segunda contagem ou recontagem que nao estao na lista de
+    ninguem. Item de lista transferida fica so' com o 2o conferente (todos
+    verem o mesmo item fazia duas pessoas somarem), a nao ser que ele nao
+    possa contar por ter lido na primeira."""
+    itens = (Item.query.filter(Item.inventario_id == inv.id,
                               or_(Item.status == Item.STATUS_AGUARDA_3A,
                                   and_(Item.status == Item.STATUS_PENDENTE, Item.recontagens > 0)))
             .options(selectinload(Item.leituras)).order_by(Item.id).all())
+    transferidas, leitores = _transferidas_por_codigo(distribuicoes(inv)), _leitores_2a(inv)
+
+    def com_dono(item: Item) -> bool:
+        codigo = _txt(item.codigo_interno).upper()
+        if item.recontagens or codigo not in transferidas:
+            return False
+        nao_podem = _nao_podem_contar_2a_vez(codigo, leitores, transferidas)
+        return any(com_quem(d).upper() not in nao_podem for d in transferidas[codigo])
+
+    return [i for i in itens if not com_dono(i)]
+
+
+def pode_contar_2a_vez(inv: Inventario, usuario: str):
+    """Funcao item -> bool: se o usuario pode fazer a segunda contagem dele."""
+    usuario, transferidas = _txt(usuario).upper(), _transferidas_por_codigo(distribuicoes(inv))
+
+    def pode(item: Item) -> bool:
+        if any(l.lido_por.upper() == usuario for l in _leituras(item, 2)):
+            return False
+        return bool(item.recontagens) or not any(
+            d.conferente.upper() == usuario for d in transferidas.get(_txt(item.codigo_interno).upper(), []))
+    return pode
 
 
 def minhas_leituras(inv: Inventario, usuario: str) -> list[Leitura]:
@@ -466,7 +613,10 @@ def _payloads(inv: Inventario, inconsistentes: set[int], operador: str, rodada: 
     sem reler o ERP. Produto ja' gravado no ERP (rodada anterior) nao vai de
     novo. Devolve (payloads, recusados_pelo_sync)."""
     por_produto: dict[int, list[Item]] = {}
-    for item in inv.itens:
+    # Simulacao: so' o que foi contado de verdade (o resto do estoque nao esta' nela).
+    itens_envio = ([i for i in _itens_com_leituras(inv, so_escopo=True) if i.qtde_final is not None]
+                   if eh_preparacao(inv) else inv.itens)
+    for item in itens_envio:
         if item.cod_produto not in (ja_aplicados or set()):
             por_produto.setdefault(item.cod_produto, []).append(item)
     linhas, recusados = [], []
@@ -611,6 +761,8 @@ def simular_envio(inv: Inventario, usuario: str) -> dict:
 def aplicar_envio(inv: Inventario, usuario: str) -> dict:
     """Grava no CPS reenviando EXATAMENTE os payloads simulados por ultimo
     (mesma referencia e versao - se cair no meio, repetir nao duplica)."""
+    if eh_preparacao(inv):
+        raise ValueError("Inventário de Preparação não grava no ERP.")
     if inv.status != Inventario.STATUS_FINALIZADO:
         raise ValueError("Só dá pra aplicar um inventário finalizado e ainda não enviado.")
     lotes = envios_da_rodada(inv)
@@ -655,7 +807,7 @@ def encerrar(inv: Inventario, usuario: str) -> Resultado:
     if inv.status in FECHADOS:
         raise ValueError(f"Este inventário já está {inv.status.lower()}.")
     estoque = _custos_erp()
-    concluidas = [i for i in inv.itens if i.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)]
+    concluidas = [i for i in _itens_com_leituras(inv, so_escopo=True) if i.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)]
     custos, inicial, final, dif_abs, sem_custo = {}, 0.0, 0.0, 0.0, 0
     for item in concluidas:
         codigo = (item.codigo_interno or "").upper()
@@ -672,7 +824,7 @@ def encerrar(inv: Inventario, usuario: str) -> Resultado:
     resultado = Resultado(
         inventario_id=inv.id, encerrado_em=agora_br(), encerrado_por=usuario,
         enviado_ao_erp=inv.status == Inventario.STATUS_ENVIADO,
-        linhas_total=len(inv.itens), linhas_contadas=len(concluidas), linhas_conferem=conferem,
+        linhas_total=len(_itens_com_leituras(inv, so_escopo=True)), linhas_contadas=len(concluidas), linhas_conferem=conferem,
         linhas_sem_custo=sem_custo, financeiro_inicial=round(inicial, 2), financeiro_final=round(final, 2),
         diferenca_absoluta=round(dif_abs, 2),
         acuracidade_itens=round(conferem / len(concluidas) * 100, 2) if concluidas else None,
@@ -780,10 +932,71 @@ def distribuir(inv: Inventario, criterio, familia, grupo, codigos_texto, enderec
     return {"distribuicao": dist, "total": len(novas), "fora": len(escolhidas) - len(novas)}
 
 
+def _listas_do_codigo(inv: Inventario, codigo: str) -> list[Distribuicao]:
+    ids = db.session.query(DistItem.distribuicao_id).filter(db.func.upper(DistItem.codigo) == codigo)
+    return Distribuicao.query.filter(Distribuicao.inventario_id == inv.id, Distribuicao.cancelado_em.is_(None),
+                                     Distribuicao.id.in_(ids)).all()
+
+
+def codigos_na_primeira(inv: Inventario) -> set[str]:
+    """Codigos com alguma lista que ainda nao foi transferida."""
+    return {_txt(l.codigo).upper() for d in distribuicoes(inv) if not d.cancelado_em and not d.transferencias
+            for l in d.itens}
+
+
+def previa_transferencia(dist: Distribuicao, para: str) -> dict:
+    """O que o gestor precisa saber antes: linhas sem leitura e itens que o
+    2o conferente nao pode contar porque ja leu na primeira."""
+    inv, para = dist.inventario, _txt(para).upper()
+    codigos = {_txt(l.codigo).upper() for l in dist.itens}
+    lidos = {} if dist.transferencias else locais_lidos(inv)
+    nao_lidos = 0 if dist.transferencias else sum(1 for l in dist.itens if not linha_lida(l, lidos))
+    ja_leu = {_txt(c).upper() for (c,) in (
+        db.session.query(Item.codigo_interno).join(Leitura, Leitura.item_id == Item.id)
+        .filter(Leitura.inventario_id == inv.id, Leitura.rodada == 2, Leitura.recontagem == Item.recontagens,
+                db.func.upper(Leitura.lido_por) == para).distinct())} & codigos
+    return {"nao_lidos": nao_lidos, "ja_leu": sorted(ja_leu)}
+
+
+def transferir(dist: Distribuicao, para: str, usuario: str) -> Transferencia:
+    """Fim da primeira contagem da lista: passa para o 2o conferente. Encerra
+    a 2a dos codigos que nao estao em nenhuma outra lista em andamento. Lista
+    ja transferida: so' troca o 2o conferente."""
+    inv, para = dist.inventario, _txt(para)
+    _exigir_aberto(inv)
+    if dist.cancelado_em:
+        raise ValueError("Distribuição cancelada - não dá para transferir.")
+    if not para:
+        raise ValueError("Escolha o 2º conferente.")
+    if para.upper() == dist.conferente.upper():
+        raise ValueError(f"{dist.conferente} fez a primeira contagem - escolha outra pessoa para a segunda.")
+    if dist.transferencias and dist.transferencias[-1].para.upper() == para.upper():
+        raise ValueError(f"A lista já está com {para}.")
+    primeira_vez, agora = not dist.transferencias, agora_br()
+    transferencia = Transferencia(
+        de=dist.transferencias[-1].para if dist.transferencias else dist.conferente, para=para,
+        nao_lidos=previa_transferencia(dist, para)["nao_lidos"], transferido_por=usuario, transferido_em=agora)
+    dist.transferencias.append(transferencia)
+    db.session.flush()
+    if primeira_vez:
+        fechar = {_txt(l.codigo).upper() for l in dist.itens} - codigos_na_primeira(inv)
+        for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE):
+            if not item.recontagens and _txt(item.codigo_interno).upper() in fechar:
+                _fechar_2a(item, agora)
+    db.session.commit()
+    return transferencia
+
+
+def com_quem(dist: Distribuicao) -> str:
+    return dist.transferencias[-1].para if dist.transferencias else dist.conferente
+
+
 def cancelar_distribuicao(dist: Distribuicao, usuario: str) -> None:
     """As linhas saem da lista do conferente e podem ser distribuidas de novo.
     Leitura ja feita nao muda."""
     _exigir_aberto(dist.inventario)
+    if dist.transferencias:
+        raise ValueError("A lista já foi transferida - a primeira contagem dela está encerrada. Troque o 2º conferente, se precisar.")
     if dist.cancelado_em:
         raise ValueError("Distribuição já cancelada.")
     dist.cancelado_em, dist.cancelado_por = agora_br(), usuario
@@ -791,7 +1004,8 @@ def cancelar_distribuicao(dist: Distribuicao, usuario: str) -> None:
 
 
 def distribuicoes(inv: Inventario) -> list[Distribuicao]:
-    return (Distribuicao.query.filter_by(inventario_id=inv.id).options(selectinload(Distribuicao.itens))
+    return (Distribuicao.query.filter_by(inventario_id=inv.id)
+            .options(selectinload(Distribuicao.itens), selectinload(Distribuicao.transferencias))
             .order_by(Distribuicao.id.desc()).all())
 
 
@@ -801,17 +1015,35 @@ def numeros_distribuicao(inv: Inventario) -> dict[int, str]:
     return {i: f"D{n:02d}" for n, i in enumerate(ids, start=1)}
 
 
-def locais_lidos(inv: Inventario, usuario: str | None = None) -> dict[str, set[str]]:
-    """{codigo: {locais}} com leitura no inventario (de todos ou so' do usuario)."""
+def locais_lidos(inv: Inventario, usuario: str | None = None, desde: datetime | None = None,
+                 ate: datetime | None = None) -> dict[str, set[str]]:
+    """{codigo: {locais}} com leitura no inventario (de todos ou so' do
+    usuario). desde/ate: antes ou depois da transferencia da lista."""
     q = (db.session.query(Item.codigo_interno, Leitura.local)
          .join(Leitura, Leitura.item_id == Item.id)
          .filter(Leitura.inventario_id == inv.id))
     if usuario:
         q = q.filter(db.func.upper(Leitura.lido_por) == usuario.upper())
+    if desde:
+        q = q.filter(Leitura.lido_em >= desde)
+    if ate:
+        q = q.filter(Leitura.lido_em < ate)
     lidos: dict[str, set[str]] = {}
     for codigo, local in q.distinct():
         lidos.setdefault(_txt(codigo).upper(), set()).add(_txt(local).upper())
     return lidos
+
+
+def codigos_encerrados(inv: Inventario) -> set[str]:
+    """Codigos sem nenhuma linha esperando a 2a contagem (da lista do
+    conferente, nao da' mais pra ler; 3a e recontagem vao por "Contar de novo")."""
+    encerrado: dict[str, bool] = {}
+    for codigo, status, recontagens in (db.session.query(Item.codigo_interno, Item.status, Item.recontagens)
+                                        .filter(Item.inventario_id == inv.id)):
+        chave = _txt(codigo).upper()
+        pendente = status == Item.STATUS_PENDENTE and not recontagens
+        encerrado[chave] = encerrado.get(chave, True) and not pendente
+    return {c for c, fim in encerrado.items() if fim}
 
 
 def linha_lida(linha: DistItem, lidos: dict[str, set[str]]) -> bool:
@@ -820,8 +1052,58 @@ def linha_lida(linha: DistItem, lidos: dict[str, set[str]]) -> bool:
     return bool(locais) and (not linha.endereco or _txt(linha.endereco).upper() in locais)
 
 
-def minha_lista(inv: Inventario, usuario: str) -> list[DistItem]:
-    return (DistItem.query.join(Distribuicao)
-            .filter(Distribuicao.inventario_id == inv.id, Distribuicao.cancelado_em.is_(None),
-                    db.func.upper(Distribuicao.conferente) == (usuario or "").upper())
-            .order_by(DistItem.endereco, DistItem.codigo).all())
+def lidos_da_lista(inv: Inventario, dist: Distribuicao, usuario: str | None = None) -> dict[str, set[str]]:
+    """Leituras da fase em que a lista esta' (a segunda conta so' as de depois da transferencia)."""
+    return locais_lidos(inv, usuario, desde=dist.transferencias[0].transferido_em if dist.transferencias else None)
+
+
+def _leitores_2a(inv: Inventario) -> dict[str, set[str]]:
+    """{codigo: {quem leu na 2a que vale}}."""
+    leitores: dict[str, set[str]] = {}
+    for codigo, por in (db.session.query(Item.codigo_interno, Leitura.lido_por).join(Leitura, Leitura.item_id == Item.id)
+                        .filter(Leitura.inventario_id == inv.id, Leitura.rodada == 2, Leitura.recontagem == Item.recontagens)
+                        .distinct()):
+        leitores.setdefault(_txt(codigo).upper(), set()).add(_txt(por).upper())
+    return leitores
+
+
+def _transferidas_por_codigo(dists: list[Distribuicao]) -> dict[str, list[Distribuicao]]:
+    por_codigo: dict[str, list[Distribuicao]] = {}
+    for d in dists:
+        if d.transferencias and not d.cancelado_em:
+            for codigo in {_txt(l.codigo).upper() for l in d.itens}:
+                por_codigo.setdefault(codigo, []).append(d)
+    return por_codigo
+
+
+def _nao_podem_contar_2a_vez(codigo: str, leitores: dict, transferidas: dict) -> set[str]:
+    return leitores.get(codigo, set()) | {d.conferente.upper() for d in transferidas.get(codigo, [])}
+
+
+def minha_lista(inv: Inventario, usuario: str) -> list[dict]:
+    """Linhas das listas que estao comigo: na primeira contagem (as que recebi)
+    ou na segunda (as que o gestor transferiu pra mim). So' as minhas
+    leituras marcam como lida (contagem cega)."""
+    usuario = _txt(usuario).upper()
+    dists = [d for d in distribuicoes(inv) if not d.cancelado_em]
+    primeira = {_txt(l.codigo).upper() for d in dists if not d.transferencias for l in d.itens}
+    transferidas, leitores, fechados = _transferidas_por_codigo(dists), _leitores_2a(inv), codigos_encerrados(inv)
+    vivos = {_txt(c).upper() for (c,) in db.session.query(Item.codigo_interno).filter(
+        Item.inventario_id == inv.id, Item.status.in_((Item.STATUS_PENDENTE, Item.STATUS_AGUARDA_3A))).distinct()}
+    com_item = {_txt(c).upper() for (c,) in db.session.query(Item.codigo_interno).filter_by(inventario_id=inv.id).distinct()}
+    linhas = []
+    for d in dists:
+        if com_quem(d).upper() != usuario:
+            continue
+        segunda, lidos = bool(d.transferencias), lidos_da_lista(inv, d, usuario)
+        for l in d.itens:
+            codigo = _txt(l.codigo).upper()
+            linhas.append({
+                "codigo": l.codigo, "descricao": l.descricao, "unidade": l.unidade, "endereco": l.endereco,
+                "segunda": segunda, "lida": linha_lida(l, lidos),
+                "encerrada": (codigo in com_item and codigo not in vivos) if segunda else codigo in fechados,
+                # Outra lista com o mesmo codigo ainda na primeira contagem: espera.
+                "aguardando": segunda and codigo in primeira,
+                "outra_pessoa": segunda and usuario in _nao_podem_contar_2a_vez(codigo, leitores, transferidas),
+            })
+    return sorted(linhas, key=lambda x: (x["endereco"], x["codigo"]))

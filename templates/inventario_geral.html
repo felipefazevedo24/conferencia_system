@@ -126,15 +126,207 @@
     /* Distribuicao: molde do inventario ciclico. */
     .ig-dist-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
     .eui-kebab__menu button:disabled { opacity: .45; cursor: default; }
+
+    /* Preparacao (simulacao): faixa, chave na Gestao e painel de metricas. */
+    .ig-prep-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .03em; border-radius: 999px; padding: 3px 10px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+    .ig-config { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .ig-config small { display: block; color: var(--eui-muted); margin-top: 2px; }
+    .ig-switch { flex: none; width: 52px; height: 30px; border: 0; border-radius: 999px; background: var(--eui-border-strong, #cbd5e1); padding: 3px; cursor: pointer; transition: background .15s; }
+    .ig-switch::after { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+    .ig-switch[aria-checked=true] { background: #d97706; }
+    .ig-switch[aria-checked=true]::after { transform: translateX(22px); }
+    .ig-prep-topo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ig-prep-topo select { width: auto; min-width: 240px; font-weight: 700; }
+    .ig-metricas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .ig-metrica { border: 1px solid var(--eui-border); border-radius: var(--eui-radius); background: var(--eui-surface); padding: 14px; display: grid; gap: 3px; align-content: start; }
+    .ig-metrica > span { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--eui-muted); }
+    .ig-metrica > b { font-size: 26px; font-weight: 800; line-height: 1.15; }
+    .ig-metrica > small { font-size: 12px; color: var(--eui-muted); line-height: 1.45; }
+    .ig-metrica input { width: 58px; padding: 3px 6px; text-align: center; font: inherit; border: 1px solid var(--eui-border-strong, #cbd5e1); border-radius: 6px; background: var(--eui-surface); color: inherit; }
+    .ig-duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    .ig-ritmo { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--eui-border); }
+    .ig-ritmo > div { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+    .ig-ritmo > div > i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--eui-primary); }
+    .ig-ritmo > div:hover > i, .ig-ritmo > div:focus > i { filter: brightness(1.2); }
+    .ig-ritmo-eixo { display: flex; justify-content: space-between; font-size: 11px; color: var(--eui-muted); margin-top: 5px; }
+    .ig-ritmo-dica { font-size: 12px; min-height: 17px; color: var(--eui-text-soft); font-weight: 700; }
+    .ig-lista-num { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    .ig-lista-num div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--eui-surface-3, #f1f5f9); font-size: 12.5px; }
+
+    /* Contar: sub-abas e barra fixa so' no toque (no desktop as listas ficam empilhadas). */
+    .ig-sub, .ig-barra-fixa, .ig-prox, .c-lote-cel { display: none; }
+    .ig-qtd-linha { display: grid; grid-template-columns: 1fr; }
+    .ig-qtd-linha .ig-passo-btn, .ig-x { display: none; }
+    .ig-prox.tem { display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; width: 100%; border: 1px solid var(--eui-primary); background: var(--eui-primary-soft); border-radius: 10px; padding: 10px 14px; text-align: left; font: inherit; font-size: 13px; color: var(--eui-text); cursor: pointer; }
+    .ig-prox span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ig-prox b { color: var(--eui-primary); }
+
     @media (max-width: 900px) {
         .ig-hero { grid-template-columns: 1fr; gap: 14px; }
         .ig-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ig-duas { grid-template-columns: 1fr; }
+        .ig-dist-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    @media (max-width: 1100px) { .ig-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    /* ── Tablet e celular (toque): alvos grandes, uma lista por vez, acao embaixo ── */
+    @media (max-width: 1100px), (pointer: coarse) {
+        .ig-tab { min-height: 46px; font-size: 14px; }
+        .ig-wrap .eui-btn { min-height: 46px; font-size: 14.5px; padding: 0 16px; }
+        .ig-wrap .eui-btn--sm { min-height: 42px; }
+        .ig-wrap .eui-input { min-height: 46px; font-size: 16px; }
+        .ig-link { min-height: 42px; padding: 0 8px; font-size: 14px; }
+        .ig-filtro { min-height: 42px; padding: 0 14px; font-size: 13.5px; }
+        .ig-table { font-size: 14px; }
+        .ig-table td { padding: 12px 10px; }
+        .ig-table tr.ig-click:active td { background: var(--eui-surface-3); }
+        .ig-local, .ig-lote { font-size: 13px; padding: 3px 9px; }
+        .ig-st, .ig-etapa { font-size: 12.5px; padding: 4px 11px; }
+        .ig-table input[type=checkbox] { width: 24px; height: 24px; }
+        #ig-kebab .eui-kebab__menu button { min-height: 48px; font-size: 15px; }
+        .ig-field label { font-size: 12.5px; }
+
+        /* Contar */
+        #ig-contar { padding-bottom: 92px; }
+        .ig-sub { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--eui-border); border-radius: var(--eui-radius); background: var(--eui-surface-2); }
+        .ig-sub button { flex: 1; min-height: 50px; border: 0; border-radius: var(--eui-radius-sm); background: transparent; font: inherit; font-size: 14px; font-weight: 700; color: var(--eui-muted); line-height: 1.15; padding: 4px; }
+        .ig-sub button b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+        .ig-sub button.is-active { background: var(--eui-surface); color: var(--eui-primary); box-shadow: var(--eui-shadow-xs); }
+        #ig-contar-corpo[data-sub=lista] .ig-painel:not([data-painel=lista]),
+        #ig-contar-corpo[data-sub=dirigidos] .ig-painel:not([data-painel=dirigidos]),
+        #ig-contar-corpo[data-sub=minhas] .ig-painel:not([data-painel=minhas]) { display: none; }
+        #ig-contar .ig-scroll { max-height: none !important; overflow: visible; }
+        #ig-contar .ig-table thead { display: none; }
+        #ig-btn-nova { display: none; }
+        .ig-contar-topo { padding-top: 8px !important; padding-bottom: 8px !important; }
+        .ig-contar-topo .ig-num-inv small { display: none; }
+        #ig-trocar-num { margin-left: auto; }
+        .ig-barra-fixa { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--eui-surface); border-top: 1px solid var(--eui-border); box-shadow: 0 -6px 18px rgba(3, 12, 24, .10); }
+        .ig-barra-fixa .eui-btn { width: 100%; max-width: 760px; margin: 0 auto; display: flex; min-height: 56px; font-size: 17px; border-radius: 14px; }
+        .ig-barra-fixa .eui-btn i { font-size: 18px; }
+        body:has(.ig-modal.open) .bia-launcher, body:has(.ig-modal.open) .bia-toast, body.ig-contando .bia-launcher, body.ig-contando .bia-toast, body.ig-janela .bia-launcher, body.ig-janela .bia-toast { display: none !important; }
+
+        /* Linhas das listas de contar viram cartoes */
+        #ig-contar .ig-table, #ig-contar .ig-table tbody { display: block; }
+        #ig-contar .ig-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+        #ig-contar .ig-table tr { display: grid; gap: 4px 10px; align-items: center; border: 1px solid var(--eui-border); border-radius: 12px; padding: 13px 14px; background: var(--eui-surface); }
+        #ig-contar .ig-table td { display: block; border: 0; padding: 0; background: transparent !important; }
+        #ig-contar .ig-table tr.ig-click:active { background: var(--eui-surface-2); }
+        #ig-contar .ig-table tr.feito { opacity: .6; }
+        #ig-contar .ig-table td.ig-vazio { grid-column: 1 / -1; padding: 22px 0; }
+        #ig-contar .ig-table tr:has(.ig-vazio) { border-style: dashed; grid-column: 1 / -1; }
+        #ig-contar .ig-cod { font-size: 17px; }
+        #ig-contar .c-desc { color: var(--eui-muted); font-size: 13px; line-height: 1.35; }
+        #ig-contar .ig-table tr.l-lista { grid-template-columns: 1fr auto; grid-template-areas: "end st" "cod seta" "desc desc"; }
+        #ig-contar .ig-table tr.l-dir { grid-template-columns: 1fr auto; grid-template-areas: "cod etapa" "desc desc" "lote seta" "onde onde"; }
+        #ig-contar .ig-table tr.l-minha { grid-template-columns: 1fr auto auto; grid-template-areas: "cod qtd lixo" "desc desc lixo" "end hora lixo"; }
+        .c-end { grid-area: end; } .c-st { grid-area: st; } .ig-table tr[class*="l-"] .ig-cod { grid-area: cod; } .c-desc { grid-area: desc; } .ig-table tr[class*="l-"] .ig-seta { grid-area: seta; width: auto; }
+        .c-etapa { grid-area: etapa; } .c-lote { grid-area: lote; } .c-onde { grid-area: onde; } .c-qtd { grid-area: qtd; font-size: 18px; } .c-hora { grid-area: hora; text-align: right; color: var(--eui-muted); font-size: 12.5px; } .c-lixo { grid-area: lixo; }
+        #ig-contar .c-end .ig-local { font-size: 15px; font-weight: 800; padding: 4px 11px; }
+        #ig-contar .c-hora::before { content: attr(data-rodada) " · "; }
+        .c-rodada { display: none !important; }
+        .c-lote-cel { display: inline-block; }
+        #ig-contar .l-dir .c-lote.vazio { display: none; }
+        .c-onde::before { content: "Onde procurar: "; font-size: 12.5px; color: var(--eui-muted); }
+
+        /* Nova contagem em tela cheia: cabecalho e Salvar sempre a' vista */
+        #ig-modal-contagem { padding: 0; background: var(--eui-surface); }
+        #ig-modal-contagem > .eui-card { width: 100%; height: 100%; display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; }
+        #ig-modal-contagem .eui-card__head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+        #ig-modal-contagem .eui-card__body { flex: 1; min-height: 0; display: flex; padding: 0; }
+        #ig-modal-contagem .ig-form { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; padding: 16px max(16px, calc(50% - 380px)) 0; }
+        #ig-modal-contagem .ig-form > * { flex: none; }
+        .ig-form > [hidden], .ig-form:not(.com-lote) > .ig-campo-lote { display: none; }
+        .ig-x { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 12px; background: var(--eui-surface-3); color: var(--eui-text); font-size: 20px; }
+        .ig-prox.tem { min-height: 54px; font-size: 14.5px; width: 100%; }
+        #ig-modal-contagem .ig-form .ig-field input { min-height: 56px; font-size: 19px; font-weight: 700; border-radius: 12px; }
+        #ig-modal-contagem .ig-form .ig-field input::placeholder { font-weight: 400; font-size: 16px; }
+        #ig-modal-contagem .ig-scan .eui-btn { min-width: 64px; min-height: 56px; border-radius: 12px; background: var(--eui-primary-soft); color: var(--eui-primary); }
+        #ig-modal-contagem .ig-scan .eui-btn i { font-size: 21px; }
+        .ig-scan .eui-btn span { display: none; }
+        #ig-modal-contagem .ig-prod-info { font-size: 15px; line-height: 1.4; }
+        #ig-modal-contagem .ig-prod-info:empty { display: none; }
+        #ig-modal-contagem .ig-prod-info:not(.erro):not(:empty) { background: var(--eui-surface-2); border-radius: 12px; padding: 11px 14px; }
+        #ig-modal-contagem .ig-prod-info.erro { background: #fee2e2; color: #991b1b; border-radius: 12px; padding: 11px 14px; }
+        .ig-campo-un { display: none; }
+        .ig-campo-lote { order: 1; } .ig-campo-qtd { order: 2; } #ig-lotes-box { order: 3; } .ig-form-acoes { order: 4; }
+        .ig-qtd-linha { grid-template-columns: 64px 1fr 64px; gap: 8px; }
+        .ig-qtd-linha .ig-passo-btn { display: grid; place-items: center; min-height: 64px; border: 1px solid var(--eui-border-strong, #cbd5e1); border-radius: 12px; background: var(--eui-surface-2); color: var(--eui-text); font-size: 20px; }
+        #ig-modal-contagem .ig-form #ig-qtd { min-height: 64px; font-size: 28px; text-align: center; }
+        .ig-lote-row { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 110px) auto; }
+        #ig-modal-contagem .ig-form-acoes { position: sticky; bottom: 0; flex-direction: row; gap: 10px; margin: 6px calc(-1 * max(16px, calc(50% - 380px))) 0; padding: 12px max(16px, calc(50% - 380px)) calc(12px + env(safe-area-inset-bottom)); background: var(--eui-surface); border-top: 1px solid var(--eui-border); }
+        #ig-modal-contagem .ig-form-acoes .eui-btn { width: auto; min-height: 58px; border-radius: 14px; }
+        #ig-modal-contagem #ig-registrar { flex: 1; font-size: 18px; }
+        #ig-fechar-modal { display: none; }
+        .ig-toast { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); width: auto; max-width: none; font-size: 15.5px; padding: 15px 17px; border-left-width: 8px; }
+        .ig-toast.success { background: #dcfce7; color: #14532d; }
+        .ig-toast.error { background: #fee2e2; color: #7f1d1d; }
+
+        /* Camera em tela cheia */
+        .ig-scan-modal { padding: 0; background: #05070b; }
+        .ig-scan-box { width: 100%; height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; background: #05070b; color: #fff; }
+        .ig-scan-box video, #ig-scan-h5 { flex: 1; min-height: 0; max-height: none; }
+    }
+
+    /* Tabelas de gestao viram cartoes (tablet em pe': duas colunas) */
+    @media (max-width: 1100px) {
+        .ig-metrica:last-child, .ig-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .ig-sel-todos-cel { display: flex !important; }
+        .ig-scroll:has(> .cartoes) { max-height: none !important; overflow: visible; }
+        .ig-table.cartoes thead { display: none; }
+        .ig-table.cartoes { display: block; }
+        .ig-table.cartoes tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+        .ig-table.cartoes tr:has(.ig-vazio) { grid-column: 1 / -1; border-style: dashed; }
+        .ig-table.cartoes tr { display: grid; gap: 7px; border: 1px solid var(--eui-border); border-radius: 12px; padding: 12px 14px; }
+        .ig-table.cartoes td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; border: 0; padding: 0; text-align: right; white-space: normal !important; min-width: 0 !important; width: auto !important; max-width: none !important; }
+        .ig-table.cartoes td::before { content: attr(data-l); flex: none; font-size: 12px; color: var(--eui-muted); font-weight: 600; text-align: left; }
+        .ig-table.cartoes td:not([data-l])::before { display: none; }
+        .ig-table.cartoes td.t { display: block; text-align: left; }
+        .ig-table.cartoes td.t::before, .ig-table.cartoes td:empty, .ig-table.cartoes .ig-seta { display: none; }
+        .ig-table.cartoes td.ig-cod.t { font-size: 16px; }
+        .ig-table.cartoes td.ig-vazio { display: block; text-align: center; }
+        .ig-table.cartoes.marcar tr { grid-template-columns: 34px 1fr; }
+        .ig-table.cartoes.marcar td { grid-column: 2; }
+        .ig-table.cartoes.marcar td:first-child { grid-column: 1; grid-row: 1 / span 4; align-items: center; }
+        .ig-table.cartoes.marcar td.ig-vazio { grid-column: 1 / -1; }
+    }
+    /* O botao do menu flutua no canto: o titulo sai de baixo dele. */
+    @media (max-width: 991px) { .ig-wrap .eui-page-header { padding-left: 60px; min-height: 52px; } }
+
+    /* ── Celular: dialogos sobem de baixo ── */
     @media (max-width: 760px) {
+        .ig-wrap { gap: 12px; }
         .ig-form, .ig-dist-form { grid-template-columns: 1fr; }
-        .ig-form-acoes { flex-direction: column; }
+        .ig-form-acoes { flex-direction: column-reverse; }
         .ig-form-acoes .eui-btn { width: 100%; }
+        .ig-tabs { gap: 2px; padding: 3px; overflow: visible; }
+        .ig-tab { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; padding: 8px 1px; font-size: 10.5px; position: relative; min-height: 54px; }
+        .ig-tab i { font-size: 17px; }
+        .ig-tab-badge { position: absolute; top: 2px; right: calc(50% - 25px); }
+        .ig-wrap .eui-page-header { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 10px; }
+        .ig-wrap .eui-page-header > div:first-child { flex: 1; min-width: 0; }
+        .ig-wrap .eui-page-header__sub { font-size: 12px; }
+        body.ig-contando .ig-wrap .eui-page-header__sub { display: none; }
+        .ig-wrap .eui-page-header__title { font-size: 19px; }
+        .ig-wrap .eui-page-header__title i, .ig-wrap .eui-page-header__eyebrow { display: none; }
+        .ig-gate form { flex-direction: column; }
+        .ig-gate input { min-height: 58px; font-size: 22px; font-weight: 800; }
+        .ig-gate .eui-btn { min-height: 56px; font-size: 17px; }
+        .ig-metrica > b { font-size: 22px; }
+        .ig-lista-num { grid-template-columns: 1fr; }
+        .ig-prep-topo select { width: 100%; min-width: 0; }
+        .ig-mini { min-width: 0 !important; flex: 1; }
+        .ig-toolbar input[type=search] { min-width: 100%; max-width: none; }
+        .ig-filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+        .ig-filtro { flex: none; }
+        .ig-sel-pe { position: sticky; bottom: 0; background: var(--eui-surface); border-top: 1px solid var(--eui-border); padding: 10px 0; }
+        .ig-sel-pe > div, .ig-sel-pe .eui-btn { width: 100%; }
+        .ig-sel-pe .ig-field { flex: 1; }
+        .ig-modal:not(#ig-modal-contagem) { padding: 0; align-items: flex-end; }
+        .ig-modal:not(#ig-modal-contagem) > .eui-card { border-radius: 18px 18px 0 0; max-height: 92dvh; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
     }
+    .ig-sel-todos-cel { display: none; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+    .ig-sel-todos-cel input { width: 24px; height: 24px; }
 </style>
 {% endblock %}
 
@@ -155,15 +347,20 @@
         <button type="button" class="ig-tab" data-tab="gestao"><i class="fas fa-sliders"></i> Gestão</button>
         <button type="button" class="ig-tab" data-tab="resultado"><i class="fas fa-chart-column"></i> Resultado <span class="ig-tab-badge alerta hidden" id="ig-badge-resultado"></span></button>
         <button type="button" class="ig-tab" data-tab="distribuicao"><i class="fas fa-share-nodes"></i> Distribuição</button>
+        <button type="button" class="ig-tab" data-tab="preparacao"><i class="fas fa-stopwatch"></i> Preparação</button>
         <button type="button" class="ig-tab" data-tab="contar"><i class="fas fa-barcode"></i> Contar <span class="ig-tab-badge hidden" id="ig-badge-contar"></span></button>
     </nav>
 
     <!-- Gestao: inventario em andamento e historico -->
     <section id="ig-gestao" class="hidden" style="display:grid;gap:16px;">
         <div class="eui-card"><div class="eui-card__body" id="ig-gestao-atual"></div></div>
+        <div class="eui-card"><div class="eui-card__body ig-config">
+            <div><b><i class="fas fa-stopwatch"></i> Modo Preparação</b><small id="ig-config-info"></small></div>
+            <button type="button" class="ig-switch" id="ig-switch-prep" role="switch" aria-checked="false" aria-label="Modo Preparação"></button>
+        </div></div>
         <div class="eui-card"><div class="eui-card__body">
             <div class="ig-card-head"><h3><i class="fas fa-clock-rotate-left"></i> Inventários</h3></div>
-            <div class="ig-scroll"><table class="ig-table">
+            <div class="ig-scroll"><table class="ig-table cartoes">
                 <thead><tr><th>Inventário</th><th>Período</th><th>Situação</th>
                     <th class="num">Itens</th><th class="num">Fin. inicial</th><th class="num">Fin. final</th><th class="num">Diferença</th>
                     <th class="num">Acur. itens</th><th class="num">Acur. financeira</th><th></th></tr></thead>
@@ -182,7 +379,7 @@
                 <span style="margin-left:auto;font-size:12px;color:var(--eui-muted);" id="ig-res-info"></span>
             </div>
             <div class="ig-filtros" id="ig-filtros" style="margin-bottom:12px;"></div>
-            <div class="ig-scroll"><table class="ig-table">
+            <div class="ig-scroll"><table class="ig-table cartoes">
                 <thead><tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Un.</th><th class="num">1ª (sistema)</th><th class="num">2ª</th><th class="num">3ª</th><th>Status</th><th class="num">Final</th><th class="num">Diferença</th><th>Locais</th><th></th></tr></thead>
                 <tbody id="ig-res-tbody"></tbody>
             </table></div>
@@ -231,11 +428,21 @@
         </div></div>
         <div class="eui-card"><div class="eui-card__body">
             <div class="ig-card-head"><h3><i class="fas fa-list"></i> Distribuições</h3></div>
-            <div class="ig-scroll" style="max-height:52vh;"><table class="ig-table">
+            <div class="ig-scroll" style="max-height:52vh;"><table class="ig-table cartoes">
                 <thead><tr><th>Nº</th><th>Conferente</th><th>Por</th><th>Filtro</th><th>Criada</th><th>Andamento</th><th></th></tr></thead>
                 <tbody id="ig-dist-tbody"></tbody>
             </table></div>
         </div></div>
+    </section>
+
+    <!-- Preparacao: metricas da simulacao (so' gestao) -->
+    <section id="ig-preparacao" class="hidden" style="display:grid;gap:16px;">
+        <div class="ig-prep-topo">
+            <select class="eui-input" id="ig-prep-sel" aria-label="Simulação"></select>
+            <span class="ig-hint" id="ig-prep-atualizado"></span>
+            <a class="eui-btn eui-btn--ghost" id="ig-prep-excel" style="margin-left:auto;text-decoration:none;"><i class="fas fa-file-excel"></i> Excel</a>
+        </div>
+        <div id="ig-prep-corpo" style="display:grid;gap:16px;"></div>
     </section>
 
     <!-- Contar: leitura cega por local -->
@@ -245,21 +452,27 @@
                 <div class="ig-gate__icone"><i class="fas fa-barcode"></i></div>
                 <h2>Número do inventário</h2>
                 <form id="ig-chave" autocomplete="off">
-                    <input class="eui-input" id="ig-num-input" placeholder="IG-2026-0003">
+                    <input class="eui-input" id="ig-num-input" placeholder="Ex.: 0003" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
                     <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-door-open"></i> Abrir</button>
                 </form>
                 <div id="ig-gate-lista"></div>
             </div>
         </div></div>
 
-        <div id="ig-contar-corpo" class="hidden" style="display:grid;gap:16px;">
+        <div id="ig-contar-corpo" class="hidden" data-sub="minhas" style="display:grid;gap:14px;">
             <div class="eui-card"><div class="eui-card__body ig-contar-topo">
                 <div class="ig-num-inv" id="ig-contar-num"></div>
                 <button type="button" class="ig-link" id="ig-trocar-num">Trocar</button>
-                <button type="button" class="eui-btn eui-btn--primary" id="ig-btn-nova" style="margin-left:auto;"><i class="fas fa-plus-circle"></i> Nova contagem</button>
+                <button type="button" class="eui-btn eui-btn--primary" id="ig-btn-nova" data-nova-contagem style="margin-left:auto;"><i class="fas fa-plus-circle"></i> Nova contagem</button>
             </div></div>
 
-            <div class="eui-card hidden" id="ig-minha-lista-box"><div class="eui-card__body">
+            <nav class="ig-sub" id="ig-sub-contar" aria-label="Listas da contagem">
+                <button type="button" data-sub="lista">Minha lista<b id="ig-sub-n-lista"></b></button>
+                <button type="button" data-sub="dirigidos">Contar de novo<b id="ig-sub-n-dirigidos"></b></button>
+                <button type="button" data-sub="minhas">Minhas leituras<b id="ig-sub-n-minhas"></b></button>
+            </nav>
+
+            <div class="eui-card ig-painel hidden" data-painel="lista" id="ig-minha-lista-box"><div class="eui-card__body">
                 <div class="ig-card-head">
                     <h3><i class="fas fa-clipboard-list"></i> Minha lista</h3>
                     <div class="ig-mini" style="min-width:220px;"><div class="ig-barra"><span id="ig-minha-lista-barra"></span></div><b id="ig-minha-lista-info"></b></div>
@@ -271,7 +484,7 @@
                 </table></div>
             </div></div>
 
-            <div class="eui-card hidden" id="ig-dirigidos-box"><div class="eui-card__body">
+            <div class="eui-card ig-painel hidden" data-painel="dirigidos" id="ig-dirigidos-box"><div class="eui-card__body">
                 <div class="ig-card-head"><h3><i class="fas fa-rotate"></i> Contar de novo</h3></div>
                 <div class="ig-scroll" style="max-height:40vh;"><table class="ig-table">
                     <thead><tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Etapa</th><th>Onde procurar</th><th></th></tr></thead>
@@ -279,13 +492,17 @@
                 </table></div>
             </div></div>
 
-            <div class="eui-card"><div class="eui-card__body">
+            <div class="eui-card ig-painel" data-painel="minhas"><div class="eui-card__body">
                 <div class="ig-card-head"><h3><i class="fas fa-list-check"></i> Minhas leituras</h3><span class="ig-hint" id="ig-minhas-info"></span></div>
                 <div class="ig-scroll" style="max-height:40vh;"><table class="ig-table" id="ig-minhas">
                     <thead><tr><th>Local</th><th>Código</th><th>Descrição</th><th>Lote</th><th class="num">Qtd</th><th>Contagem</th><th>Hora</th><th></th></tr></thead>
                     <tbody id="ig-minhas-tbody"></tbody>
                 </table></div>
             </div></div>
+
+            <div class="ig-barra-fixa" id="ig-barra-fixa">
+                <button type="button" class="eui-btn eui-btn--primary" data-nova-contagem><i class="fas fa-barcode"></i> Nova contagem</button>
+            </div>
         </div>
     </section>
 
@@ -297,36 +514,42 @@
                     <h2 class="eui-card__title"><i class="fas fa-plus-circle"></i> Nova contagem</h2>
                     <p class="eui-card__sub"><b id="ig-modal-num"></b></p>
                 </div>
+                <button type="button" class="ig-x" id="ig-x-modal" aria-label="Fechar"><i class="fas fa-xmark"></i></button>
             </div>
             <div class="eui-card__body">
                 <form class="ig-form" id="ig-form" autocomplete="off">
+                    <button type="button" class="ig-prox" id="ig-prox"></button>
                     <div class="ig-field">
                         <label for="ig-local">Local</label>
                         <div class="ig-scan">
-                            <input class="eui-input" id="ig-local" placeholder="Bipe ou digite o local">
-                            <button type="button" class="eui-btn eui-btn--subtle" data-scan="ig-local"><i class="fas fa-camera"></i> Ler</button>
+                            <input class="eui-input" id="ig-local" placeholder="Bipe ou digite o local" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next">
+                            <button type="button" class="eui-btn eui-btn--subtle" data-scan="ig-local" aria-label="Ler o local com a câmera"><i class="fas fa-camera"></i> <span>Ler</span></button>
                         </div>
                     </div>
                     <div class="ig-field">
                         <label for="ig-codigo">Cód. produto</label>
                         <div class="ig-scan">
-                            <input class="eui-input" id="ig-codigo" placeholder="Bipe ou digite o código">
-                            <button type="button" class="eui-btn eui-btn--subtle" data-scan="ig-codigo"><i class="fas fa-camera"></i> Ler</button>
+                            <input class="eui-input" id="ig-codigo" placeholder="Bipe ou digite o código" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next">
+                            <button type="button" class="eui-btn eui-btn--subtle" data-scan="ig-codigo" aria-label="Ler o código com a câmera"><i class="fas fa-camera"></i> <span>Ler</span></button>
                         </div>
                     </div>
                     <div class="ig-prod-info" id="ig-prod-info"></div>
-                    <div class="ig-field">
+                    <div class="ig-field ig-campo-un">
                         <label for="ig-unidade">Unidade de medida</label>
                         <select class="eui-input" id="ig-unidade" disabled><option value="">—</option></select>
                         <div class="ig-hint" id="ig-unidade-hint"></div>
                     </div>
-                    <div class="ig-field">
+                    <div class="ig-field ig-campo-qtd">
                         <label for="ig-qtd" id="ig-qtd-label">Quantidade</label>
-                        <input class="eui-input ig-qtd-in" id="ig-qtd" inputmode="decimal" placeholder="0">
+                        <div class="ig-qtd-linha">
+                            <button type="button" class="ig-passo-btn" data-passo="-1" aria-label="Menos um"><i class="fas fa-minus"></i></button>
+                            <input class="eui-input ig-qtd-in" id="ig-qtd" inputmode="decimal" placeholder="0" enterkeyhint="done">
+                            <button type="button" class="ig-passo-btn" data-passo="1" aria-label="Mais um"><i class="fas fa-plus"></i></button>
+                        </div>
                     </div>
-                    <div class="ig-field">
+                    <div class="ig-field ig-campo-lote">
                         <label for="ig-lote"><span id="ig-lote-label">Lote</span> <span class="ig-req" id="ig-lote-req" hidden>*</span></label>
-                        <input class="eui-input" id="ig-lote" placeholder="Leia o item primeiro" disabled>
+                        <input class="eui-input" id="ig-lote" placeholder="Leia o item primeiro" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" disabled>
                         <div class="ig-hint" id="ig-lote-hint"></div>
                     </div>
                     <div class="ig-full" id="ig-lotes-box" hidden>
@@ -339,7 +562,7 @@
                     <div class="ig-form-acoes">
                         <button type="button" class="eui-btn eui-btn--subtle" id="ig-fechar-modal"><i class="fas fa-xmark"></i> Fechar</button>
                         <button type="button" class="eui-btn eui-btn--subtle" id="ig-limpar"><i class="fas fa-eraser"></i> Limpar</button>
-                        <button type="submit" class="eui-btn eui-btn--primary" id="ig-registrar"><i class="fas fa-floppy-disk"></i> Salvar registro</button>
+                        <button type="submit" class="eui-btn eui-btn--primary" id="ig-registrar"><i class="fas fa-check"></i> Salvar registro</button>
                     </div>
                 </form>
             </div>
@@ -348,10 +571,11 @@
     <div class="ig-scan-modal" id="ig-scan-modal">
         <div class="ig-scan-box">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <h3 style="margin:0;font-size:16px;"><i class="fas fa-camera"></i> Leitura de código de barras</h3>
+                <h3 style="margin:0;font-size:16px;"><i class="fas fa-camera"></i> <span id="ig-scan-titulo"></span></h3>
                 <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" id="ig-scan-fechar"><i class="fas fa-xmark"></i> Fechar</button>
             </div>
             <video id="ig-scan-video" autoplay playsinline muted></video>
+            <div id="ig-scan-h5" class="hidden"></div>
         </div>
     </div>
 
@@ -366,14 +590,15 @@
                     <input type="search" class="eui-input" id="ig-sel-busca" placeholder="Buscar código, descrição ou endereço">
                     <span class="ig-hint warn" id="ig-sel-aviso"></span>
                 </div>
-                <div class="ig-scroll" style="max-height:52vh;"><table class="ig-table">
+                <label class="ig-sel-todos-cel"><input type="checkbox" id="ig-sel-todos-cel"> Selecionar todos os visíveis</label>
+                <div class="ig-scroll" style="max-height:52vh;"><table class="ig-table cartoes marcar">
                     <thead><tr>
                         <th style="width:34px;"><input type="checkbox" id="ig-sel-todos" title="Selecionar todos os itens visíveis"></th>
                         <th>Endereço</th><th>Código</th><th>Descrição</th><th></th>
                     </tr></thead>
                     <tbody id="ig-sel-tbody"></tbody>
                 </table></div>
-                <div style="display:flex;gap:10px;align-items:end;justify-content:space-between;flex-wrap:wrap;">
+                <div class="ig-sel-pe" style="display:flex;gap:10px;align-items:end;justify-content:space-between;flex-wrap:wrap;">
                     <strong id="ig-sel-contador" style="font-size:13px;"></strong>
                     <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
                         <div class="ig-field" style="min-width:220px;">
@@ -389,17 +614,24 @@
 
     <div class="ig-modal" id="ig-modal-dist-itens">
         <div class="eui-card" style="width:min(1000px, 100%);">
-            <div class="eui-card__head" style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="eui-card__head" style="display:flex;flex-wrap:nowrap;gap:10px;justify-content:space-between;align-items:center;">
                 <strong id="ig-dist-itens-titulo"></strong>
                 <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-ig-fechar><i class="fas fa-xmark"></i></button>
             </div>
             <div class="eui-card__body" style="display:grid;gap:12px;">
-                <div class="ig-scroll"><table class="ig-table">
+                <div class="ig-scroll"><table class="ig-table cartoes">
                     <thead><tr><th>Endereço</th><th>Código</th><th>Descrição</th><th>Situação</th></tr></thead>
                     <tbody id="ig-dist-itens-tbody"></tbody>
                 </table></div>
-                <div style="display:flex;justify-content:flex-end;">
+                <div class="ig-sel-pe" style="display:flex;gap:8px;align-items:end;justify-content:flex-end;flex-wrap:wrap;">
                     <button type="button" class="eui-btn eui-btn--ghost hidden" id="ig-dist-cancelar"><i class="fas fa-ban"></i> Cancelar distribuição</button>
+                    <div class="ig-dist-transf hidden" id="ig-dist-transf" style="display:flex;gap:8px;align-items:end;">
+                        <div class="ig-field" style="min-width:200px;">
+                            <label for="ig-dist-para">2º conferente</label>
+                            <select class="eui-input" id="ig-dist-para"></select>
+                        </div>
+                        <button type="button" class="eui-btn eui-btn--primary" id="ig-dist-transferir"><i class="fas fa-right-left"></i> <span></span></button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -431,6 +663,7 @@
 (function () {
     const PODE_GESTAO = {{ pode_gestao | tojson }};
     const PODE_CONTAR = {{ pode_contar | tojson }};
+    const H5_URL = {{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode.min.js') | tojson }};
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const num = (v) => (v == null ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 4 }));
@@ -456,10 +689,17 @@
         const t = $("ig-toast");
         t.textContent = msg; t.className = "ig-toast" + (tipo ? " " + tipo : ""); t.style.display = "block";
         clearTimeout(t._t);
-        if (!fixo) t._t = setTimeout(() => { t.style.display = "none"; }, 5500);
+        if (!fixo) t._t = setTimeout(() => { t.style.display = "none"; }, tipo === "success" ? 2500 : 5500);
+        // No galpao a pessoa olha pra prateleira, nao pra tela: um toque = salvou, dois = erro.
+        if (navigator.vibrate && aba === "contar") { try { navigator.vibrate(tipo === "error" ? [90, 70, 90] : 60); } catch (_) { /* bloqueado */ } }
     }
     async function api(url, opts) {
-        const r = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+        let r;
+        try { r = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {})); } catch (_) {
+            const erro = new Error("Sem conexão. Tente de novo.");
+            erro.rede = true;
+            throw erro;
+        }
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || ("Erro " + r.status));
         return d;
@@ -468,7 +708,8 @@
     // ── Carregamento: cada aba busca so' o que mostra ───────────────────
     function abasDisponiveis() {
         const inv = estado && estado.inventario;
-        return { gestao: PODE_GESTAO, resultado: PODE_GESTAO && !!inv, distribuicao: PODE_GESTAO && !!inv, contar: PODE_CONTAR && !!inv };
+        return { gestao: PODE_GESTAO, resultado: PODE_GESTAO && !!inv, distribuicao: PODE_GESTAO && !!inv,
+                 preparacao: PODE_GESTAO && !!(estado && (estado.simulacoes || []).length), contar: PODE_CONTAR && !!inv };
     }
     async function carregarContagem() {
         contagem = PODE_CONTAR && estado && estado.inventario ? await api("/api/inventario-geral/contagem") : null;
@@ -489,12 +730,17 @@
             if (aba === "gestao" && PODE_GESTAO) tarefas.push(api("/api/inventario-geral/historico").then((d) => { historico = d.inventarios; }));
             if (aba === "resultado" && abas.resultado) tarefas.push(carregarItens());
             if (aba === "distribuicao" && abas.distribuicao) tarefas.push(carregarDistribuicao());
+            if (aba === "preparacao" && abas.preparacao) tarefas.push(carregarPreparacao());
             desenhar();
             await Promise.all(tarefas);
             desenhar();
         } catch (e) { toast(e.message, "error"); }
     }
 
+    // Com a 2a encerrada o item da lista nao aceita mais leitura (so' pela 3a, em "Contar de novo").
+    // Na segunda contagem, espera outra lista do mesmo codigo ou e' de outra pessoa.
+    const podeLer = (l) => !l.encerrada && !l.aguardando && !l.outra_pessoa;
+    const faltaLer = (l) => !l.lida && podeLer(l);
     function badge(id, n) {
         const el = $(id);
         el.textContent = n || "";
@@ -510,13 +756,14 @@
             b.classList.toggle("is-active", b.dataset.tab === aba);
         });
         $("ig-tabs").classList.toggle("hidden", Object.values(abas).filter(Boolean).length < 2);
-        ["gestao", "resultado", "distribuicao", "contar"].forEach((k) => $("ig-" + k).classList.toggle("hidden", aba !== k || !abas[k]));
+        ["gestao", "resultado", "distribuicao", "preparacao", "contar"].forEach((k) => $("ig-" + k).classList.toggle("hidden", aba !== k || !abas[k]));
         badge("ig-badge-resultado", estado.resumo ? estado.resumo["Sem correspondência"] : 0);
         const lista = (contagem && contagem.minha_lista) || [], dirig = (contagem && contagem.dirigidos) || [];
-        badge("ig-badge-contar", lista.filter((l) => !l.lida).length + dirig.filter((d) => d.pode_contar).length);
+        badge("ig-badge-contar", lista.filter(faltaLer).length + dirig.filter((d) => d.pode_contar).length);
 
         // So' a gestao ve o numero aqui: o conferente entra digitando o que a gestao passou.
-        $("ig-sub").textContent = inv && PODE_GESTAO ? `${inv.numero}${inv.descricao ? " · " + inv.descricao : ""} · ${inv.status}` : "";
+        $("ig-sub").innerHTML = inv && PODE_GESTAO ? `${inv.preparacao ? TAG_PREP + " " : ""}${esc(inv.numero)}${inv.descricao ? " · " + esc(inv.descricao) : ""} · ${esc(inv.status)}` : "";
+        document.body.classList.toggle("ig-contando", aba === "contar" && !!numeroContagem);
         desenharAcoes();
         $("ig-avisos").innerHTML = "";
         if (!inv && PODE_GESTAO && !estado.api_configurada) {
@@ -531,11 +778,13 @@
         if (aba === "contar" && abas.contar) desenharContar();
     }
 
+    const TAG_PREP = '<span class="ig-prep-tag"><i class="fas fa-stopwatch"></i> PREPARAÇÃO</span>';
+
     // ── Acoes do inventario: um menu so' no topo ────────────────────────
     function desenharAcoes() {
         const inv = estado.inventario;
         if (PODE_GESTAO && !inv && estado.api_configurada) {
-            $("ig-acoes-topo").innerHTML = '<button type="button" class="eui-btn eui-btn--primary" id="ig-btn-abrir"><i class="fas fa-plus"></i> Novo inventário geral</button>';
+            $("ig-acoes-topo").innerHTML = '<button type="button" class="eui-btn eui-btn--primary" id="ig-btn-abrir"><i class="fas fa-plus"></i> ' + (estado.modo_preparacao ? "Nova simulação" : "Novo inventário geral") + '</button>';
             return;
         }
         if (!PODE_GESTAO || !inv) { $("ig-acoes-topo").innerHTML = ""; return; }
@@ -595,6 +844,9 @@
     const barra = (feito, total, azul) => `<div class="ig-barra${azul ? " azul" : ""}"><span style="width:${total ? Math.min(100, Math.round(feito / total * 100)) : 0}%"></span></div>`;
     function desenharGestao() {
         const inv = estado.inventario, r = estado.resumo || {};
+        $("ig-switch-prep").setAttribute("aria-checked", estado.modo_preparacao ? "true" : "false");
+        $("ig-config-info").textContent = (estado.modo_preparacao ? "Ligado: o próximo inventário abre como simulação e não grava no ERP."
+            : "Desligado: o próximo inventário abre como oficial.") + (inv ? " Não muda o que já está aberto." : "");
         // Sem inventario aberto: so' a lista; o "Novo inventario geral" fica no topo.
         $("ig-gestao-atual").closest(".eui-card").classList.toggle("hidden", !inv);
         if (inv) {
@@ -603,7 +855,7 @@
             const kpi = (st, rotulo) => `<button type="button" class="ig-kpi ${SLUG[st]}" data-ir-status="${esc(st)}" title="Ver no Resultado"><b>${inteiro(r[st])}</b><span>${rotulo}</span></button>`;
             $("ig-gestao-atual").innerHTML = `<div class="ig-hero">
                 <div>
-                    <div class="ig-hero__label">Em andamento</div>
+                    <div class="ig-hero__label">Em andamento ${inv.preparacao ? TAG_PREP : ""}</div>
                     <div class="ig-hero__num">${esc(inv.numero)}</div>
                     <div class="ig-hero__meta">${stChip(inv.status)} ${esc(inv.descricao || "")}<br>
                         Aberto por <b>${esc(inv.aberto_por || "—")}</b> em ${esc(inv.aberto_em || "—")}
@@ -623,17 +875,17 @@
             const dif = h.financeiro_final == null ? null : h.financeiro_final - h.financeiro_inicial;
             const fimEm = cancelado ? h.cancelado_em : h.encerrado_em, fimPor = cancelado ? h.cancelado_por : h.encerrado_por;
             return `<tr>
-            <td style="min-width:200px;"><div class="ig-cod">${esc(h.numero)}</div><small style="color:var(--eui-muted);">${esc(h.descricao || "")}</small>${cancelado ? `<div style="font-size:11.5px;color:#991b1b;">Motivo: ${esc(h.motivo_cancelamento)}</div>` : ""}</td>
-            <td class="data" title="Aberto em ${esc(h.aberto_em || "")} por ${esc(h.aberto_por || "")}${fimEm ? ` · ${cancelado ? "cancelado" : "encerrado"} em ${esc(fimEm)} por ${esc(fimPor || "")}` : ""}">
+            <td class="t" style="min-width:200px;"><div class="ig-cod">${esc(h.numero)}</div><small style="color:var(--eui-muted);">${esc(h.descricao || "")}</small>${cancelado ? `<div style="font-size:11.5px;color:#991b1b;">Motivo: ${esc(h.motivo_cancelamento)}</div>` : ""}</td>
+            <td class="data" data-l="Período" title="Aberto em ${esc(h.aberto_em || "")} por ${esc(h.aberto_por || "")}${fimEm ? ` · ${cancelado ? "cancelado" : "encerrado"} em ${esc(fimEm)} por ${esc(fimPor || "")}` : ""}">
                 ${esc(dia(h.aberto_em))} → ${fimEm ? esc(dia(fimEm)) : "…"}<br><small style="color:var(--eui-muted);">${esc(fimPor || h.aberto_por || "")}</small></td>
-            <td>${!fechado ? stChip(h.status) : cancelado ? '<span class="ig-st sem">Cancelado</span>' : h.enviado_ao_erp ? '<span class="ig-st confere">Enviado</span>' : '<span class="ig-st pendente">Não enviado</span>'}</td>
-            <td class="num" title="${h.linhas_total != null ? `${h.linhas_contadas} de ${h.linhas_total} linhas concluídas` : ""}"><b>${num(h.linhas_contadas)}</b>${h.linhas_total != null && h.linhas_total !== h.linhas_contadas ? ` <small>de ${num(h.linhas_total)}</small>` : ""}</td>
-            <td class="num">${brl(h.financeiro_inicial)}</td>
-            <td class="num">${brl(h.financeiro_final)}${h.linhas_sem_custo ? ` <i class="fas fa-triangle-exclamation" style="color:#b45309;" title="${h.linhas_sem_custo} linha(s) sem custo médio no ERP ficaram fora do financeiro"></i>` : ""}</td>
-            <td class="num" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + brl(dif)}</td>
-            <td class="num"><b>${pct(h.acuracidade_itens)}</b></td>
-            <td class="num"><b>${pct(h.acuracidade_financeira)}</b></td>
-            <td style="width:28px;"><a class="ig-link" href="/api/inventario-geral/exportar?id=${h.id}" title="Baixar Excel" style="font-size:15px;color:#15803d;"><i class="fas fa-file-excel"></i></a></td></tr>`;
+            <td data-l="Situação">${!fechado ? stChip(h.status) : cancelado ? '<span class="ig-st sem">Cancelado</span>' : h.preparacao ? TAG_PREP : h.enviado_ao_erp ? '<span class="ig-st confere">Enviado</span>' : '<span class="ig-st pendente">Não enviado</span>'}</td>
+            <td class="num" data-l="Itens" title="${h.linhas_total != null ? `${h.linhas_contadas} de ${h.linhas_total} linhas concluídas` : ""}"><b>${num(h.linhas_contadas)}</b>${h.linhas_total != null && h.linhas_total !== h.linhas_contadas ? ` <small>de ${num(h.linhas_total)}</small>` : ""}</td>
+            <td class="num" data-l="Fin. inicial">${brl(h.financeiro_inicial)}</td>
+            <td class="num" data-l="Fin. final">${brl(h.financeiro_final)}${h.linhas_sem_custo ? ` <i class="fas fa-triangle-exclamation" style="color:#b45309;" title="${h.linhas_sem_custo} linha(s) sem custo médio no ERP ficaram fora do financeiro"></i>` : ""}</td>
+            <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + brl(dif)}</td>
+            <td class="num" data-l="Acur. itens"><b>${pct(h.acuracidade_itens)}</b></td>
+            <td class="num" data-l="Acur. financeira"><b>${pct(h.acuracidade_financeira)}</b></td>
+            <td data-l="Excel" style="width:28px;"><a class="ig-link" href="/api/inventario-geral/exportar?id=${h.id}" title="Baixar Excel" style="font-size:15px;color:#15803d;"><i class="fas fa-file-excel"></i></a></td></tr>`;
         }).join("") || '<tr><td colspan="10" class="ig-vazio">Nenhum inventário geral criado ainda.</td></tr>';
     }
 
@@ -673,15 +925,15 @@
         $("ig-res-tbody").innerHTML = lista.slice(0, LIMITE_RES).map((i) => {
             const dif = i.qtde_final == null ? null : i.qtde_final - i.qtde_sistema;
             return `<tr>
-                <td class="ig-cod">${esc(i.codigo_interno)}${i.adicionado_manual ? ` <i class="fas fa-plus-circle" title="Lido no físico sem saldo no sistema (${esc(i.adicionado_por || "")})"></i>` : ""}</td>
-                <td>${esc(i.descricao)}</td><td>${i.lote ? `<span class="ig-lote">${esc(i.lote)}</span>` : "—"}</td><td>${esc(i.unidade)}</td>
-                <td class="num">${num(i.qtde_sistema)}</td>
-                <td class="num">${celContagem(i, 2, i.contagem2)}</td>
-                <td class="num">${celContagem(i, 3, i.contagem3)}</td>
-                <td>${stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}</td>
-                <td class="num"><b>${num(i.qtde_final)}</b></td>
-                <td class="num" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
-                <td>${celLocais(i)}</td>
+                <td class="ig-cod t">${esc(i.codigo_interno)}${i.adicionado_manual ? ` <i class="fas fa-plus-circle" title="Lido no físico sem saldo no sistema (${esc(i.adicionado_por || "")})"></i>` : ""}</td>
+                <td class="t">${esc(i.descricao)}</td><td data-l="Lote">${i.lote ? `<span class="ig-lote">${esc(i.lote)}</span>` : "—"}</td><td data-l="Unidade">${esc(i.unidade)}</td>
+                <td class="num" data-l="1ª (sistema)">${num(i.qtde_sistema)}</td>
+                <td class="num" data-l="2ª">${celContagem(i, 2, i.contagem2)}</td>
+                <td class="num" data-l="3ª">${celContagem(i, 3, i.contagem3)}</td>
+                <td data-l="Status">${stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}</td>
+                <td class="num" data-l="Final"><b>${num(i.qtde_final)}</b></td>
+                <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
+                <td data-l="Locais"><div>${celLocais(i)}</div></td>
                 <td>${aberto && i.status === "Sem correspondência" ? `<button class="eui-btn eui-btn--subtle eui-btn--sm" data-recontar="${i.id}">Limpar e recontar</button>` : ""}</td></tr>`;
         }).join("") || '<tr><td colspan="12" class="ig-vazio">Nenhuma linha.</td></tr>';
         // Envio ao ERP so' depois de finalizar as contagens.
@@ -716,7 +968,7 @@
             <p style="margin:0 0 8px;font-size:12.5px;color:var(--eui-muted);">O Sync divide o envio <b>automaticamente em lotes de ${pe.limite_lote} produtos</b> (limite da API) — não precisa selecionar. O envio usa <b>só os dados do Sync</b> (saldo e versão do print da abertura, mais as contagens) — o ERP não é lido de novo. Simular e Aplicar enviam todos os lotes em sequência. Se algum lote falhar ao aplicar: <b>Aplicar pendentes</b> reenvia o mesmo pacote (falha passageira, ex.: timeout); <b>Simular de novo</b> monta uma rodada nova só com o que ainda não foi gravado. O que já foi gravado nunca é reenviado.</p>
             <div class="ig-toolbar" style="margin:0;">
                 ${inv.status === "Finalizado" ? `<button class="eui-btn eui-btn--primary" id="ig-btn-simular" ${podeSimular ? "" : "disabled"}><i class="fas fa-vial"></i> ${!pe.rodada ? "Simular envio" : parcial ? "Simular de novo (só o que falta gravar)" : "Simular de novo"}</button>
-                <button class="eui-btn eui-btn--danger" id="ig-btn-aplicar" ${podeAplicar && estado.gravacao_configurada ? "" : `disabled title="${!estado.gravacao_configurada ? "Chave de gravação não configurada no servidor" : "Simule e confira antes de aplicar"}"`}><i class="fas fa-cloud-arrow-up"></i> ${algumAplicado ? `Aplicar pendentes (${pendentes})` : "Aplicar no ERP"}</button>` : ""}
+                <button class="eui-btn eui-btn--danger" id="ig-btn-aplicar" ${podeAplicar && estado.gravacao_configurada && !inv.preparacao ? "" : `disabled title="${inv.preparacao ? "Preparação não grava no ERP" : !estado.gravacao_configurada ? "Chave de gravação não configurada no servidor" : "Simule e confira antes de aplicar"}"`}><i class="fas fa-cloud-arrow-up"></i> ${algumAplicado ? `Aplicar pendentes (${pendentes})` : "Aplicar no ERP"}</button>` : ""}
             </div>
             ${!pe.rodada ? "" : `
             <div class="ig-chips">
@@ -726,13 +978,13 @@
                 <span class="ig-chip ${pe.lotes_com_erro ? "erro" : ""}">${num(pe.lotes_com_erro)} lote(s) com erro</span>
                 <span class="ig-chip ${pe.recusados.length ? "aviso" : ""}">${num(pe.recusados.length)} produto(s) fora do envio</span>
             </div>
-            <div class="ig-scroll" style="max-height:40vh;"><table class="ig-table">
+            <div class="ig-scroll" style="max-height:40vh;"><table class="ig-table cartoes">
                 <thead><tr><th>Lote</th><th class="num">Produtos</th><th>Simulação</th><th>Aplicação</th><th>Erro / log</th></tr></thead>
                 <tbody>${pe.lotes.map((l) => `<tr>
-                    <td class="ig-cod">${esc(l.referencia)}</td><td class="num">${num(l.produtos)}</td>
-                    <td>${stEnvio(l.simulacao)}</td>
-                    <td>${stEnvio(l.aplicacao)}${l.tentativas > 1 ? ` <small title="tentativas de aplicar">↻${l.tentativas}</small>` : ""}</td>
-                    <td style="max-width:420px;">${[l.simulacao, l.aplicacao].filter((e) => e && e.erro).map((e) => `<div style="color:#991b1b;font-size:12px;">${esc(e.erro)}</div>`).join("")}
+                    <td class="ig-cod t">${esc(l.referencia)}</td><td class="num" data-l="Produtos">${num(l.produtos)}</td>
+                    <td data-l="Simulação">${stEnvio(l.simulacao)}</td>
+                    <td data-l="Aplicação">${stEnvio(l.aplicacao)}${l.tentativas > 1 ? ` <small title="tentativas de aplicar">↻${l.tentativas}</small>` : ""}</td>
+                    <td class="t" style="max-width:420px;">${[l.simulacao, l.aplicacao].filter((e) => e && e.erro).map((e) => `<div style="color:#991b1b;font-size:12px;">${esc(e.erro)}</div>`).join("")}
                         ${logBloco("Enviado", l.payload)}${logBloco("Retorno da simulação", l.simulacao && l.simulacao.resposta)}${logBloco("Retorno da aplicação", l.aplicacao && l.aplicacao.resposta)}</td></tr>`).join("")}</tbody>
             </table></div>`}
             ${!pe.recusados.length ? "" : `
@@ -816,10 +1068,10 @@
         try {
             distribuicoes = (await api("/api/inventario-geral/distribuicoes")).distribuicoes || [];
             $("ig-dist-tbody").innerHTML = distribuicoes.map((x) => `<tr class="ig-click${x.cancelado_em ? " feito" : ""}" data-dist-ver="${x.id}">
-                <td class="ig-cod">${esc(x.numero)}</td><td><b>${esc(x.conferente)}</b></td><td>${esc(x.criterio)}</td><td>${esc(x.filtro)}</td>
-                <td>${esc(x.criado_em || "")}<br><small>${esc(x.criado_por || "")}</small></td>
-                <td>${x.cancelado_em ? `<span class="ig-st pendente">Cancelada</span> <small>${esc(x.cancelado_por || "")}</small>`
-                    : `<div class="ig-mini">${barra(x.lidas, x.total)}<span><b>${inteiro(x.lidas)}</b> de ${inteiro(x.total)}</span></div>`}</td>
+                <td class="ig-cod t">${esc(x.numero)}</td><td data-l="Conferente"><span><b>${esc(x.conferente)}</b>${x.segundo ? ` <i class="fas fa-arrow-right" style="font-size:10px;color:var(--eui-muted);"></i> <b>${esc(x.segundo)}</b>` : ""}</span></td><td data-l="Por">${esc(x.criterio)}</td><td data-l="Filtro">${esc(x.filtro)}</td>
+                <td data-l="Criada"><span>${esc(x.criado_em || "")}<br><small>${esc(x.criado_por || "")}</small></span></td>
+                <td data-l="Andamento">${x.cancelado_em ? `<span class="ig-st pendente">Cancelada</span> <small>${esc(x.cancelado_por || "")}</small>`
+                    : `<div><small style="color:var(--eui-muted);">${x.segundo ? "2ª pessoa" : x.lidas === x.total ? "Pronta para transferir" : "1ª pessoa"}</small><div class="ig-mini">${barra(x.lidas, x.total, !!x.segundo)}<span><b>${inteiro(x.lidas)}</b> de ${inteiro(x.total)}</span></div></div>`}</td>
                 <td class="ig-seta"><i class="fas fa-chevron-right"></i></td></tr>`).join("")
                 || '<tr><td colspan="7" class="ig-vazio">Nenhuma distribuição ainda.</td></tr>';
         } catch (e) { toast(e.message, "error"); }
@@ -836,13 +1088,15 @@
         const visiveis = linhasVisiveis(), livres = visiveis.filter((l) => !l.conferente_atual);
         $("ig-sel-tbody").innerHTML = visiveis.map((l) => `<tr>
             <td><input type="checkbox" data-sel-chave="${esc(chaveSel(l))}" ${l.conferente_atual ? "disabled" : ""} ${selecao.marcados.has(chaveSel(l)) ? "checked" : ""}></td>
-            <td>${endHtml(l.endereco)}</td><td class="ig-cod">${esc(l.codigo)}</td><td>${esc(l.descricao)}</td>
-            <td>${l.conferente_atual ? `<span class="ig-st pendente" title="Já distribuído - cancele a distribuição para dar a outro">Com ${esc(l.conferente_atual)}</span>` : ""}</td></tr>`).join("")
+            <td class="t">${endHtml(l.endereco)}</td><td class="ig-cod t">${esc(l.codigo)}</td><td class="t">${esc(l.descricao)}</td>
+            <td class="t">${l.conferente_atual ? `<span class="ig-st pendente" title="Já distribuído - cancele a distribuição para dar a outro">Com ${esc(l.conferente_atual)}</span>` : ""}</td></tr>`).join("")
             || '<tr><td colspan="5" class="ig-vazio">Nenhum item.</td></tr>';
         const todos = $("ig-sel-todos");
         todos.checked = livres.length > 0 && livres.every((l) => selecao.marcados.has(chaveSel(l)));
         todos.indeterminate = !todos.checked && livres.some((l) => selecao.marcados.has(chaveSel(l)));
         todos.disabled = !livres.length;
+        const celular = $("ig-sel-todos-cel");
+        celular.checked = todos.checked; celular.indeterminate = todos.indeterminate; celular.disabled = todos.disabled;
         $("ig-sel-contador").textContent = `${selecao.marcados.size} de ${selecao.linhas.filter((l) => !l.conferente_atual).length} selecionado(s)`;
         $("ig-btn-distribuir").disabled = !selecao.marcados.size;
     }
@@ -887,12 +1141,17 @@
         try {
             const d = await api(`/api/inventario-geral/distribuicoes/${id}`);
             const x = d.distribuicao;
-            $("ig-dist-itens-titulo").textContent = `${x.numero} · ${x.conferente} · ${x.filtro} · ${x.lidas} de ${x.total} lida(s)`;
-            $("ig-dist-itens-tbody").innerHTML = d.itens.map((l) => `<tr class="${l.lida ? "feito" : ""}"><td>${endHtml(l.endereco)}</td><td class="ig-cod">${esc(l.codigo)}</td><td>${esc(l.descricao)}</td>
-                <td>${l.lida ? '<span class="ig-st confere">Lida</span>' : '<span class="ig-st pendente">Falta ler</span>'}</td></tr>`).join("");
+            $("ig-dist-itens-titulo").textContent = `${x.numero} · ${x.conferente}${x.segundo ? " → " + x.segundo : ""} · ${x.filtro} · ${x.lidas} de ${x.total} lida(s)`;
+            $("ig-dist-itens-tbody").innerHTML = d.itens.map((l) => `<tr class="${l.lida ? "feito" : ""}"><td class="t">${endHtml(l.endereco)}</td><td class="ig-cod t">${esc(l.codigo)}</td><td class="t">${esc(l.descricao)}</td>
+                <td class="t">${l.lida ? '<span class="ig-st confere">Lida</span>' : '<span class="ig-st pendente">Falta ler</span>'}</td></tr>`).join("");
             const cancelar = $("ig-dist-cancelar");
             cancelar.dataset.id = x.id;
-            cancelar.classList.toggle("hidden", !!x.cancelado_em || estado.inventario.status !== "Em contagem");
+            const fechada = !!x.cancelado_em || estado.inventario.status !== "Em contagem";
+            cancelar.classList.toggle("hidden", fechada || !!x.segundo);
+            $("ig-dist-transf").classList.toggle("hidden", fechada);
+            opcoesSelect($("ig-dist-para"), d.conferentes || [], "Escolha o conferente");
+            $("ig-dist-transferir").dataset.id = x.id;
+            $("ig-dist-transferir").querySelector("span").textContent = x.segundo ? "Trocar" : "Transferir lista";
             $("ig-modal-dist-itens").classList.add("open");
         } catch (e) { toast(e.message, "error"); }
     }
@@ -901,11 +1160,13 @@
     $("ig-btn-buscar-dist").addEventListener("click", buscarItensDist);
     $("ig-btn-distribuir").addEventListener("click", distribuirSelecao);
     $("ig-sel-busca").addEventListener("input", renderSelecao);
-    $("ig-sel-todos").addEventListener("change", (e) => {
+    const marcarTodos = (e) => {
         linhasVisiveis().filter((l) => !l.conferente_atual)
             .forEach((l) => (e.target.checked ? selecao.marcados.add(chaveSel(l)) : selecao.marcados.delete(chaveSel(l))));
         renderSelecao();
-    });
+    };
+    $("ig-sel-todos").addEventListener("change", marcarTodos);
+    $("ig-sel-todos-cel").addEventListener("change", marcarTodos);
     $("ig-sel-tbody").addEventListener("change", (e) => {
         const cb = e.target.closest("[data-sel-chave]");
         if (!cb) return;
@@ -916,6 +1177,25 @@
         const ver = e.target.closest("[data-dist-ver]");
         if (ver) verDistribuicao(ver.dataset.distVer);
     });
+    $("ig-dist-transferir").addEventListener("click", async () => {
+        const btn = $("ig-dist-transferir"), para = $("ig-dist-para").value;
+        if (!para) { toast("Escolha o 2º conferente.", "error"); $("ig-dist-para").focus(); return; }
+        const url = `/api/inventario-geral/distribuicoes/${btn.dataset.id}/transferir`;
+        btn.disabled = true;
+        try {
+            const p = await api(url, { method: "POST", body: JSON.stringify({ para }) });
+            const avisos = [];
+            if (p.primeira) avisos.push("A primeira contagem desta lista é encerrada e as leituras dela não podem mais ser excluídas.");
+            if (p.nao_lidos) avisos.push(`<b>${inteiro(p.nao_lidos)} linha(s) sem leitura</b> contam como 0 na primeira contagem.`);
+            if (p.ja_leu.length) avisos.push(`<b>${esc(para)} já leu ${inteiro(p.ja_leu.length)} item(ns) na primeira</b> e não pode contar de novo: ${p.ja_leu.slice(0, 8).map(esc).join(", ")}${p.ja_leu.length > 8 ? "…" : ""}. Eles vão para “Contar de novo” dos outros.`);
+            if (await dialogo({ titulo: `Transferir para ${para}`, botao: p.primeira ? "Transferir" : "Trocar", texto: avisos.join("<br><br>") || "Os itens passam para a lista dessa pessoa." })) {
+                toast((await api(url, { method: "POST", body: JSON.stringify({ para, confirmado: true }) })).message, "success");
+                $("ig-modal-dist-itens").classList.remove("open");
+                await carregar();
+            }
+        } catch (e) { toast(e.message, "error"); }
+        btn.disabled = false;
+    });
     $("ig-dist-cancelar").addEventListener("click", () => {
         const id = $("ig-dist-cancelar").dataset.id;
         dialogo({ titulo: "Cancelar distribuição", botao: "Cancelar distribuição", perigo: true,
@@ -925,60 +1205,215 @@
             .catch((err) => toast(err.message, "error"));
     });
 
+    // ── Preparacao: metricas da simulacao (so' gestao) ─────────────────
+    let prep = null, prepId = null, prepDetalhe = "divergencias", prepEquipe = null;
+    const tempo = (s) => {
+        if (s == null) return "—";
+        if (s < 60) return `${Math.round(s)}s`;
+        const m = Math.floor(s / 60);
+        return m < 60 ? `${m}min${Math.round(s % 60) ? " " + Math.round(s % 60) + "s" : ""}` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+    };
+    const horas = (h) => tempo(Math.round(h * 60) * 60);
+    async function carregarPreparacao() {
+        const lista = estado.simulacoes || [];
+        if (!lista.some((s) => s.id === prepId)) { prepId = (lista[0] || {}).id; prep = null; }
+        $("ig-prep-sel").innerHTML = lista.map((s) => `<option value="${s.id}"${s.id === prepId ? " selected" : ""}>${esc(s.numero)}${s.descricao ? " · " + esc(s.descricao) : ""} · ${esc(s.status)}</option>`).join("");
+        $("ig-prep-excel").href = `/api/inventario-geral/preparacao/exportar?id=${prepId}`;
+        if (!prep) $("ig-prep-corpo").innerHTML = '<div class="ig-vazio"><i class="fas fa-spinner fa-spin"></i></div>';
+        const pedido = prepId, d = await api(`/api/inventario-geral/preparacao?id=${prepId}`);
+        if (pedido !== prepId) return;
+        prep = d;
+        desenharPreparacao();
+    }
+    function tabela(colunas, linhas, vazio) {
+        return `<div class="ig-scroll" style="max-height:46vh;"><table class="ig-table cartoes"><thead><tr>${colunas.map((c) => `<th${c[1] ? ' class="num"' : ""}>${c[0]}</th>`).join("")}</tr></thead>
+            <tbody>${linhas.map((l) => `<tr>${l.map((v, n) => `<td class="${n === 0 ? "ig-cod t" : colunas[n][1] ? "num" : ""}" data-l="${colunas[n][0]}"><span>${v}</span></td>`).join("")}</tr>`).join("")
+                || `<tr><td colspan="${colunas.length}" class="ig-vazio">${vazio}</td></tr>`}</tbody></table></div>`;
+    }
+    function desenharPreparacao() {
+        if (!prep) return;
+        const d = prep, r = d.resumo, rt = d.retrabalho, fin = r.financeiro, proj = d.projecao;
+        $("ig-prep-atualizado").textContent = `Atualizado ${d.atualizado}`;
+        const metrica = (rotulo, valor, sub) => `<div class="ig-metrica"><span>${rotulo}</span><b>${valor}</b><small>${sub}</small></div>`;
+        const limpa = r.limpas !== r.concluidas && r.acuracidade_limpa != null ? `<br>${pct(r.acuracidade_limpa)} sem movimentados e parciais` : "";
+        if (prepEquipe === null && proj) prepEquipe = proj.pessoas;
+        const avisos = [];
+        if (r.movidos) avisos.push(`${r.movidos} item(ns) movimentaram no ERP durante a simulação`);
+        if (r.movimento_falhou) avisos.push("não deu para conferir o movimento no ERP na última rodada");
+        if (r.parciais) avisos.push(`${r.parciais} item(ns) foram distribuídos só em parte dos endereços`);
+        if (r.inconsistentes) avisos.push(`${r.inconsistentes} item(ns) já vieram inconsistentes do ERP`);
+        if (rt.fora_da_lista) avisos.push(`${rt.fora_da_lista} item(ns) lidos fora da distribuição não entram na conta`);
+        const pico = Math.max(1, ...d.ritmo.map((x) => x.registros));
+        const barras = d.ritmo.map((x) => `<div tabindex="0" data-dica="${esc(x.dia)} ${esc(x.hora)} · ${x.registros} registro(s)" title="${esc(x.hora)} · ${x.registros}"><i style="height:${x.registros / pico * 100}%"></i></div>`).join("");
+        const nums = [["Duas pessoas, contagens diferentes", `${rt.discordam} de ${rt.duas}`], ["Sem a segunda leitura", rt.sem_segunda], ["Sem correspondência", rt.sem_correspondencia], ["Recontagens", rt.recontagens],
+            ["Não lidos na 2ª, mas existiam", rt.esquecidos], ["Lidos em dobro (2 pessoas)", rt.dobro], ["Repetidos pela mesma pessoa", rt.repetidas],
+            ["Leituras excluídas", rt.exclusoes], ["Tentativas com erro", rt.erros], ["Quedas de rede", rt.rede], ["Achados sem saldo", rt.sem_saldo]];
+        const detalhes = {
+            divergencias: ["Divergências", d.divergencias.length, () => tabela([["Código"], ["Descrição"], ["Lote"], ["Sistema", 1], ["Contado", 1], ["Diferença", 1], ["R$", 1], ["Obs."]],
+                d.divergencias.map((l) => [esc(l.codigo), esc(l.descricao), esc(l.lote || "—"), num(l.sistema), num(l.final), num(l.diferenca), brl(l.valor),
+                    [l.movido ? "movimentou" : "", l.parcial ? "parcial" : "", l.inconsistente ? "inconsistente no ERP" : ""].filter(Boolean).join(", ") || "—"]), "Nenhuma divergência confirmada.")],
+            endereco: ["Fora do endereço", d.endereco.fora.length, () => tabela([["Código"], ["Descrição"], ["Lido em"], ["No GRV"], ["Pessoa"]],
+                d.endereco.fora.map((x) => [esc(x.codigo), esc(x.descricao), esc(x.local), esc(x.grv), esc(x.pessoa)]), "Tudo no endereço do GRV.")],
+            repetidas: ["Leituras repetidas", d.repetidas.length, () => tabela([["Código"], ["Descrição"], ["Local"], ["Contagem"], ["Pessoas"], ["Quantidades", 1]],
+                d.repetidas.map((x) => [esc(x.codigo), esc(x.descricao), esc(x.local), `${x.rodada}ª`, `${esc(x.pessoas)}${x.dobro ? " · em dobro" : ""}`, esc(x.quantidades)]), "Nenhuma.")],
+            lentos: ["Mais demorados", d.lentos.length, () => tabela([["Código"], ["Descrição"], ["Local"], ["Pessoa"], ["Hora"], ["Tempo", 1]],
+                d.lentos.map((x) => [esc(x.codigo), esc(x.descricao), esc(x.local), esc(x.pessoa), x.hora, tempo(x.segundos)]), "Sem registros.")],
+            erros: ["Erros", rt.erros, () => tabela([["Tipo"], ["Vezes", 1]], d.erros_tipo.map((x) => [esc(x.tipo), x.n]), "Nenhum erro.")],
+        };
+        // Redesenho automatico nao pode roubar o foco de quem esta' digitando a equipe.
+        const digitando = document.activeElement && document.activeElement.id === "ig-prep-equipe";
+        $("ig-prep-corpo").innerHTML = `
+            ${avisos.length ? `<div class="ig-aviso"><i class="fas fa-circle-info"></i> ${avisos.map(esc).join(" · ")}.</div>` : ""}
+            <div class="ig-metricas">
+                ${metrica("Acuracidade do estoque", pct(r.acuracidade), `${r.conferem} de ${r.concluidas} linhas${limpa}<br>Em valor: ${pct(fin.acuracidade)} · ${brl(fin.diferenca)}`)}
+                ${metrica("Acerto da contagem", pct(r.acerto2), `2ª: ${r.certas2} de ${r.conferidas2}${r.conferidas3 ? `<br>3ª: ${pct(r.acerto3)} (${r.certas3} de ${r.conferidas3})` : ""}`)}
+                ${metrica("Ritmo por pessoa", r.geral_por_hora == null ? "—" : `${num(r.geral_por_hora)}/h`, `${tempo(r.geral_mediana_seg)} por registro<br>${r.geral_paradas} parada(s) acima de ${d.pausa_min} min`)}
+                ${metrica("Endereço certo", pct(d.endereco.pct), `${d.endereco.certos} de ${d.endereco.total} leituras no endereço do GRV`)}
+                ${proj ? metrica("Inventário oficial", `<span id="ig-prep-proj"></span>`, `com <input id="ig-prep-equipe" inputmode="numeric" value="${prepEquipe}" aria-label="Pessoas na equipe"> pessoas<br>${inteiro(proj.linhas)} linhas · ${horas(proj.horas_pessoa)} de trabalho${proj.sem_3a ? "<br>3ª ainda sem dado: usa o ritmo da 2ª" : ""}`)
+                    : metrica("Inventário oficial", "—", "Sai depois das primeiras leituras")}
+            </div>
+            <div class="ig-duas">
+                <div class="eui-card"><div class="eui-card__body">
+                    <div class="ig-card-head"><h3><i class="fas fa-chart-column"></i> Registros a cada 15 min</h3><span class="ig-ritmo-dica" id="ig-ritmo-dica"></span></div>
+                    ${d.ritmo.length ? `<div style="max-width:${Math.max(d.ritmo.length * 26, 190)}px;"><div class="ig-ritmo">${barras}</div><div class="ig-ritmo-eixo"><span>${esc(d.ritmo[0].hora)}</span><span>pico: ${pico}</span><span>${esc(d.ritmo[d.ritmo.length - 1].hora)}</span></div></div>` : '<div class="ig-vazio">Sem registros ainda.</div>'}
+                    <div style="margin-top:12px;">${tabela([["Contagem"], ["Período"], ["Duração", 1], ["Linhas", 1], ["Por hora", 1]], d.rodadas.map((x) => [`${x.rodada}ª`, `${esc(x.inicio)} → ${x.encerrada ? esc(x.fim.slice(6)) : "em andamento"}`, tempo(x.minutos * 60), inteiro(x.linhas), x.por_hora == null ? "—" : num(x.por_hora)]), "Nenhuma contagem ainda.")}</div>
+                </div></div>
+                <div class="eui-card"><div class="eui-card__body">
+                    <div class="ig-card-head"><h3><i class="fas fa-rotate"></i> Retrabalho</h3></div>
+                    <div class="ig-lista-num">${nums.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+                </div></div>
+            </div>
+            <div class="eui-card"><div class="eui-card__body">
+                <div class="ig-card-head"><h3><i class="fas fa-users"></i> Por pessoa</h3></div>
+                ${tabela([["Pessoa"], ["Lista"], ["Leituras", 1], ["Por hora", 1], ["Por registro", 1], ["Contando", 1], ["Paradas", 1], ["Acerto 2ª", 1], ["Acerto 3ª", 1], ["Erros", 1], ["Excluídas", 1], ["Horário"]],
+                    d.pessoas.map((x) => [esc(x.pessoa), x.planejado ? `<div class="ig-mini">${barra(x.lido, x.planejado)}<b>${x.lido}/${x.planejado}</b></div>` : "—", x.leituras, x.por_hora == null ? "—" : num(x.por_hora), tempo(x.mediana_seg), tempo(x.ativo_seg),
+                        x.paradas ? `${x.paradas} · ${tempo(x.parado_seg)}` : "0", x.conferidas2 ? `${pct(x.acerto2)} <small>(${x.certas2}/${x.conferidas2})</small>` : "—",
+                        x.conferidas3 ? `${pct(x.acerto3)} <small>(${x.certas3}/${x.conferidas3})</small>` : "—", x.erros, x.exclusoes, x.primeira ? `${x.primeira}–${x.ultima}` : "—"]), "Ninguém contou ainda.")}
+            </div></div>
+            <div class="eui-card"><div class="eui-card__body">
+                <div class="ig-filtros" style="margin-bottom:12px;">${Object.entries(detalhes).map(([k, v]) => `<button type="button" class="ig-filtro${k === prepDetalhe ? " is-active" : ""}" data-prep-aba="${k}">${v[0]} <b>${v[1]}</b></button>`).join("")}</div>
+                ${detalhes[prepDetalhe][2]()}
+            </div></div>`;
+        if (proj) projetar();
+        if (digitando) { const c = $("ig-prep-equipe"); c.focus(); c.setSelectionRange(c.value.length, c.value.length); }
+    }
+    function projetar() {
+        const n = Number(prepEquipe);
+        $("ig-prep-proj").textContent = n > 0 ? horas(prep.projecao.horas_pessoa / n) : "—";
+    }
+    $("ig-prep-sel").addEventListener("change", (e) => { prepId = Number(e.target.value); prep = null; prepEquipe = null; carregarPreparacao().catch((err) => toast(err.message, "error")); });
+    $("ig-prep-corpo").addEventListener("input", (e) => { if (e.target.id === "ig-prep-equipe") { prepEquipe = e.target.value; projetar(); } });
+    ["mouseover", "focusin"].forEach((ev) => $("ig-prep-corpo").addEventListener(ev, (e) => {
+        const b = e.target.closest("[data-dica]");
+        if (b) $("ig-ritmo-dica").textContent = b.dataset.dica;
+    }));
+    // Painel ao vivo durante a simulacao.
+    setInterval(() => {
+        if (aba === "preparacao" && document.visibilityState === "visible" && estado && abasDisponiveis().preparacao) carregarPreparacao().catch(() => {});
+    }, 30000);
+    async function trocarModoPreparacao() {
+        const ligar = !estado.modo_preparacao;
+        const ok = await dialogo({ titulo: ligar ? "Ligar o modo Preparação" : "Desligar o modo Preparação", botao: ligar ? "Ligar" : "Desligar",
+            texto: ligar ? "O próximo inventário abre como simulação: mede tempo e acerto do time e não grava no ERP." : "O próximo inventário abre como oficial." });
+        if (!ok) return;
+        try {
+            const r = await api("/api/inventario-geral/modo-preparacao", { method: "PUT", body: JSON.stringify({ ligado: ligar }) });
+            toast(r.message, "success");
+            await carregar();
+        } catch (e) { toast(e.message, "error"); }
+    }
+
     // ── Contar (cego, por local) ────────────────────────────────────────
     function desenharContar() {
         const inv = estado.inventario, aberto = inv.status === "Em contagem";
         // Numero informado nao e' mais o aberto (encerrado/cancelado/outro): pede de novo.
         if (numeroContagem && numeroContagem !== inv.numero) guardarNumero("");
         const lista = (contagem && contagem.minha_lista) || [], dirigidos = (contagem && contagem.dirigidos) || [];
-        const faltam = lista.filter((l) => !l.lida).length;
+        const faltam = lista.filter(faltaLer).length;
         $("ig-gate").classList.toggle("hidden", !!numeroContagem);
         $("ig-contar-corpo").classList.toggle("hidden", !numeroContagem);
         // A lista distribuida aparece ja' na entrada: antes so' surgia depois do numero.
         $("ig-gate-lista").innerHTML = lista.length
-            ? `<span class="ig-chip azul"><i class="fas fa-clipboard-list"></i> ${faltam ? `${faltam} de ${lista.length} item(ns) da sua lista para ler` : `Sua lista está toda lida (${lista.length})`}</span>` : "";
+            ? `<span class="ig-chip azul"><i class="fas fa-clipboard-list"></i> ${faltam ? `${faltam} de ${lista.length} item(ns) da sua lista para ler` : `Sua lista está concluída (${lista.length})`}</span>` : "";
         if (!numeroContagem) { fecharContagem(); return; }
-        $("ig-contar-num").innerHTML = `${esc(inv.numero)} <small>· ${esc(inv.status)}</small>`;
+        $("ig-contar-num").innerHTML = `${esc(inv.numero)} <small>· ${esc(inv.status)}</small> ${inv.preparacao ? TAG_PREP : ""}`;
         $("ig-modal-num").textContent = `Inventário ${inv.numero}`;
         $("ig-btn-nova").classList.toggle("hidden", !aberto);
+        $("ig-barra-fixa").classList.toggle("hidden", !aberto);
+        desenharSub(lista, faltam, dirigidos);
+        desenharProximo();
         if (!aberto) fecharContagem();
 
         $("ig-minha-lista-box").classList.toggle("hidden", !lista.length);
-        $("ig-minha-lista-info").textContent = `${lista.length - faltam} de ${lista.length} lida(s)`;
-        $("ig-minha-lista-barra").style.width = lista.length ? `${Math.round((lista.length - faltam) / lista.length * 100)}%` : "0";
+        const lidas = lista.filter((l) => l.lida).length;
+        $("ig-minha-lista-info").textContent = `${lidas} de ${lista.length} lida(s)`;
+        $("ig-minha-lista-barra").style.width = lista.length ? `${Math.round(lidas / lista.length * 100)}%` : "0";
         const termo = ($("ig-busca-lista").value || "").trim().toUpperCase();
         // O que falta ler em cima.
         const visiveis = lista.filter((l) => !termo || [l.codigo, l.descricao, l.endereco].join(" ").toUpperCase().includes(termo))
-            .sort((a, b) => (a.lida ? 1 : 0) - (b.lida ? 1 : 0));
-        $("ig-minha-lista-tbody").innerHTML = visiveis.map((l) => `<tr class="${aberto ? "ig-click" : ""}${l.lida ? " feito" : ""}" ${aberto ? `data-contar-lista='${esc(JSON.stringify({ local: l.endereco || "", codigo: l.codigo }))}'` : ""}>
-            <td>${endHtml(l.endereco)}</td><td class="ig-cod">${esc(l.codigo)}</td><td>${esc(l.descricao)}</td>
-            <td>${l.lida ? '<span class="ig-st confere"><i class="fas fa-check"></i> Lida</span>' : '<span class="ig-st pendente">Falta ler</span>'}</td>
-            <td class="ig-seta">${aberto ? '<i class="fas fa-chevron-right"></i>' : ""}</td></tr>`).join("")
+            .sort(ordemLista);
+        $("ig-minha-lista-tbody").innerHTML = visiveis.map((l) => `<tr class="l-lista ${aberto && podeLer(l) ? "ig-click" : ""}${faltaLer(l) ? "" : " feito"}" ${aberto && podeLer(l) ? `data-contar-lista='${esc(JSON.stringify({ local: l.endereco || "", codigo: l.codigo }))}'` : ""}>
+            <td class="c-end">${endHtml(l.endereco)}</td><td class="ig-cod">${esc(l.codigo)}${l.segunda ? ' <span class="ig-etapa e3">2ª pessoa</span>' : ""}</td><td class="c-desc">${esc(l.descricao)}</td>
+            <td class="c-st">${l.lida ? '<span class="ig-st confere"><i class="fas fa-check"></i> Lida</span>' : l.encerrada ? '<span class="ig-st pendente">Não lida</span>'
+                : l.outra_pessoa ? '<span class="ig-st pendente" title="Você leu na primeira contagem">Outra pessoa</span>' : l.aguardando ? '<span class="ig-st aguarda" title="O mesmo código ainda está na primeira contagem em outra lista">Aguardando</span>' : '<span class="ig-st pendente">Falta ler</span>'}</td>
+            <td class="ig-seta">${aberto && podeLer(l) ? '<i class="fas fa-chevron-right"></i>' : ""}</td></tr>`).join("")
             || '<tr><td colspan="5" class="ig-vazio">Nada com essa busca.</td></tr>';
 
         $("ig-dirigidos-box").classList.toggle("hidden", !dirigidos.length);
         $("ig-dirigidos-tbody").innerHTML = dirigidos.map((d) => {
             const pode = aberto && d.pode_contar;
-            return `<tr class="${pode ? "ig-click" : "feito"}" ${pode ? `data-preencher='${esc(JSON.stringify({ codigo: d.codigo_interno, lote: d.lote || "" }))}'` : ""}>
-            <td class="ig-cod">${esc(d.codigo_interno)}</td><td>${esc(d.descricao)}</td>
-            <td>${d.lote ? `<span class="ig-lote">${esc(d.lote)}</span>` : "—"}</td>
-            <td><span class="ig-etapa ${d.etapa === "3ª contagem" ? "e3" : "e2"}">${esc(d.etapa)}</span></td>
-            <td>${d.locais.length ? d.locais.map((l) => `<span class="ig-local">${esc(l)}</span>`).join("") : '<span style="color:var(--eui-muted);">não foi lido em nenhum local — procurar</span>'}</td>
+            return `<tr class="l-dir ${pode ? "ig-click" : "feito"}" ${pode ? `data-preencher='${esc(JSON.stringify({ codigo: d.codigo_interno, lote: d.lote || "" }))}'` : ""}>
+            <td class="ig-cod">${esc(d.codigo_interno)}</td><td class="c-desc">${esc(d.descricao)}</td>
+            <td class="c-lote${d.lote ? "" : " vazio"}">${d.lote ? `<span class="ig-lote">${esc(d.lote)}</span>` : "—"}</td>
+            <td class="c-etapa"><span class="ig-etapa ${d.etapa === "3ª contagem" ? "e3" : "e2"}">${esc(d.etapa)}</span></td>
+            <td class="c-onde">${d.locais.length ? d.locais.map((l) => `<span class="ig-local">${esc(l)}</span>`).join("") : '<span style="color:var(--eui-muted);">não foi lido em nenhum local — procurar</span>'}</td>
             <td class="ig-seta">${pode ? '<i class="fas fa-chevron-right"></i>' : aberto ? '<small title="Você leu na 2ª">outra pessoa</small>' : ""}</td></tr>`;
         }).join("");
 
         const minhas = (contagem && contagem.minhas) || [];
         $("ig-minhas-info").textContent = minhas.length ? `${minhas.length} nesta contagem` : "";
-        $("ig-minhas-tbody").innerHTML = minhas.map((m) => `<tr>
-            <td><span class="ig-local">${esc(m.local)}</span></td><td class="ig-cod">${esc(m.codigo_interno)}</td><td>${esc(m.descricao)}</td>
-            <td>${m.lote ? `<span class="ig-lote">${esc(m.lote)}</span>` : "—"}</td>
-            <td class="num"><b>${num(m.quantidade)}</b> <small>${esc(m.unidade || "")}</small></td>
-            <td>${m.rodada}ª</td><td>${esc((m.lido_em || "").slice(11))}</td>
-            <td>${aberto ? `<button class="eui-btn eui-btn--ghost eui-btn--sm" data-excluir="${m.id}" title="Excluir leitura"><i class="fas fa-trash"></i></button>` : ""}</td></tr>`).join("")
+        $("ig-minhas-tbody").innerHTML = minhas.map((m) => `<tr class="l-minha">
+            <td class="c-end"><span class="ig-local">${esc(m.local)}</span>${m.lote ? ` <span class="ig-lote c-lote-cel">${esc(m.lote)}</span>` : ""}</td><td class="ig-cod">${esc(m.codigo_interno)}</td><td class="c-desc">${esc(m.descricao)}</td>
+            <td class="c-rodada">${m.lote ? `<span class="ig-lote">${esc(m.lote)}</span>` : "—"}</td>
+            <td class="num c-qtd"><b>${num(m.quantidade)}</b> <small>${esc(m.unidade || "")}</small></td>
+            <td class="c-rodada">${m.rodada}ª</td><td class="c-hora" data-rodada="${m.rodada}ª contagem">${esc((m.lido_em || "").slice(11))}</td>
+            <td class="c-lixo">${aberto ? `<button class="eui-btn eui-btn--ghost eui-btn--sm" data-excluir="${m.id}" title="Excluir leitura"><i class="fas fa-trash"></i></button>` : ""}</td></tr>`).join("")
             || '<tr><td colspan="8" class="ig-vazio">Nenhuma leitura sua na contagem em andamento.</td></tr>';
     }
     async function recarregarContagem() {
         try { await carregarContagem(); desenhar(); } catch (e) { toast(e.message, "error"); }
+    }
+
+    // ── Sub-abas (celular/tablet) e proximo item da lista ───────────────
+    // Ordem de caminhada: o que falta, por endereco.
+    const porEndereco = (a, b) => String(a.endereco || "~").localeCompare(String(b.endereco || "~"), "pt-BR", { numeric: true }) || a.codigo.localeCompare(b.codigo);
+    const ordemLista = (a, b) => (faltaLer(a) ? 0 : 1) - (faltaLer(b) ? 0 : 1) || porEndereco(a, b);
+    let subEscolhida = null;
+    function desenharSub(lista, faltam, dirigidos) {
+        const tem = { lista: lista.length > 0, dirigidos: dirigidos.length > 0, minhas: true };
+        const podem = dirigidos.filter((d) => d.pode_contar).length;
+        const sub = subEscolhida && tem[subEscolhida] ? subEscolhida : (podem && !faltam) ? "dirigidos" : tem.lista ? "lista" : "minhas";
+        $("ig-contar-corpo").dataset.sub = sub;
+        $("ig-sub-n-lista").textContent = `${lista.filter((l) => l.lida).length}/${lista.length}`;
+        $("ig-sub-n-dirigidos").textContent = podem;
+        $("ig-sub-n-minhas").textContent = ((contagem && contagem.minhas) || []).length;
+        document.querySelectorAll("#ig-sub-contar button").forEach((b) => {
+            b.classList.toggle("hidden", !tem[b.dataset.sub]);
+            b.classList.toggle("is-active", b.dataset.sub === sub);
+        });
+        $("ig-sub-contar").classList.toggle("hidden", !tem.lista && !tem.dirigidos);
+    }
+    function desenharProximo() {
+        const faltam = ((contagem && contagem.minha_lista) || []).filter(faltaLer).sort(porEndereco);
+        const aqui = $("ig-local").value.trim().toUpperCase(), lendo = $("ig-codigo").value.trim().toUpperCase();
+        const resto = faltam.filter((l) => l.codigo.toUpperCase() !== lendo || (l.endereco || "").toUpperCase() !== aqui);
+        // Primeiro o que sobrou no mesmo local; senao o seguinte na ordem de caminhada.
+        const prox = resto.find((l) => (l.endereco || "").toUpperCase() === aqui)
+            || resto.find((l) => aqui && String(l.endereco || "~").localeCompare(aqui, "pt-BR", { numeric: true }) > 0) || resto[0];
+        $("ig-prox").classList.toggle("tem", !!prox);
+        if (!prox) return;
+        $("ig-prox").dataset.contarLista = JSON.stringify({ local: prox.endereco || "", codigo: prox.codigo });
+        $("ig-prox").innerHTML = `<span>Próximo: <b>${esc(prox.codigo)}</b> · ${esc(prox.endereco || "sem endereço")}</span><small>${faltam.length} na lista</small><i class="fas fa-chevron-right"></i>`;
     }
 
     function limparItem() {
@@ -998,8 +1433,10 @@
             $("ig-prod-info").className = "ig-prod-info";
             $("ig-prod-info").innerHTML = `<b>${esc(produto.codigo_interno)}</b> — ${esc(produto.descricao)} <small>(${esc(produto.unidade)}${produto.com_lote ? " · controlado por lote" : ""})</small>`;
             travarLote(produto);
+            desenharProximo();
             return true;
         } catch (e) {
+            if (e.rede) guardarFalhas(falhasRede() + 1);
             $("ig-prod-info").className = "ig-prod-info erro"; $("ig-prod-info").textContent = e.message;
             travarLote(null);
             return false;
@@ -1012,6 +1449,7 @@
     function travarLote(p) {
         const lote = $("ig-lote"), obrig = !!(p && p.com_lote);
         lote.disabled = !obrig;
+        $("ig-form").classList.toggle("com-lote", obrig);
         if (!obrig) { lote.value = ""; $("ig-lotes-extra").innerHTML = ""; }
         lote.placeholder = !p ? "Leia o item primeiro" : obrig ? "Obrigatório: item controlado por lote" : "Item sem controle de lote";
         $("ig-lote-req").hidden = !obrig;
@@ -1032,7 +1470,8 @@
         const extras = linhasLote();
         extras.forEach((row, i) => { row.querySelector(".ig-lote-num").textContent = i + 2; });
         const multi = extras.length > 0;
-        $("ig-qtd-label").textContent = multi ? "Quantidade (1º lote)" : "Quantidade";
+        const un = produto && produto.unidade ? ` · ${produto.unidade}` : "";
+        $("ig-qtd-label").textContent = (multi ? "Quantidade (1º lote)" : "Quantidade") + un;
         $("ig-lote-label").textContent = multi ? "Lote (1º)" : "Lote";
         if (!multi) { $("ig-lotes-total").textContent = ""; return; }
         const total = extras.reduce((s, row) => s + numLido(row.querySelector("[data-lote-qtd]").value), numLido($("ig-qtd").value));
@@ -1049,18 +1488,23 @@
     }
     function abrirContagem() {
         $("ig-modal-contagem").classList.add("open");
+        document.body.classList.add("ig-janela");
+        desenharProximo();
         $("ig-local").focus(); $("ig-local").select();
     }
     function fecharContagem() {
         pararScanner();
         $("ig-modal-contagem").classList.remove("open");
+        document.body.classList.remove("ig-janela");
     }
 
     // Camera do tablet (mesma leitura da contagem do inventario rotativo).
     let scanAlvo = null, scanStream = null, scanRaf = null, detector = null;
     async function abrirScanner(alvo) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("Leitura por câmera indisponível neste navegador.", "error"); return; }
-        if (!("BarcodeDetector" in window)) { toast("Seu navegador não suporta leitura pela câmera. Use o leitor ou digite.", "error"); return; }
+        $("ig-scan-titulo").textContent = alvo === "ig-local" ? "Leia o local" : "Leia o produto";
+        if (!("BarcodeDetector" in window)) { await abrirScannerH5(alvo); return; }  // iPhone/iPad e Firefox
+        $("ig-scan-video").classList.remove("hidden"); $("ig-scan-h5").classList.add("hidden");
         try {
             detector = new window.BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "ean_8", "upc_a", "upc_e", "qr_code"] });
             scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
@@ -1077,9 +1521,7 @@
                     if (code) {
                         const alvoLido = scanAlvo;
                         pararScanner();
-                        $(alvoLido).value = code;
-                        if (alvoLido === "ig-local") { $("ig-codigo").focus(); $("ig-codigo").select(); }
-                        else if (await conferirItem()) (produto.com_lote ? $("ig-lote") : $("ig-qtd")).focus();
+                        await codigoLido(alvoLido, code);
                         return;
                     }
                 } catch (_) { /* segue tentando */ }
@@ -1088,7 +1530,50 @@
         };
         scanRaf = requestAnimationFrame(loop);
     }
+    async function codigoLido(alvo, code) {
+        if (navigator.vibrate) { try { navigator.vibrate(60); } catch (_) { /* bloqueado */ } }
+        $(alvo).value = code;
+        if (alvo === "ig-local") { $("ig-codigo").focus(); $("ig-codigo").select(); desenharProximo(); }
+        else if (await conferirItem()) (produto.com_lote ? $("ig-lote") : $("ig-qtd")).focus();
+    }
+    // Uma camera por vez: a anterior termina de ligar e desliga antes da proxima abrir.
+    let h5 = null, h5Seq = 0, h5Fim = Promise.resolve();
+    async function abrirScannerH5(alvo) {
+        const pedido = ++h5Seq;
+        $("ig-scan-video").classList.add("hidden"); $("ig-scan-h5").classList.remove("hidden");
+        $("ig-scan-modal").classList.add("open");
+        let leitor = null;
+        try {
+            if (typeof Html5Qrcode === "undefined") {
+                await new Promise((ok, falha) => { const s = document.createElement("script"); s.src = H5_URL; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+            }
+            await h5Fim;
+            if (pedido !== h5Seq) return;  // fechou enquanto esperava
+            const area = document.createElement("div");
+            area.id = `ig-h5-${pedido}`;
+            $("ig-scan-h5").replaceChildren(area);
+            leitor = h5 = new Html5Qrcode(area.id);
+            let lido = false;
+            leitor.inicio = leitor.start({ facingMode: "environment" }, { fps: 10 }, (code) => {
+                if (lido || pedido !== h5Seq || !String(code).trim()) return;
+                lido = true;
+                pararScanner();
+                codigoLido(alvo, String(code).trim());
+            }, () => {});
+            await leitor.inicio;
+        } catch (e) {
+            if (pedido !== h5Seq) return;
+            pararScanner();
+            toast("Não foi possível abrir a câmera. Confira a permissão ou digite o código.", "error");
+        }
+    }
+    function pararH5(leitor) {
+        h5Fim = Promise.resolve(leitor.inicio).catch(() => {}).then(() => (leitor.isScanning ? leitor.stop() : null))
+            .then(() => leitor.clear()).catch(() => {});
+    }
     function pararScanner() {
+        h5Seq += 1;
+        if (h5) { const leitor = h5; h5 = null; pararH5(leitor); }
         if (scanRaf) cancelAnimationFrame(scanRaf);
         scanRaf = null;
         if (scanStream) scanStream.getTracks().forEach((t) => t.stop());
@@ -1118,19 +1603,28 @@
         const btn = $("ig-registrar");
         btn.disabled = true;
         try {
+            const falhas = falhasRede();
             const r = await api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
                 inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
                 local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
-                ...(lotes ? { lotes } : {}) }) });
+                ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}) }) });
+            if (falhas) guardarFalhas(0);
             const qtdTotal = r.leituras.reduce((s, l) => s + l.quantidade, 0);
             toast(`${r.message} ${r.leitura.local} · ${produto.codigo_interno} · ${num(qtdTotal)}`, "success");
             limparItem();
             $("ig-codigo").focus();  // o local fica: o operador le varios itens no mesmo lugar
             // So' a lista do conferente: recarregar o inventario inteiro a cada leitura deixava a tela lenta.
             recarregarContagem();
-        } catch (e) { toast(e.message, "error"); }
+        } catch (e) {
+            if (e.rede) guardarFalhas(falhasRede() + 1);
+            // A resposta pode ter se perdido depois de gravar: salvar de novo somaria em dobro.
+            toast(e.rede ? "Sem conexão. Antes de salvar de novo, veja em Minhas leituras se já entrou." : e.message, "error");
+        }
         btn.disabled = false;
     }
+    // Tentativas que nao chegaram ao servidor: seguem junto da proxima que chegar.
+    function falhasRede() { try { return Number(sessionStorage.getItem("ig-falhas-rede")) || 0; } catch (_) { return 0; } }
+    function guardarFalhas(n) { try { sessionStorage.setItem("ig-falhas-rede", String(n)); } catch (_) { /* sem storage */ } }
 
     function confirmarEncerrar(rodada) {
         const r = estado.resumo || {};
@@ -1139,6 +1633,7 @@
         return dialogo({ titulo: `Encerrar a ${rodada}ª contagem`, botao: "Encerrar",
             texto: `Encerrar a ${rodada}ª contagem de <b>${inteiro(total)}</b> item(ns)?`
                 + (semLeitura > 0 ? `<br><br>${inteiro(semLeitura)} item(ns) não têm nenhuma leitura nesta contagem e vão contar como 0 (não encontrado).` : "")
+                + (rodada === 2 ? "<br><br>Encerra a de <b>todas as listas</b>, inclusive as não transferidas. Todos os itens vão para outra pessoa contar." : "")
                 + "<br><br>Depois de encerrar, as leituras desta contagem não podem mais ser excluídas." });
     }
 
@@ -1154,8 +1649,11 @@
         if (st && st.erro) throw new Error(st.erro);
     }
     async function abrirInventario() {
-        const desc = await dialogo({ titulo: "Novo inventário geral", botao: "Criar inventário",
-            texto: "Lê o saldo do ERP e tira a foto do estoque. Ela vale até o fim do inventário.", campo: "Descrição (opcional)" });
+        const preparacao = !!estado.modo_preparacao;
+        const desc = await dialogo({ titulo: preparacao ? "Nova simulação (Preparação)" : "Novo inventário geral",
+            botao: preparacao ? "Criar simulação" : "Criar inventário",
+            texto: (preparacao ? `${TAG_PREP}<br><br>Não grava no ERP e só avalia os itens distribuídos.<br><br>` : "")
+                + "Lê o saldo do ERP e tira a foto do estoque. Ela vale até o fim do inventário.", campo: "Descrição (opcional)" });
         if (desc === null) return false;
         const st = await api("/api/inventario-geral/espelho");
         if (st.desatualizado || st.em_andamento) {
@@ -1169,7 +1667,7 @@
             }
         }
         toast("Lendo o saldo do ERP… (pode levar alguns segundos)", "", true);
-        const r = await api("/api/inventario-geral/abrir", { method: "POST", body: JSON.stringify({ descricao: desc }) });
+        const r = await api("/api/inventario-geral/abrir", { method: "POST", body: JSON.stringify({ descricao: desc, preparacao }) });
         toast(r.message, "success");
         return true;
     }
@@ -1257,6 +1755,7 @@
         }
         const lista = e.target.closest("[data-contar-lista]");
         if (lista) {
+            if (lista.id === "ig-prox" && produto && $("ig-qtd").value.trim()) { toast("Salve a quantidade antes de ir para o próximo.", "error"); return; }
             const d = JSON.parse(lista.dataset.contarLista);
             limparItem();
             $("ig-local").value = d.local;
@@ -1277,8 +1776,20 @@
             conferirItem().then(() => { $("ig-lote").value = d.lote; $("ig-local").focus(); $("ig-local").select(); });
             return;
         }
-        if (e.target.closest("#ig-btn-nova")) { abrirContagem(); return; }
-        if (e.target.closest("#ig-fechar-modal")) { fecharContagem(); return; }
+        if (e.target.closest("[data-nova-contagem]")) { abrirContagem(); return; }
+        if (e.target.closest("#ig-fechar-modal, #ig-x-modal")) { fecharContagem(); return; }
+        const subBtn = e.target.closest("#ig-sub-contar [data-sub]");
+        if (subBtn) { subEscolhida = subBtn.dataset.sub; desenharContar(); window.scrollTo({ top: 0 }); return; }
+        const passoBtn = e.target.closest("[data-passo]");
+        if (passoBtn) {
+            const v = Math.max(0, numLido($("ig-qtd").value) + Number(passoBtn.dataset.passo));
+            $("ig-qtd").value = String(Math.round(v * 1e6) / 1e6).replace(".", ",");
+            atualizarLotes();
+            return;
+        }
+        if (e.target.closest("#ig-switch-prep")) { trocarModoPreparacao(); return; }
+        const prepAba = e.target.closest("[data-prep-aba]");
+        if (prepAba) { prepDetalhe = prepAba.dataset.prepAba; desenharPreparacao(); return; }
         if (e.target.closest("#ig-limpar")) { limparItem(); $("ig-local").value = ""; $("ig-local").focus(); return; }
         if (e.target.closest("#ig-scan-fechar") || e.target.id === "ig-scan-modal") { pararScanner(); return; }
         const scan = e.target.closest("[data-scan]");
@@ -1308,6 +1819,7 @@
     });
     $("ig-lotes-extra").addEventListener("input", atualizarLotes);
     $("ig-qtd").addEventListener("input", atualizarLotes);
+    $("ig-local").addEventListener("change", desenharProximo);
     $("ig-form").addEventListener("submit", (e) => { e.preventDefault(); registrar(); });
     $("ig-codigo").addEventListener("change", () => { conferirItem(); });
     $("ig-chave").addEventListener("submit", async (e) => {
@@ -1332,6 +1844,14 @@
         if (aberto) { $(aberto).classList.remove("open"); return; }
         if ($("ig-scan-modal").classList.contains("open")) pararScanner(); else fecharContagem();
     });
+
+    // A barra de baixo acompanha a area da tela (no tablet deitado o menu lateral fica aberto).
+    if ("ResizeObserver" in window) {
+        new ResizeObserver(() => {
+            const r = $("ig-contar").getBoundingClientRect();
+            if (r.width) $("ig-barra-fixa").style.left = `${Math.max(0, r.left - 16)}px`;
+        }).observe($("ig-contar"));
+    }
 
     carregar();
 })();

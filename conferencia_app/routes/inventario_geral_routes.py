@@ -17,9 +17,11 @@ from openpyxl import Workbook
 from ..auth import has_permission, permission_required, permission_required_any
 from ..extensions import db
 from ..models import InventarioGeral, InventarioGeralDistribuicao, InventarioGeralItem as Item, InventarioGeralLeitura as Leitura
+from ..models import InventarioGeralEvento as Evento
 from ..services import inventario_cps_client as cps
 from ..services import estoque_espelho_service as espelho
 from ..services import inventario_ciclico_service as ciclico
+from ..services import inventario_geral_preparacao_service as prep
 from ..services import inventario_geral_service as svc
 from .inventario_ciclico_routes import _conferentes
 
@@ -70,14 +72,17 @@ def page_inventario_geral():
 def api_estado():
     inv = svc.inventario_ativo()
     gestao = has_permission(PERM_GESTAO)
+    # Configuracao e simulacoes so' interessam (e so' vao) pra gestao.
+    modo = {"modo_preparacao": svc.preparacao_ligada(), "simulacoes": prep.simulacoes()} if gestao else {}
     if not inv:
-        return jsonify({"inventario": None, "api_configurada": cps.configurada(), "gestao": gestao})
+        return jsonify({"inventario": None, "api_configurada": cps.configurada(), "gestao": gestao, **modo})
     cab = {
         "id": inv.id, "numero": svc.numero(inv), "descricao": inv.descricao, "status": inv.status, "aberto_em": _dt(inv.aberto_em),
         "aberto_por": inv.aberto_por, "finalizado_em": _dt(inv.finalizado_em), "finalizado_por": inv.finalizado_por,
+        "preparacao": svc.eh_preparacao(inv),
     }
     if gestao:
-        resposta = {"inventario": cab, "resumo": svc.resumo(inv), "gestao": True,
+        resposta = {"inventario": cab, **modo, "resumo": svc.resumo(inv), "gestao": True,
                     "api_configurada": cps.configurada(), "gravacao_configurada": cps.configurada(gravacao=True),
                     "aplicado_no_erp": svc.aplicado_no_erp(inv), "foto_em": _dt(svc.foto_em(inv))}
         # As linhas (milhares, com as leituras) e o envio ao ERP so' a aba
@@ -155,23 +160,17 @@ def api_contagem():
     inv = svc.inventario_ativo()
     if not inv:
         return jsonify({"inventario": None, "dirigidos": [], "minhas": []})
-    usuario = _usuario().upper()
-    dirigidos = []
+    dirigidos, pode = [], svc.pode_contar_2a_vez(inv, _usuario())
     for i in svc.dirigidos(inv):
         etapa = "3ª contagem" if i.status == Item.STATUS_AGUARDA_3A else "Recontagem"
-        fiz_2a = any(l.lido_por.upper() == usuario for l in i.leituras
-                     if l.rodada == 2 and l.recontagem == (i.recontagens or 0))
         dirigidos.append({
             "codigo_interno": i.codigo_interno, "descricao": i.descricao, "unidade": i.unidade, "lote": i.lote,
             "etapa": etapa, "locais": svc.locais_anteriores(i),
-            "pode_contar": not (etapa == "3ª contagem" and fiz_2a),
+            "pode_contar": etapa != "3ª contagem" or pode(i),
         })
     minhas = [{**_leitura(l), "codigo_interno": l.item.codigo_interno, "descricao": l.item.descricao,
                "unidade": l.item.unidade, "lote": l.item.lote} for l in svc.minhas_leituras(inv, _usuario())]
-    # Linhas distribuidas pra mim: "lida" so' pelas MINHAS leituras (contagem cega).
-    lidos = svc.locais_lidos(inv, _usuario())
-    minha_lista = [{"codigo": l.codigo, "descricao": l.descricao, "unidade": l.unidade, "endereco": l.endereco,
-                    "lida": svc.linha_lida(l, lidos)} for l in svc.minha_lista(inv, _usuario())]
+    minha_lista = svc.minha_lista(inv, _usuario())
     return jsonify({"inventario": {"id": inv.id, "status": inv.status}, "dirigidos": dirigidos, "minhas": minhas,
                     "minha_lista": minha_lista})
 
@@ -182,8 +181,10 @@ def api_conferir_numero():
     inv = svc.inventario_ativo()
     digitado = request.args.get("numero")
     if not inv or inv.status != InventarioGeral.STATUS_ABERTO or not svc.numero_confere(inv, digitado):
-        return jsonify({"error": f"O inventário {digitado or '(vazio)'} não está aberto para contagem. "
-                                 "Confira o número com a gestão do inventário."}), 404
+        erro = f"O inventário {digitado or '(vazio)'} não está aberto para contagem. Confira o número com a gestão do inventário."
+        svc.registrar_evento(inv, Evento.ERRO, _usuario(), detalhe=erro)
+        return jsonify({"error": erro}), 404
+    svc.registrar_evento(inv, Evento.ENTRADA, _usuario())
     return jsonify({"id": inv.id, "numero": svc.numero(inv)})
 
 
@@ -192,7 +193,7 @@ def api_conferir_numero():
 def api_abrir():
     payload = request.get_json(silent=True) or {}
     try:
-        inv = svc.abrir(_usuario(), payload.get("descricao") or "")
+        inv = svc.abrir(_usuario(), payload.get("descricao") or "", payload.get("preparacao"))
     except (ValueError, cps.ErroApiInventario) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"message": f"Inventário {svc.numero(inv)} criado com {len(inv.itens)} linha(s) para contar.",
@@ -213,7 +214,9 @@ def api_produto():
     inv = svc.inventario_ativo()
     produto = svc.achar_produto(inv, request.args.get("codigo")) if inv else None
     if not produto:
-        return jsonify({"error": "Item não encontrado entre os produtos do ERP."}), 404
+        erro = "Item não encontrado entre os produtos do ERP."
+        svc.registrar_evento(inv, Evento.ERRO, _usuario(), codigo=request.args.get("codigo"), detalhe=erro)
+        return jsonify({"error": erro}), 404
     return jsonify({"codigo_interno": produto.codigo_interno, "descricao": produto.descricao,
                     "unidade": produto.unidade, "com_lote": svc.com_lote(produto.tipo_controle)})
 
@@ -242,7 +245,14 @@ def api_registrar_leitura():
             leituras = [svc.registrar_leitura(inv, payload.get("local"), payload.get("codigo"), payload.get("lote"),
                                               payload.get("quantidade"), _usuario())]
     except ValueError as exc:
+        db.session.rollback()
+        svc.registrar_evento(inv, Evento.ERRO, _usuario(), codigo=payload.get("codigo"), local=payload.get("local"),
+                             detalhe=str(exc))
         return jsonify({"error": str(exc)}), 400
+    # Tentativas anteriores que nao chegaram aqui (sem rede no galpao).
+    falhas = payload.get("falhas_rede")
+    if isinstance(falhas, int) and 0 < falhas < 10000:
+        svc.registrar_evento(inv, Evento.REDE, _usuario(), quantidade=falhas)
     # Operador nao fica sabendo se bateu (contagem cega).
     return jsonify({"message": "Leitura registrada." if len(leituras) == 1 else f"{len(leituras)} leituras registradas.",
                     "leitura": _leitura(leituras[0]), "leituras": [_leitura(l) for l in leituras]})
@@ -355,6 +365,40 @@ def api_cancelar_inventario():
     return jsonify({"message": f"Inventário {svc.numero(inv)} cancelado."})
 
 
+# ── Preparacao (simulacao com o time) ──────────────────────────────────
+@inventario_geral_bp.route("/api/inventario-geral/modo-preparacao", methods=["PUT"])
+@permission_required(PERM_GESTAO)
+def api_modo_preparacao():
+    ligado = svc.ligar_preparacao(bool((request.get_json(silent=True) or {}).get("ligado")), _usuario())
+    return jsonify({"modo_preparacao": ligado,
+                    "message": "Modo Preparação ligado: o próximo inventário abre como simulação." if ligado
+                    else "Modo Preparação desligado: o próximo inventário abre como oficial."})
+
+
+def _simulacao_ou_404():
+    inv = db.session.get(InventarioGeral, request.args.get("id", type=int) or 0)
+    if not inv or not svc.eh_preparacao(inv):
+        return None, (jsonify({"error": "Simulação não encontrada."}), 404)
+    return inv, None
+
+
+@inventario_geral_bp.route("/api/inventario-geral/preparacao", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_preparacao():
+    inv, erro = _simulacao_ou_404()
+    return erro or jsonify(prep.para_tela(inv))
+
+
+@inventario_geral_bp.route("/api/inventario-geral/preparacao/exportar", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_preparacao_exportar():
+    inv, erro = _simulacao_ou_404()
+    if erro:
+        return erro
+    return send_file(BytesIO(prep.gerar_excel(inv)), as_attachment=True, download_name=f"preparacao_{svc.numero(inv)}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 # ── Distribuicao (gestao, molde do ciclico) ─────────────────────────────
 def _inventario_ou_400():
     inv = svc.inventario_ativo()
@@ -363,9 +407,14 @@ def _inventario_ou_400():
     return inv, None
 
 
-def _distribuicao_dict(d, numeros: dict, nomes_grupos: dict, lidos: dict) -> dict:
+def _distribuicao_dict(d, numeros: dict, nomes_grupos: dict) -> dict:
+    """Andamento da fase em que a lista esta': primeira contagem ou, depois de
+    transferida, segunda."""
+    t = d.transferencias[-1] if d.transferencias else None
+    lidos = svc.lidos_da_lista(d.inventario, d)
     if d.criterio == "codigo":
-        filtro = ", ".join((d.codigos or "").split())
+        codigos = (d.codigos or "").split()
+        filtro = ", ".join(codigos) if len(codigos) <= 3 else f"{len(codigos)} códigos"
     elif d.criterio == "endereco":
         filtro = d.endereco or ""
     else:
@@ -376,7 +425,9 @@ def _distribuicao_dict(d, numeros: dict, nomes_grupos: dict, lidos: dict) -> dic
         filtro = " / ".join(x for x in (d.familia, grupo) if x)
     return {
         "id": d.id, "numero": numeros.get(d.id, f"D{d.id}"), "criterio": ciclico.CRITERIOS.get(d.criterio, d.criterio),
-        "filtro": filtro, "conferente": d.conferente, "criado_por": d.criado_por, "criado_em": _dt(d.criado_em),
+        "filtro": filtro, "conferente": d.conferente, "segundo": t.para if t else None,
+        "transferido_por": t.transferido_por if t else None, "transferido_em": _dt(t.transferido_em) if t else None,
+        "nao_lidos": d.transferencias[0].nao_lidos if t else 0, "criado_por": d.criado_por, "criado_em": _dt(d.criado_em),
         "cancelado_por": d.cancelado_por, "cancelado_em": _dt(d.cancelado_em),
         "total": len(d.itens), "lidas": sum(1 for l in d.itens if svc.linha_lida(l, lidos)),
     }
@@ -427,8 +478,8 @@ def api_distribuicoes():
     inv, erro = _inventario_ou_400()
     if erro:
         return erro
-    numeros, nomes, lidos = svc.numeros_distribuicao(inv), svc.nomes_grupos(inv), svc.locais_lidos(inv)
-    return jsonify({"distribuicoes": [_distribuicao_dict(d, numeros, nomes, lidos) for d in svc.distribuicoes(inv)]})
+    numeros, nomes = svc.numeros_distribuicao(inv), svc.nomes_grupos(inv)
+    return jsonify({"distribuicoes": [_distribuicao_dict(d, numeros, nomes) for d in svc.distribuicoes(inv)]})
 
 
 @inventario_geral_bp.route("/api/inventario-geral/distribuicoes", methods=["POST"])
@@ -459,12 +510,37 @@ def api_distribuicao(dist_id):
     if not dist:
         return jsonify({"error": "Distribuição não encontrada."}), 404
     inv = dist.inventario
-    lidos = svc.locais_lidos(inv)
+    lidos = svc.lidos_da_lista(inv, dist)
     return jsonify({
-        "distribuicao": _distribuicao_dict(dist, svc.numeros_distribuicao(inv), svc.nomes_grupos(inv), lidos),
+        "distribuicao": _distribuicao_dict(dist, svc.numeros_distribuicao(inv), svc.nomes_grupos(inv)),
+        "conferentes": [c for c in _conferentes(PERM_CONTAGEM)
+                        if c.upper() not in (dist.conferente.upper(), svc.com_quem(dist).upper())],
         "itens": [{"codigo": l.codigo, "descricao": l.descricao, "unidade": l.unidade, "endereco": l.endereco,
                    "lida": svc.linha_lida(l, lidos)} for l in dist.itens],
     })
+
+
+@inventario_geral_bp.route("/api/inventario-geral/distribuicoes/<int:dist_id>/transferir", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_transferir_distribuicao(dist_id):
+    dist = db.session.get(InventarioGeralDistribuicao, dist_id)
+    if not dist:
+        return jsonify({"error": "Distribuição não encontrada."}), 404
+    p = request.get_json(silent=True) or {}
+    para = str(p.get("para") or "").strip()
+    if para not in _conferentes(PERM_CONTAGEM):
+        return jsonify({"error": "Escolha um conferente com acesso à contagem do inventário geral."}), 400
+    previa = svc.previa_transferencia(dist, para)
+    if not p.get("confirmado"):
+        return jsonify({"confirmar": True, **previa, "primeira": not dist.transferencias})
+    try:
+        svc.transferir(dist, para, _usuario())
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
+    numero = svc.numeros_distribuicao(dist.inventario).get(dist.id)
+    svc.registrar_evento(dist.inventario, Evento.TRANSFERENCIA, _usuario(), detalhe=f"{numero}: {dist.conferente} -> {para}")
+    return jsonify({"message": f"{numero} agora está com {para} para a segunda contagem."})
 
 
 @inventario_geral_bp.route("/api/inventario-geral/distribuicoes/<int:dist_id>/cancelar", methods=["POST"])
@@ -489,6 +565,7 @@ def api_historico():
         r, c = inv.resultado, inv.cancelamento
         linhas.append({
             "id": inv.id, "numero": numeros.get(inv.id), "descricao": inv.descricao, "status": inv.status,
+            "preparacao": svc.eh_preparacao(inv),
             "motivo_cancelamento": c.motivo if c else None,
             "cancelado_em": _dt(c.cancelado_em) if c else None, "cancelado_por": c.cancelado_por if c else None,
             "aberto_em": _dt(inv.aberto_em), "aberto_por": inv.aberto_por,
