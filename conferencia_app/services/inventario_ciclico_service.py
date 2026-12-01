@@ -51,7 +51,11 @@ CRITERIOS = {
     "grupo": "Grupo",
     "familia_grupo": "Família + grupo",
     "endereco": "Endereço",
+    "rua": "Depósito + rua",
 }
+# Endereco do GRV e' deposito-rua-...: AL-PB-01-02, CH-RA-04-00, EX-07-01. Os
+# demais (PRATELEIRA-03, ARMARIO-05...) nao tem rua.
+DEPOSITOS = ("AL", "CH", "EX")
 STATUS_FECHADOS = {Item.STATUS_CONFERE, Item.STATUS_AJUSTE, Item.STATUS_MANTIDA, Item.STATUS_CANCELADO}
 STATUS_CONFERENTE = {Item.STATUS_AGUARDA_1A: 1, Item.STATUS_AGUARDA_2A: 2}
 MOTIVO = "Inventário Cíclico"
@@ -121,6 +125,39 @@ def opcoes_enderecos(estoque: dict) -> list[str]:
     })
 
 
+def ruas_do_endereco(endereco: str) -> set[str]:
+    """{"AL-PB"} de "AL-PB-01-02". Produto em dois lugares vem num endereco
+    so' no GRV ("AL-PA-05-02;AL-PD-03-02") e pertence as duas ruas."""
+    ruas = set()
+    for parte in re.split(r"[;,]", _norm(endereco)):
+        pedacos = [p.strip() for p in parte.split("-")]
+        if len(pedacos) >= 3 and pedacos[0] in DEPOSITOS and pedacos[1]:
+            ruas.add(f"{pedacos[0]}-{pedacos[1]}")
+    return ruas
+
+
+def opcoes_ruas(estoque: dict) -> list[dict]:
+    """[{deposito, ruas: [{valor, rotulo}]}] com a quantidade de itens de cada rua.
+    O valor leva o deposito junto (AL-PB): a mesma rua pode existir nos dois."""
+    totais: dict[str, int] = {}
+    for item in (estoque.get("por_codigo") or {}).values():
+        for local in set(item.get("localizacoes") or []):
+            for rua in ruas_do_endereco(local):
+                totais[rua] = totais.get(rua, 0) + 1
+    grupos = []
+    for deposito in DEPOSITOS:
+        ruas = sorted(r for r in totais if r.startswith(f"{deposito}-"))
+        if ruas:
+            grupos.append({"deposito": deposito, "ruas": [
+                {"valor": r, "rotulo": f"{r.split('-', 1)[1]} ({totais[r]} {'item' if totais[r] == 1 else 'itens'})"} for r in ruas]})
+    return grupos
+
+
+def _ordem_endereco(endereco: str) -> list:
+    """Ordem de quem anda pela rua: A2 vem antes de A10."""
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.findall(r"\d+|\D+", _norm(endereco))]
+
+
 def _codigos_do_texto(texto: str) -> list[str]:
     vistos, codigos = set(), []
     for parte in re.split(r"[\s,;]+", str(texto or "")):
@@ -159,6 +196,12 @@ def montar_linhas(estoque: dict, criterio: str, familia: str, grupo: str, codigo
             linhas.extend(l for l in _linhas_do_codigo(codigo, por_codigo[codigo], estoque)
                           if l["endereco"] and _norm(l["endereco"]) == endereco_n)
         return linhas, nao_encontrados
+    if criterio == "rua":
+        rua = _norm(endereco)
+        for codigo in sorted(por_codigo):
+            linhas.extend(l for l in _linhas_do_codigo(codigo, por_codigo[codigo], estoque)
+                          if rua in ruas_do_endereco(l["endereco"]))
+        return sorted(linhas, key=lambda l: (_ordem_endereco(l["endereco"]), l["codigo"])), nao_encontrados
     if criterio == "codigo":
         for codigo in codigos:
             agregado = por_codigo.get(codigo)
@@ -193,7 +236,7 @@ def _validar_filtro(criterio: str, familia: str, grupo: str, codigos_texto: str,
                     endereco: str = "") -> tuple[str, str, str, list[str], str]:
     criterio = str(criterio or "").strip()
     if criterio not in CRITERIOS:
-        raise ValueError("Escolha como distribuir: código, família, grupo, família + grupo ou endereço.")
+        raise ValueError("Escolha como distribuir: código, família, grupo, família + grupo, endereço ou depósito + rua.")
     familia, grupo, endereco = str(familia or "").strip(), str(grupo or "").strip(), str(endereco or "").strip()
     codigos = _codigos_do_texto(codigos_texto)
     if criterio == "codigo" and not codigos:
@@ -204,6 +247,8 @@ def _validar_filtro(criterio: str, familia: str, grupo: str, codigos_texto: str,
         raise ValueError("Escolha o grupo.")
     if criterio == "endereco" and not endereco:
         raise ValueError("Escolha o endereço.")
+    if criterio == "rua" and not endereco:
+        raise ValueError("Escolha o depósito e a rua.")
     return criterio, familia, grupo, codigos, endereco
 
 
@@ -257,7 +302,7 @@ def distribuir(criterio: str, familia: str, grupo: str, codigos_texto: str, conf
         familia=(familia or None) if criterio in {"familia", "familia_grupo"} else None,
         grupo=(grupo or None) if criterio in {"grupo", "familia_grupo"} else None,
         codigos="\n".join(codigos) if criterio == "codigo" else None,
-        endereco=endereco[:120] if criterio == "endereco" else None,
+        endereco=endereco[:120] if criterio in {"endereco", "rua"} else None,
         conferente=conferente,
         criado_por=usuario,
         criado_em=agora_br(),

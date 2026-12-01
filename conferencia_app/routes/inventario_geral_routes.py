@@ -415,7 +415,7 @@ def _distribuicao_dict(d, numeros: dict, nomes_grupos: dict) -> dict:
     if d.criterio == "codigo":
         codigos = (d.codigos or "").split()
         filtro = ", ".join(codigos) if len(codigos) <= 3 else f"{len(codigos)} códigos"
-    elif d.criterio == "endereco":
+    elif d.criterio in {"endereco", "rua"}:
         filtro = d.endereco or ""
     else:
         grupo = d.grupo

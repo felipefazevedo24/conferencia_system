@@ -403,6 +403,7 @@
                         <option value="grupo">Grupo</option>
                         <option value="codigo">Código</option>
                         <option value="endereco">Endereço</option>
+                        <option value="rua">Depósito + rua</option>
                     </select>
                 </div>
                 <div class="ig-field" id="ig-campo-familia">
@@ -416,6 +417,14 @@
                 <div class="ig-field hidden" id="ig-campo-endereco">
                     <label for="ig-endereco">Endereço</label>
                     <select class="eui-input" id="ig-endereco"></select>
+                </div>
+                <div class="ig-field hidden" id="ig-campo-deposito">
+                    <label for="ig-deposito">Depósito</label>
+                    <select class="eui-input" id="ig-deposito"></select>
+                </div>
+                <div class="ig-field hidden" id="ig-campo-rua">
+                    <label for="ig-rua">Rua</label>
+                    <select class="eui-input" id="ig-rua"></select>
                 </div>
                 <div class="ig-field">
                     <button type="button" class="eui-btn eui-btn--primary" id="ig-btn-buscar-dist"><i class="fas fa-list-check"></i> Buscar itens</button>
@@ -1006,6 +1015,21 @@
             return `<option value="${esc(valor)}">${esc(rotulo)}</option>`;
         }).join("");
     }
+    // A rua so' lista depois do deposito (como familia + grupo).
+    let depositos = [];
+    function atualizarRuas() {
+        const deposito = $("ig-deposito").value, atual = $("ig-rua").value;
+        const ruas = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas;
+        opcoesSelect($("ig-rua"), ruas, deposito ? "Escolha a rua" : "Escolha o depósito primeiro");
+        if (ruas.some((r) => r.valor === atual)) $("ig-rua").value = atual;
+    }
+    function opcoesDepositos(lista) {
+        const atual = $("ig-deposito").value;
+        depositos = lista;
+        opcoesSelect($("ig-deposito"), lista.map((d) => d.deposito), lista.length ? "Escolha o depósito" : "Nenhuma rua no estoque");
+        if (lista.some((d) => d.deposito === atual)) $("ig-deposito").value = atual;
+        atualizarRuas();
+    }
     const rotuloGrupo = (codigo, nome) => nome ? `${codigo} - ${nome}` : codigo;
     function gruposDisponiveis() {
         const criterio = $("ig-criterio").value, familia = $("ig-familia").value;
@@ -1028,15 +1052,17 @@
         $("ig-campo-grupo").classList.toggle("hidden", !["grupo", "familia_grupo"].includes(criterio));
         $("ig-campo-codigos").classList.toggle("hidden", criterio !== "codigo");
         $("ig-campo-endereco").classList.toggle("hidden", criterio !== "endereco");
+        $("ig-campo-deposito").classList.toggle("hidden", criterio !== "rua");
+        $("ig-campo-rua").classList.toggle("hidden", criterio !== "rua");
         const atual = $("ig-grupo").value, grupos = gruposDisponiveis();
         opcoesSelect($("ig-grupo"), grupos, criterio === "familia_grupo" && !$("ig-familia").value ? "Escolha a família primeiro" : "Escolha o grupo");
         if (grupos.some((g) => g.valor === atual)) $("ig-grupo").value = atual;
     }
     const filtroDist = () => ({ criterio: $("ig-criterio").value, familia: $("ig-familia").value, grupo: $("ig-grupo").value,
-                                codigos: $("ig-codigos").value, endereco: $("ig-endereco").value });
+                                codigos: $("ig-codigos").value, endereco: $($("ig-criterio").value === "rua" ? "ig-rua" : "ig-endereco").value });
     function rotuloFiltro(f) {
         if (f.criterio === "codigo") return "Códigos";
-        if (f.criterio === "endereco") return f.endereco;
+        if (f.criterio === "endereco" || f.criterio === "rua") return f.endereco;
         const grupo = f.grupo ? ($("ig-grupo").selectedOptions[0] || {}).textContent : "";
         return [f.familia, grupo].filter(Boolean).join(" / ");
     }
@@ -1053,6 +1079,7 @@
             const enderecos = d.enderecos || [];
             opcoesSelect($("ig-endereco"), enderecos, enderecos.length ? "Escolha o endereço" : "Foto do estoque vazia");
             if (enderecos.includes(enderecoAtual)) $("ig-endereco").value = enderecoAtual;
+            opcoesDepositos(d.ruas || []);
             opcoesSelect($("ig-conferente"), d.conferentes || [], "Escolha o conferente");
             if ((d.conferentes || []).includes(conferenteAtual)) $("ig-conferente").value = conferenteAtual;
             atualizarCamposDist();
@@ -1157,6 +1184,7 @@
     }
     $("ig-criterio").addEventListener("change", atualizarCamposDist);
     $("ig-familia").addEventListener("change", atualizarCamposDist);
+    $("ig-deposito").addEventListener("change", atualizarRuas);
     $("ig-btn-buscar-dist").addEventListener("click", buscarItensDist);
     $("ig-btn-distribuir").addEventListener("click", distribuirSelecao);
     $("ig-sel-busca").addEventListener("input", renderSelecao);

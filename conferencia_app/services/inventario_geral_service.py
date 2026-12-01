@@ -877,6 +877,7 @@ def opcoes_distribuicao(inv: Inventario) -> dict:
     (o CPS nao tem familia/grupo/endereco)."""
     estoque, foto_em = foto_grv(inv)
     return {"familias": ciclico.opcoes_familias(estoque), "enderecos": ciclico.opcoes_enderecos(estoque),
+            "ruas": ciclico.opcoes_ruas(estoque),
             "foto_em": foto_em.strftime("%d/%m/%Y %H:%M") if foto_em else None}
 
 
@@ -922,7 +923,7 @@ def distribuir(inv: Inventario, criterio, familia, grupo, codigos_texto, enderec
         familia=(familia or None) if criterio in {"familia", "familia_grupo"} else None,
         grupo=(grupo or None) if criterio in {"grupo", "familia_grupo"} else None,
         codigos="\n".join(codigos) if criterio == "codigo" else None,
-        endereco=endereco[:120] if criterio == "endereco" else None,
+        endereco=endereco[:120] if criterio in {"endereco", "rua"} else None,
     )
     for l in novas:
         dist.itens.append(DistItem(codigo=l["codigo"][:60], descricao=l["descricao"][:300],

@@ -55,7 +55,7 @@ def _item_gestao(i: Item) -> dict:
 def _distribuicao(d: Distribuicao, nomes_grupos: dict | None = None) -> dict:
     if d.criterio == "codigo":
         filtro = ", ".join((d.codigos or "").split())
-    elif d.criterio == "endereco":
+    elif d.criterio in {"endereco", "rua"}:
         filtro = d.endereco or ""
     else:
         grupo = d.grupo
@@ -131,6 +131,7 @@ def api_opcoes():
     return jsonify({
         "familias": svc.opcoes_familias(estoque),
         "enderecos": svc.opcoes_enderecos(estoque),
+        "ruas": svc.opcoes_ruas(estoque),
         "espelho": espelho.status(),
         "conferentes": _conferentes(),
     })

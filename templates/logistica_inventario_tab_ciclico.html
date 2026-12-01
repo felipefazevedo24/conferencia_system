@@ -79,6 +79,7 @@
                         <option value="grupo">Grupo</option>
                         <option value="codigo">Código</option>
                         <option value="endereco">Endereço</option>
+                        <option value="rua">Depósito + rua</option>
                     </select>
                 </div>
                 <div class="ic-field" id="ic-campo-familia">
@@ -92,6 +93,14 @@
                 <div class="ic-field ic-hidden" id="ic-campo-endereco">
                     <label for="ic-endereco">Endereço</label>
                     <select class="eui-input" id="ic-endereco"></select>
+                </div>
+                <div class="ic-field ic-hidden" id="ic-campo-deposito">
+                    <label for="ic-deposito">Depósito</label>
+                    <select class="eui-input" id="ic-deposito"></select>
+                </div>
+                <div class="ic-field ic-hidden" id="ic-campo-rua">
+                    <label for="ic-rua">Rua</label>
+                    <select class="eui-input" id="ic-rua"></select>
                 </div>
                 <div class="ic-field">
                     <button type="button" class="eui-btn eui-btn--primary" id="ic-btn-buscar"><i class="fas fa-list-check"></i> Buscar itens</button>
@@ -298,6 +307,21 @@
             return `<option value="${esc(valor)}">${esc(rotulo)}</option>`;
         }).join('');
     }
+    // A rua so' lista depois do deposito (como familia + grupo).
+    let depositos = [];
+    function atualizarRuas() {
+        const deposito = $('ic-deposito').value, atual = $('ic-rua').value;
+        const ruas = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas;
+        opcoesSelect($('ic-rua'), ruas, deposito ? 'Escolha a rua' : 'Escolha o depósito primeiro');
+        if (ruas.some((r) => r.valor === atual)) $('ic-rua').value = atual;
+    }
+    function opcoesDepositos(lista) {
+        const atual = $('ic-deposito').value;
+        depositos = lista;
+        opcoesSelect($('ic-deposito'), lista.map((d) => d.deposito), lista.length ? 'Escolha o depósito' : 'Nenhuma rua no estoque');
+        if (lista.some((d) => d.deposito === atual)) $('ic-deposito').value = atual;
+        atualizarRuas();
+    }
     const rotuloGrupo = (codigo, nome) => nome ? `${codigo} - ${nome}` : codigo;
     function gruposDisponiveis() {
         const criterio = $('ic-criterio').value;
@@ -321,6 +345,8 @@
         $('ic-campo-grupo').classList.toggle('ic-hidden', !['grupo', 'familia_grupo'].includes(criterio));
         $('ic-campo-codigos').classList.toggle('ic-hidden', criterio !== 'codigo');
         $('ic-campo-endereco').classList.toggle('ic-hidden', criterio !== 'endereco');
+        $('ic-campo-deposito').classList.toggle('ic-hidden', criterio !== 'rua');
+        $('ic-campo-rua').classList.toggle('ic-hidden', criterio !== 'rua');
         const atual = $('ic-grupo').value;
         const grupos = gruposDisponiveis();
         opcoesSelect($('ic-grupo'), grupos, criterio === 'familia_grupo' && !$('ic-familia').value ? 'Escolha a família primeiro' : 'Escolha o grupo');
@@ -333,7 +359,7 @@
             familia: $('ic-familia').value,
             grupo: $('ic-grupo').value,
             codigos: $('ic-codigos').value,
-            endereco: $('ic-endereco').value,
+            endereco: $($('ic-criterio').value === 'rua' ? 'ic-rua' : 'ic-endereco').value,
         };
     }
 
@@ -368,7 +394,7 @@
 
     function rotuloFiltro(f) {
         if (f.criterio === 'codigo') return 'Códigos';
-        if (f.criterio === 'endereco') return f.endereco;
+        if (f.criterio === 'endereco' || f.criterio === 'rua') return f.endereco;
         const grupo = f.grupo ? ($('ic-grupo').selectedOptions[0] || {}).textContent : '';
         return [f.familia, grupo].filter(Boolean).join(' / ');
     }
@@ -583,6 +609,7 @@
             const enderecos = d.enderecos || [];
             opcoesSelect($('ic-endereco'), enderecos, enderecos.length ? 'Escolha o endereço' : 'Aguardando o estoque do GRV');
             if (enderecos.includes(enderecoAtual)) $('ic-endereco').value = enderecoAtual;
+            opcoesDepositos(d.ruas || []);
             conferentes = d.conferentes || [];
             const conferenteAtual = $('ic-conferente').value;
             opcoesSelect($('ic-conferente'), d.conferentes || [], 'Escolha o conferente');
@@ -658,6 +685,7 @@
     if (PODE_GESTAO) {
         $('ic-criterio').addEventListener('change', atualizarCampos);
         $('ic-familia').addEventListener('change', atualizarCampos);
+        $('ic-deposito').addEventListener('change', atualizarRuas);
         $('ic-btn-buscar').addEventListener('click', buscarItens);
         $('ic-espelho-atualizar').addEventListener('click', async () => {
             try { atualizarEspelho(await api('/api/inventario-ciclico/espelho')); } catch (e) { toast(e.message, 'error'); }
