@@ -209,6 +209,8 @@ def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None) -> 
     db.session.flush()
     if modo:
         db.session.add(Preparacao(inventario_id=inv.id))
+    # Em lote: um INSERT por produto eram 20 mil idas ao MySQL na abertura.
+    linhas_produto, linhas_item = [], []
     for p in produtos:
         cod = int(p["cod_produto"])
         base = {
@@ -219,16 +221,19 @@ def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None) -> 
             "tipo_controle": int(p.get("tipo_controle") or 0),
         }
         total = float(p.get("qtde_total") or 0)
-        db.session.add(Produto(inventario_id=inv.id, qtde_total=total, versao=_txt(p.get("versao"))[:80], **base))
+        linhas_produto.append({"inventario_id": inv.id, "qtde_total": total, "versao": _txt(p.get("versao"))[:80], **base})
         if total <= TOLERANCIA:
             continue
         lotes = [l for l in (p.get("lotes") or []) if float(l.get("qtde") or 0) > TOLERANCIA]
         if com_lote(base["tipo_controle"]) and lotes:
             for l in lotes:
-                db.session.add(Item(inventario_id=inv.id, lote=_txt(l.get("nome"))[:120] or None,
-                                    qtde_sistema=float(l["qtde"]), **base))
+                linhas_item.append({"inventario_id": inv.id, "lote": _txt(l.get("nome"))[:120] or None,
+                                    "qtde_sistema": float(l["qtde"]), **base})
         else:
-            db.session.add(Item(inventario_id=inv.id, qtde_sistema=total, **base))
+            linhas_item.append({"inventario_id": inv.id, "lote": None, "qtde_sistema": total, **base})
+    for modelo, linhas in ((Produto, linhas_produto), (Item, linhas_item)):
+        for i in range(0, len(linhas), 1000):
+            db.session.bulk_insert_mappings(modelo, linhas[i:i + 1000], render_nulls=True)
     _gravar_inconsistentes(inv, produtos)
     _tirar_foto_grv(inv, {_txt(p.get("codigo_interno")).upper() for p in produtos})
     db.session.commit()
