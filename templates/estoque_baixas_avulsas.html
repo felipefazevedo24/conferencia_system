@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Baixas avulsas{% endblock %}
+{% block shell_title %}Relatório de baixas avulsas{% endblock %}
+
+{% block extra_head %}
+<style>
+    .ba-wrap { display: grid; gap: 18px; }
+    .ba-muted { color: var(--eui-muted); font-size: 12.5px; }
+    .ba-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .ba-campo { display: grid; gap: 5px; }
+    .ba-campo > label { font-size: 12px; font-weight: 700; color: var(--eui-text); }
+    .ba-campo .eui-input { width: auto; min-width: 150px; }
+    .ba-atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ba-familias { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; max-height: 190px; overflow-y: auto; border: 1px solid var(--eui-border); border-radius: 10px; padding: 10px 12px; }
+    .ba-familias label { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--eui-text); cursor: pointer; }
+    .ba-familias .qt { color: var(--eui-muted); margin-left: auto; white-space: nowrap; }
+    .ba-table-wrap { overflow-x: auto; max-height: 560px; overflow-y: auto; }
+    .ba-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ba-nowrap { white-space: nowrap; }
+    .ba-empty { padding: 28px 16px; text-align: center; color: var(--eui-muted); font-weight: 600; }
+    .ba-aviso { border-left: 4px solid var(--eui-warning, #fab219); padding: 10px 14px; background: var(--eui-surface); border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .ba-toast { position: fixed; top: 20px; right: 20px; z-index: 10200; background: var(--eui-surface); border: 1px solid var(--eui-border); border-left: 4px solid var(--eui-danger); border-radius: var(--eui-radius); box-shadow: var(--eui-shadow-md); padding: 14px 18px; font-size: 13px; font-weight: 600; color: var(--eui-text); max-width: 420px; display: none; }
+    .hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ba-wrap">
+    <header class="eui-page-header">
+        <div>
+            <div class="eui-page-header__eyebrow">Logística · Estoque</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-dolly"></i> Relatório de baixas avulsas</h1>
+            <p class="eui-page-header__sub">Saídas concluídas no ERP sem OS vinculada, em todos os depósitos. Valor = quantidade × custo atual do cadastro do produto.</p>
+        </div>
+    </header>
+
+    <div class="eui-card" style="padding:16px; display:grid; gap:14px;">
+        <div class="ba-filtros">
+            <div class="ba-campo"><label for="ba-desde">De</label><input type="date" class="eui-input" id="ba-desde"></div>
+            <div class="ba-campo"><label for="ba-ate">Até</label><input type="date" class="eui-input" id="ba-ate"></div>
+            <div class="ba-campo"><label>&nbsp;</label>
+                <div class="ba-atalhos">
+                    <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-atalho="mes">Este mês</button>
+                    <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-atalho="anterior">Mês anterior</button>
+                    <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-atalho="3m">Últimos 3 meses</button>
+                    <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-atalho="ano">Este ano</button>
+                </div>
+            </div>
+            <div class="ba-campo"><label>&nbsp;</label>
+                <button type="button" class="eui-btn eui-btn--primary" id="ba-consultar"><i class="fas fa-magnifying-glass"></i> Consultar</button>
+            </div>
+            <div class="ba-campo" style="margin-left:auto;"><label>&nbsp;</label>
+                <button type="button" class="eui-btn eui-btn--subtle" id="ba-excel" disabled><i class="fas fa-file-excel"></i> Baixar Excel</button>
+            </div>
+        </div>
+        <div class="ba-campo">
+            <label>Famílias <span class="ba-muted" style="font-weight:500;">(nenhuma marcada = todas)</span>
+                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-limpar="ba-familias" style="margin-left:8px;">Limpar</button></label>
+            <input type="search" class="eui-input" data-busca="ba-familias" placeholder="Buscar família…" style="max-width:320px;">
+            <div class="ba-familias" id="ba-familias"><span class="ba-muted">Consulte um período para listar as famílias.</span></div>
+        </div>
+        <div class="ba-campo">
+            <label>Grupos <span class="ba-muted" style="font-weight:500;">(nenhum marcado = todos)</span>
+                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" data-limpar="ba-grupos" style="margin-left:8px;">Limpar</button></label>
+            <input type="search" class="eui-input" data-busca="ba-grupos" placeholder="Buscar grupo…" style="max-width:320px;">
+            <div class="ba-familias" id="ba-grupos"><span class="ba-muted">Consulte um período para listar os grupos.</span></div>
+        </div>
+    </div>
+
+    <div id="ba-aviso" class="ba-aviso hidden"></div>
+
+    <div class="eui-stats">
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-list"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Linhas</span><span class="eui-stat__value" id="ba-k-linhas">—</span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-receipt"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Saídas</span><span class="eui-stat__value" id="ba-k-saidas">—</span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-sack-dollar"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Valor</span><span class="eui-stat__value" id="ba-k-valor">—</span><span class="eui-stat__hint">custo atual do cadastro</span></div></div>
+    </div>
+
+    <div class="eui-card" style="padding:0;">
+        <div class="ba-table-wrap">
+            <table class="erp-table">
+                <thead><tr><th>Data</th><th>Saída</th><th>Código</th><th>Descrição</th><th>Família</th><th>Grupo</th><th class="ba-num">Qtde</th><th>Un.</th><th class="ba-num">Valor</th><th>Depósito</th><th>Retirado por</th></tr></thead>
+                <tbody id="ba-tbody"><tr><td colspan="11" class="ba-empty">Escolha o período e clique em Consultar.</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="ba-toast" id="ba-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const brl = (v) => v == null ? "—" : "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const qtd = (v) => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+    const dataBr = (iso) => iso ? iso.split("-").reverse().join("/") : "—";
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const MAX_TELA = 2000;
+    let dados = null;
+    let consultado = { desde: "", ate: "" };
+
+    function toast(msg) {
+        const el = $("ba-toast");
+        el.textContent = msg; el.style.display = "block";
+        clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
+
+    function atalho(tipo) {
+        const hoje = new Date();
+        let ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1), fim = hoje;
+        if (tipo === "anterior") { ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
+        if (tipo === "3m") ini = new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1);
+        if (tipo === "ano") ini = new Date(hoje.getFullYear(), 0, 1);
+        $("ba-desde").value = iso(ini); $("ba-ate").value = iso(fim);
+    }
+
+    // Familia e grupo: listas de marcar independentes; nenhuma marcada = todas.
+    const marcadas = (id) => [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
+    const visiveis = () => {
+        const fam = new Set(marcadas("ba-familias")), grp = new Set(marcadas("ba-grupos"));
+        return (dados ? dados.linhas : []).filter((l) => (!fam.size || fam.has(l.familia)) && (!grp.size || grp.has(l.grupo)));
+    };
+
+    function renderLista(id, campo, valores) {
+        const cont = {};
+        dados.linhas.forEach((l) => { cont[l[campo]] = (cont[l[campo]] || 0) + 1; });
+        $(id).innerHTML = valores.length
+            ? valores.map((f) => `<label data-fam="${esc(f.toLowerCase())}"><input type="checkbox" value="${esc(f)}"> <span>${esc(f)}</span><span class="qt">${cont[f]}</span></label>`).join("")
+            : '<span class="ba-muted">Nenhuma baixa no período.</span>';
+    }
+    function renderFamilias() {
+        renderLista("ba-familias", "familia", dados.familias);
+        renderLista("ba-grupos", "grupo", dados.grupos || []);
+    }
+
+    function renderTabela() {
+        const linhas = visiveis();
+        $("ba-k-linhas").textContent = linhas.length.toLocaleString("pt-BR");
+        $("ba-k-saidas").textContent = new Set(linhas.map((l) => l.saida)).size.toLocaleString("pt-BR");
+        $("ba-k-valor").textContent = brl(linhas.reduce((s, l) => s + (l.valor || 0), 0));
+        $("ba-excel").disabled = !linhas.length;
+        if (!linhas.length) {
+            $("ba-tbody").innerHTML = '<tr><td colspan="11" class="ba-empty">Nenhuma baixa avulsa no período/famílias escolhidos.</td></tr>';
+            return;
+        }
+        const mostrar = linhas.slice(0, MAX_TELA);
+        $("ba-tbody").innerHTML = mostrar.map((l) => `<tr>
+            <td class="ba-nowrap">${dataBr(l.data)}</td><td>${esc(l.saida)}</td><td class="ba-nowrap">${esc(l.codigo)}</td>
+            <td>${esc(l.descricao)}</td><td>${esc(l.familia)}</td><td>${esc(l.grupo)}</td><td class="ba-num">${qtd(l.qtde)}</td><td>${esc(l.unidade)}</td>
+            <td class="ba-num">${brl(l.valor)}</td><td class="ba-nowrap">${esc(l.deposito ?? "")}${l.deposito_destino != null ? " → " + esc(l.deposito_destino) : ""}</td>
+            <td>${esc(l.retirado_por)}</td></tr>`).join("")
+            + (linhas.length > MAX_TELA ? `<tr><td colspan="11" class="ba-empty">Mostrando ${MAX_TELA.toLocaleString("pt-BR")} de ${linhas.length.toLocaleString("pt-BR")} linhas - baixe o Excel para ver todas.</td></tr>` : "");
+    }
+
+    async function consultar() {
+        const desde = $("ba-desde").value, ate = $("ba-ate").value;
+        $("ba-consultar").disabled = true;
+        $("ba-tbody").innerHTML = '<tr><td colspan="11" class="ba-empty"><i class="fas fa-spinner fa-spin"></i> Consultando o ERP…</td></tr>';
+        try {
+            const r = await fetch(`/api/logistica/estoque/baixas-avulsas?desde=${desde}&ate=${ate}`);
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || "Falha na consulta.");
+            dados = d; consultado = { desde: d.desde, ate: d.ate };
+            const aviso = d.erro || (d.truncado ? "O período tem mais linhas do que o limite da consulta; o resultado está incompleto. Reduza o período." : "");
+            $("ba-aviso").textContent = aviso; $("ba-aviso").classList.toggle("hidden", !aviso);
+            renderFamilias(); renderTabela();
+        } catch (e) {
+            toast(e.message);
+            $("ba-tbody").innerHTML = `<tr><td colspan="11" class="ba-empty">${esc(e.message)}</td></tr>`;
+        } finally { $("ba-consultar").disabled = false; }
+    }
+
+    document.querySelectorAll("[data-atalho]").forEach((b) => b.addEventListener("click", () => { atalho(b.dataset.atalho); consultar(); }));
+    $("ba-consultar").addEventListener("click", consultar);
+    ["ba-familias", "ba-grupos"].forEach((id) => $(id).addEventListener("change", renderTabela));
+    document.querySelectorAll("[data-limpar]").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll(`#${b.dataset.limpar} input`).forEach((i) => { i.checked = false; });
+        renderTabela();
+    }));
+    document.querySelectorAll("[data-busca]").forEach((inp) => inp.addEventListener("input", () => {
+        const t = inp.value.trim().toLowerCase();
+        document.querySelectorAll(`#${inp.dataset.busca} label`).forEach((l) => l.classList.toggle("hidden", !!t && !l.dataset.fam.includes(t)));
+    }));
+    $("ba-excel").addEventListener("click", () => {
+        const p = new URLSearchParams({ desde: consultado.desde, ate: consultado.ate });
+        marcadas("ba-familias").forEach((f) => p.append("familia", f));
+        marcadas("ba-grupos").forEach((g) => p.append("grupo", g));
+        window.location.href = `/api/logistica/estoque/baixas-avulsas.xlsx?${p}`;
+    });
+    atalho("mes");
+})();
+</script>
+{% endblock %}

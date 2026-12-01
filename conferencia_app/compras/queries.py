@@ -2407,3 +2407,37 @@ WHERE  nf.cod_empresa = %(cod_empresa)s
   AND  regexp_replace(COALESCE(i.cfop::text, ''), '[^0-9]', '', 'g')
        IN ('5201', '5202', '6201', '6202', '5410', '5411', '6410', '6411', '7201', '7202');
 """
+
+
+# -------------------------------------------------------------------
+# Logistica > Estoque > Relatorio de baixas avulsas: saida concluida na tela
+# Saida do GRV (tsaida_e.estoque_baixado = 1, como no Enderecamento) cujo
+# item nao tem OS. Todos os depositos. Custo = cadastro do produto hoje.
+# -------------------------------------------------------------------
+SQL_ESTOQUE_BAIXAS_AVULSAS = """
+SELECT h.codigo AS saida,
+       COALESCE(h.dt_efetiva, h.data)::date AS data,
+       COALESCE(NULLIF(TRIM(h.funcionario_retirou), ''), '') AS retirado_por,
+       TRIM(p.codigo_interno) AS codigo,
+       COALESCE(p.nome, '') AS descricao,
+       COALESCE(f.nome, '') AS familia,
+       COALESCE(TRIM(g.nome), '') AS grupo,
+       COALESCE(i.qtde, 0)::double precision AS qtde,
+       COALESCE(NULLIF(TRIM(i.unidade), ''), NULLIF(TRIM(p.unidade), ''), 'UN') AS unidade,
+       i.cod_deposito AS deposito,
+       i.cod_deposito_destino AS deposito_destino,
+       p.preco_custo::double precision AS custo_unitario
+FROM public.tsaidaax i
+JOIN public.tsaida_e h ON h.cod_empresa = i.cod_empresa AND h.codigo = i.cod_rel
+JOIN public.tproduto p ON p.cod_empresa = i.cod_empresa AND p.codigo = i.cod_produto
+LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.cod_familia
+LEFT JOIN public.tfamgrp g
+  ON g.cod_empresa = p.cod_empresa AND g.cod_familia = p.cod_familia AND g.codigo = p.cod_grupo
+WHERE i.cod_empresa = %(cod_empresa)s
+  AND COALESCE(h.estoque_baixado, 0) = 1
+  AND COALESCE(h.dt_efetiva, h.data) >= %(desde)s::date
+  AND COALESCE(h.dt_efetiva, h.data) < (%(ate)s::date + 1)
+  AND COALESCE(TRIM(i.cod_os_completo), '') = ''
+ORDER BY COALESCE(h.dt_efetiva, h.data), h.codigo, i.guid_linha
+LIMIT 20000;
+"""
