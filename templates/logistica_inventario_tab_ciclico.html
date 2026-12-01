@@ -79,7 +79,7 @@
                         <option value="grupo">Grupo</option>
                         <option value="codigo">Código</option>
                         <option value="endereco">Endereço</option>
-                        <option value="rua">Depósito + rua</option>
+                        <option value="rua">Depósito + rua + prateleira</option>
                     </select>
                 </div>
                 <div class="ic-field" id="ic-campo-familia">
@@ -101,6 +101,10 @@
                 <div class="ic-field ic-hidden" id="ic-campo-rua">
                     <label for="ic-rua">Rua</label>
                     <select class="eui-input" id="ic-rua"></select>
+                </div>
+                <div class="ic-field ic-hidden" id="ic-campo-prateleira">
+                    <label for="ic-prateleira">Prateleira</label>
+                    <select class="eui-input" id="ic-prateleira"></select>
                 </div>
                 <div class="ic-field">
                     <button type="button" class="eui-btn eui-btn--primary" id="ic-btn-buscar"><i class="fas fa-list-check"></i> Buscar itens</button>
@@ -307,13 +311,21 @@
             return `<option value="${esc(valor)}">${esc(rotulo)}</option>`;
         }).join('');
     }
-    // A rua so' lista depois do deposito (como familia + grupo).
+    // Deposito -> rua -> prateleira (sem prateleira = a rua inteira).
     let depositos = [];
     function atualizarRuas() {
         const deposito = $('ic-deposito').value, atual = $('ic-rua').value;
         const ruas = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas;
         opcoesSelect($('ic-rua'), ruas, deposito ? 'Escolha a rua' : 'Escolha o depósito primeiro');
         if (ruas.some((r) => r.valor === atual)) $('ic-rua').value = atual;
+        atualizarPrateleiras();
+    }
+    function atualizarPrateleiras() {
+        const deposito = $('ic-deposito').value, rua = $('ic-rua').value, atual = $('ic-prateleira').value;
+        const escolhida = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas.find((r) => r.valor === rua);
+        const prateleiras = escolhida ? escolhida.prateleiras : [];
+        opcoesSelect($('ic-prateleira'), prateleiras, rua ? 'Todas' : 'Escolha a rua primeiro');
+        if (prateleiras.some((x) => x.valor === atual)) $('ic-prateleira').value = atual;
     }
     function opcoesDepositos(lista) {
         const atual = $('ic-deposito').value;
@@ -347,6 +359,7 @@
         $('ic-campo-endereco').classList.toggle('ic-hidden', criterio !== 'endereco');
         $('ic-campo-deposito').classList.toggle('ic-hidden', criterio !== 'rua');
         $('ic-campo-rua').classList.toggle('ic-hidden', criterio !== 'rua');
+        $('ic-campo-prateleira').classList.toggle('ic-hidden', criterio !== 'rua');
         const atual = $('ic-grupo').value;
         const grupos = gruposDisponiveis();
         opcoesSelect($('ic-grupo'), grupos, criterio === 'familia_grupo' && !$('ic-familia').value ? 'Escolha a família primeiro' : 'Escolha o grupo');
@@ -359,7 +372,7 @@
             familia: $('ic-familia').value,
             grupo: $('ic-grupo').value,
             codigos: $('ic-codigos').value,
-            endereco: $($('ic-criterio').value === 'rua' ? 'ic-rua' : 'ic-endereco').value,
+            endereco: $('ic-criterio').value === 'rua' ? ($('ic-prateleira').value || $('ic-rua').value) : $('ic-endereco').value,
         };
     }
 
@@ -686,6 +699,7 @@
         $('ic-criterio').addEventListener('change', atualizarCampos);
         $('ic-familia').addEventListener('change', atualizarCampos);
         $('ic-deposito').addEventListener('change', atualizarRuas);
+        $('ic-rua').addEventListener('change', atualizarPrateleiras);
         $('ic-btn-buscar').addEventListener('click', buscarItens);
         $('ic-espelho-atualizar').addEventListener('click', async () => {
             try { atualizarEspelho(await api('/api/inventario-ciclico/espelho')); } catch (e) { toast(e.message, 'error'); }

@@ -51,9 +51,9 @@ CRITERIOS = {
     "grupo": "Grupo",
     "familia_grupo": "Família + grupo",
     "endereco": "Endereço",
-    "rua": "Depósito + rua",
+    "rua": "Depósito + rua + prateleira",
 }
-# Endereco do GRV e' deposito-rua-...: AL-PB-01-02, CH-RA-04-00, EX-07-01. Os
+# Endereco do GRV e' deposito-rua-prateleira-...: AL-PB-01-02, CH-RA-04-00, EX-07-01. Os
 # demais (PRATELEIRA-03, ARMARIO-05...) nao tem rua.
 DEPOSITOS = ("AL", "CH", "EX")
 STATUS_FECHADOS = {Item.STATUS_CONFERE, Item.STATUS_AJUSTE, Item.STATUS_MANTIDA, Item.STATUS_CANCELADO}
@@ -125,31 +125,53 @@ def opcoes_enderecos(estoque: dict) -> list[str]:
     })
 
 
-def ruas_do_endereco(endereco: str) -> set[str]:
-    """{"AL-PB"} de "AL-PB-01-02". Produto em dois lugares vem num endereco
-    so' no GRV ("AL-PA-05-02;AL-PD-03-02") e pertence as duas ruas."""
-    ruas = set()
+def ruas_do_endereco(endereco: str) -> dict[str, set[str]]:
+    """{rua: prateleiras}: {"AL-PB": {"AL-PB-01"}} de "AL-PB-01-02". Em
+    "AL-BI-A10" a prateleira e' a letra (o GRV tem tambem "AL-BI-A-01").
+    Produto em dois lugares vem num endereco so' ("AL-PA-05-02;AL-PD-03-02")
+    e pertence aos dois."""
+    ruas: dict[str, set[str]] = {}
     for parte in re.split(r"[;,]", _norm(endereco)):
         pedacos = [p.strip() for p in parte.split("-")]
-        if len(pedacos) >= 3 and pedacos[0] in DEPOSITOS and pedacos[1]:
-            ruas.add(f"{pedacos[0]}-{pedacos[1]}")
+        if len(pedacos) < 3 or pedacos[0] not in DEPOSITOS or not pedacos[1] or not pedacos[2]:
+            continue
+        rua, prateleira = f"{pedacos[0]}-{pedacos[1]}", pedacos[2]
+        letra = re.fullmatch(r"([A-Z]+)\d+", prateleira)
+        if letra and len(pedacos) == 3:
+            prateleira = letra.group(1)
+        ruas.setdefault(rua, set()).add(f"{rua}-{prateleira}")
     return ruas
 
 
+def _na_rua(endereco: str, alvo: str) -> bool:
+    """alvo: a rua inteira (AL-PB) ou uma prateleira dela (AL-PB-01)."""
+    ruas = ruas_do_endereco(endereco)
+    return alvo in ruas or any(alvo in prateleiras for prateleiras in ruas.values())
+
+
 def opcoes_ruas(estoque: dict) -> list[dict]:
-    """[{deposito, ruas: [{valor, rotulo}]}] com a quantidade de itens de cada rua.
-    O valor leva o deposito junto (AL-PB): a mesma rua pode existir nos dois."""
+    """[{deposito, ruas: [{valor, rotulo, prateleiras: [{valor, rotulo}]}]}] com
+    a quantidade de itens. O valor leva o caminho todo (AL-PB, AL-PB-01): a
+    mesma rua ou prateleira pode existir em mais de um lugar."""
     totais: dict[str, int] = {}
+    prateleiras: dict[str, set[str]] = {}
     for item in (estoque.get("por_codigo") or {}).values():
         for local in set(item.get("localizacoes") or []):
-            for rua in ruas_do_endereco(local):
-                totais[rua] = totais.get(rua, 0) + 1
+            for rua, prats in ruas_do_endereco(local).items():
+                prateleiras.setdefault(rua, set()).update(prats)
+                for chave in {rua, *prats}:
+                    totais[chave] = totais.get(chave, 0) + 1
+
+    def opcao(valor: str) -> dict:
+        n = totais[valor]
+        return {"valor": valor, "rotulo": f"{valor.rsplit('-', 1)[1]} ({n} {'item' if n == 1 else 'itens'})"}
+
     grupos = []
     for deposito in DEPOSITOS:
-        ruas = sorted(r for r in totais if r.startswith(f"{deposito}-"))
+        ruas = sorted(r for r in prateleiras if r.startswith(f"{deposito}-"))
         if ruas:
             grupos.append({"deposito": deposito, "ruas": [
-                {"valor": r, "rotulo": f"{r.split('-', 1)[1]} ({totais[r]} {'item' if totais[r] == 1 else 'itens'})"} for r in ruas]})
+                {**opcao(r), "prateleiras": [opcao(p) for p in sorted(prateleiras[r], key=_ordem_endereco)]} for r in ruas]})
     return grupos
 
 
@@ -200,7 +222,7 @@ def montar_linhas(estoque: dict, criterio: str, familia: str, grupo: str, codigo
         rua = _norm(endereco)
         for codigo in sorted(por_codigo):
             linhas.extend(l for l in _linhas_do_codigo(codigo, por_codigo[codigo], estoque)
-                          if rua in ruas_do_endereco(l["endereco"]))
+                          if _na_rua(l["endereco"], rua))
         return sorted(linhas, key=lambda l: (_ordem_endereco(l["endereco"]), l["codigo"])), nao_encontrados
     if criterio == "codigo":
         for codigo in codigos:
@@ -236,7 +258,7 @@ def _validar_filtro(criterio: str, familia: str, grupo: str, codigos_texto: str,
                     endereco: str = "") -> tuple[str, str, str, list[str], str]:
     criterio = str(criterio or "").strip()
     if criterio not in CRITERIOS:
-        raise ValueError("Escolha como distribuir: código, família, grupo, família + grupo, endereço ou depósito + rua.")
+        raise ValueError("Escolha como distribuir: código, família, grupo, família + grupo, endereço ou depósito + rua + prateleira.")
     familia, grupo, endereco = str(familia or "").strip(), str(grupo or "").strip(), str(endereco or "").strip()
     codigos = _codigos_do_texto(codigos_texto)
     if criterio == "codigo" and not codigos:

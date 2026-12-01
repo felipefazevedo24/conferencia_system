@@ -403,7 +403,7 @@
                         <option value="grupo">Grupo</option>
                         <option value="codigo">Código</option>
                         <option value="endereco">Endereço</option>
-                        <option value="rua">Depósito + rua</option>
+                        <option value="rua">Depósito + rua + prateleira</option>
                     </select>
                 </div>
                 <div class="ig-field" id="ig-campo-familia">
@@ -425,6 +425,10 @@
                 <div class="ig-field hidden" id="ig-campo-rua">
                     <label for="ig-rua">Rua</label>
                     <select class="eui-input" id="ig-rua"></select>
+                </div>
+                <div class="ig-field hidden" id="ig-campo-prateleira">
+                    <label for="ig-prateleira">Prateleira</label>
+                    <select class="eui-input" id="ig-prateleira"></select>
                 </div>
                 <div class="ig-field">
                     <button type="button" class="eui-btn eui-btn--primary" id="ig-btn-buscar-dist"><i class="fas fa-list-check"></i> Buscar itens</button>
@@ -1015,13 +1019,21 @@
             return `<option value="${esc(valor)}">${esc(rotulo)}</option>`;
         }).join("");
     }
-    // A rua so' lista depois do deposito (como familia + grupo).
+    // Deposito -> rua -> prateleira (sem prateleira = a rua inteira).
     let depositos = [];
     function atualizarRuas() {
         const deposito = $("ig-deposito").value, atual = $("ig-rua").value;
         const ruas = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas;
         opcoesSelect($("ig-rua"), ruas, deposito ? "Escolha a rua" : "Escolha o depósito primeiro");
         if (ruas.some((r) => r.valor === atual)) $("ig-rua").value = atual;
+        atualizarPrateleiras();
+    }
+    function atualizarPrateleiras() {
+        const deposito = $("ig-deposito").value, rua = $("ig-rua").value, atual = $("ig-prateleira").value;
+        const escolhida = (depositos.find((d) => d.deposito === deposito) || { ruas: [] }).ruas.find((r) => r.valor === rua);
+        const prateleiras = escolhida ? escolhida.prateleiras : [];
+        opcoesSelect($("ig-prateleira"), prateleiras, rua ? "Todas" : "Escolha a rua primeiro");
+        if (prateleiras.some((x) => x.valor === atual)) $("ig-prateleira").value = atual;
     }
     function opcoesDepositos(lista) {
         const atual = $("ig-deposito").value;
@@ -1054,12 +1066,13 @@
         $("ig-campo-endereco").classList.toggle("hidden", criterio !== "endereco");
         $("ig-campo-deposito").classList.toggle("hidden", criterio !== "rua");
         $("ig-campo-rua").classList.toggle("hidden", criterio !== "rua");
+        $("ig-campo-prateleira").classList.toggle("hidden", criterio !== "rua");
         const atual = $("ig-grupo").value, grupos = gruposDisponiveis();
         opcoesSelect($("ig-grupo"), grupos, criterio === "familia_grupo" && !$("ig-familia").value ? "Escolha a família primeiro" : "Escolha o grupo");
         if (grupos.some((g) => g.valor === atual)) $("ig-grupo").value = atual;
     }
     const filtroDist = () => ({ criterio: $("ig-criterio").value, familia: $("ig-familia").value, grupo: $("ig-grupo").value,
-                                codigos: $("ig-codigos").value, endereco: $($("ig-criterio").value === "rua" ? "ig-rua" : "ig-endereco").value });
+                                codigos: $("ig-codigos").value, endereco: $("ig-criterio").value === "rua" ? ($("ig-prateleira").value || $("ig-rua").value) : $("ig-endereco").value });
     function rotuloFiltro(f) {
         if (f.criterio === "codigo") return "Códigos";
         if (f.criterio === "endereco" || f.criterio === "rua") return f.endereco;
@@ -1185,6 +1198,7 @@
     $("ig-criterio").addEventListener("change", atualizarCamposDist);
     $("ig-familia").addEventListener("change", atualizarCamposDist);
     $("ig-deposito").addEventListener("change", atualizarRuas);
+    $("ig-rua").addEventListener("change", atualizarPrateleiras);
     $("ig-btn-buscar-dist").addEventListener("click", buscarItensDist);
     $("ig-btn-distribuir").addEventListener("click", distribuirSelecao);
     $("ig-sel-busca").addEventListener("input", renderSelecao);
