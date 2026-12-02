@@ -91,6 +91,7 @@ PERMISSION_CATALOG = {
     "MANAGE_LOGISTICA_VIAGEM_EXCLUIR": "Logística > Transporte > Central de Viagens > Apagar viagens e solicitações",
     "MANAGE_LOGISTICA_VIAGEM_CADASTROS": "Logística > Transporte > Central de Viagens > Cadastrar e gerenciar veículos e motoristas",
     "PAGE_LOGISTICA_VIAGEM_RELATORIO": "Logística > Transporte > Central de Viagens > Baixar relatório",
+    "PAGE_LOGISTICA_VIAGEM_PAINEL": "Logística > Transporte > Central de Viagens > Painel (viagens, combustível, prazo e custo)",
     "PAGE_LOGISTICA_INVENTARIO": "Logística > Inventário > Inventariar (contagem)",
     "PAGE_LOGISTICA_ESTOQUE": "Logística > Estoque (consulta: saldo, mínimo/lote sugeridos e fornecimentos)",
     "MANAGE_LOGISTICA_ESTOQUE_VALOR": "Logística > Estoque > Informar valor em estoque dos meses (gráfico do painel)",

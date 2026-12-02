@@ -119,13 +119,58 @@
     .cad-link { border: 1px solid var(--eui-border); border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: center; }
     .cad-link img { width: 150px; height: 150px; border: 1px solid var(--eui-border); border-radius: 8px; background: #fff; }
     .cad-link input { font-size: 12px; }
+    /* Busca em todo o histórico (debaixo da caixa de busca). */
+    .vt-hist { border: 1px solid var(--eui-border); border-radius: 12px; background: var(--eui-surface); overflow: hidden; }
+    .vt-hist__topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 12.5px; color: var(--eui-text-soft); border-bottom: 1px solid var(--eui-border); background: var(--eui-surface-2); }
+    .vt-hist__topo b { color: var(--eui-text); }
+    .vt-hist__topo button { margin-left: auto; border: none; background: transparent; color: var(--eui-muted); cursor: pointer; font-size: 14px; }
+    .vt-hist__lista { max-height: 340px; overflow: auto; }
+    .vt-hist table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .vt-hist th { position: sticky; top: 0; background: var(--eui-surface); text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--eui-muted); padding: 7px 10px; border-bottom: 1px solid var(--eui-border); white-space: nowrap; }
+    .vt-hist td { padding: 8px 10px; border-bottom: 1px solid var(--eui-border); color: var(--eui-text-soft); vertical-align: top; }
+    .vt-hist td b { color: var(--eui-text); }
+    .vt-hist td small { display: block; color: var(--eui-muted); }
+    .vt-hist__vazio { padding: 16px; text-align: center; color: var(--eui-muted); font-size: 13px; }
+    /* Painel da Central (aba Painel, permissão própria). */
+    .vp-dash { display: grid; gap: 16px; padding: 16px; }
+    .vp-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .vp-topo__info { font-size: 12.5px; color: var(--eui-muted); margin-right: auto; }
+    .vp-topo .eui-btn { width: auto; flex: none; }
+    #vp-kpis { display: grid; gap: 18px; }
+    .vp-topo select { width: auto; flex: none; min-width: 120px; height: 34px; border-radius: 999px; padding: 0 12px; border: 1px solid var(--eui-border); background: var(--eui-surface); color: var(--eui-text); font: inherit; font-size: 13px; font-weight: 600; }
+    .vp-grupo { display: grid; gap: 8px; }
+    .vp-grupo__titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--eui-muted); }
+    .vp-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .vp-k { position: relative; overflow: hidden; border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); padding: 14px 16px 16px; display: grid; gap: 4px; }
+    .vp-k::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--vp-cor, var(--eui-primary)); }
+    .vp-k__label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--eui-muted); }
+    .vp-k__valor { font-size: 24px; font-weight: 700; color: var(--eui-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .vp-k__dica { font-size: 12px; color: var(--eui-text-soft); }
+    .vp-k__dica b.alerta { color: var(--eui-danger, #dc2626); }
+    .vp-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vp-card { border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    .vp-card h3 { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--eui-text); }
+    .vp-card__sub { margin: -6px 0 0; font-size: 12px; color: var(--eui-muted); }
+    .vp-chart { position: relative; height: 240px; }
+    .vp-legenda { display: flex; gap: 6px 14px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; color: var(--eui-text-soft); }
+    .vp-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+    .vp-legenda i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .vp-tab-wrap { overflow-x: auto; max-height: 320px; }
+    .vp-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .vp-tab th { position: sticky; top: 0; background: var(--eui-surface); text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--eui-muted); padding: 6px 8px; border-bottom: 1px solid var(--eui-border); white-space: nowrap; }
+    .vp-tab td { padding: 7px 8px; border-bottom: 1px solid var(--eui-border); color: var(--eui-text-soft); white-space: nowrap; }
+    .vp-tab td:first-child { color: var(--eui-text); white-space: normal; }
+    .vp-tab .num { text-align: right; }
+    .vp-vazio { padding: 14px; text-align: center; color: var(--eui-muted); font-size: 13px; }
+    @media (max-width: 1000px) { .vp-grid { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 760px) {
         .cad-form .vt-grid-3, .cad-link { grid-template-columns: 1fr; }
         .cad-item { flex-wrap: wrap; }
     }
     @media (max-width: 760px) {
         .vt-toolbar { align-items: stretch; }
-        .vt-tabs { width: 100%; }
+        /* Abas a mais que a largura: rola a barra, não o cartão inteiro. */
+        .vt-tabs { width: 100%; max-width: 100%; overflow-x: auto; }
           .vt-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .vt-grid-2 { grid-template-columns: 1fr; }
     }
@@ -185,6 +230,7 @@
                 <button class="vt-tab" data-tab="VIAGENS">Viagens <span class="count" id="count-viagens">0</span></button>
                 <button class="vt-tab" data-tab="RETIRADAS"><i class="fas fa-file-signature"></i> Retiradas</button>
                 {% if can_access('PAGE_LOGISTICA_FROTA') %}<button class="vt-tab" data-tab="COMBUSTIVEL"><i class="fas fa-gas-pump"></i> Combustível</button>{% endif %}
+                {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}<button class="vt-tab" data-tab="PAINEL"><i class="fas fa-chart-pie"></i> Painel</button>{% endif %}
             </div>
             <div class="vt-toolbar">
                 <div class="eui-toolbar__search" style="min-width:300px; flex:1;">
@@ -197,6 +243,11 @@
                 <button id="btnExcluirSelecionadas" class="eui-btn eui-btn--danger" style="display:none;" disabled><i class="fas fa-trash"></i> Excluir selecionadas</button>
               </div>
                 <div class="vt-filters" id="vt-filtros"></div>
+            </div>
+            <!-- Busca em todo o histórico: o que já foi coletado/entregue some das listas. -->
+            <div class="vt-hist" id="vt-hist" hidden>
+                <div class="vt-hist__topo"><span id="vt-hist-titulo"></span><button type="button" id="vt-hist-fechar" title="Fechar"><i class="fas fa-xmark"></i></button></div>
+                <div class="vt-hist__lista" id="vt-hist-lista"></div>
             </div>
         </div>
         <div class="eui-card__body eui-card__body--tight">
@@ -223,6 +274,39 @@
                 <label class="eui-btn eui-btn--primary" style="margin-left:auto; cursor:pointer;"><i class="fas fa-file-import"></i> Importar XML do posto<input type="file" accept=".xml" multiple hidden onchange="cbImportar(this)"></label>
             </div>
             <div class="vt-table-wrap" id="cb-conteudo"></div>
+        </div>
+        {% endif %}
+        {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}
+        <div id="vt-painel" style="display:none;">
+            <div class="vp-dash">
+                <div class="vp-topo">
+                    <span class="vp-topo__info" id="vp-info">Carregando...</span>
+                    <select id="vp-mes" aria-label="Mês"></select>
+                    <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" id="vp-atualizar"><i class="fas fa-rotate"></i> Atualizar</button>
+                </div>
+                <div id="vp-kpis"></div>
+                <div class="vp-grid">
+                    <div class="vp-card">
+                        <h3>Viagens e atendimentos por mês</h3>
+                        <p class="vp-card__sub">Viagens concluídas e coletas/entregas feitas.</p>
+                        <div class="vp-legenda" id="vp-leg-volume"></div>
+                        <div class="vp-chart"><canvas id="vp-ch-volume" role="img" aria-label="Viagens e atendimentos por mês"></canvas></div>
+                    </div>
+                    <div class="vp-card">
+                        <h3>Gasto com combustível por mês</h3>
+                        <p class="vp-card__sub">Soma dos abastecimentos lançados.</p>
+                        <div class="vp-chart"><canvas id="vp-ch-gasto" role="img" aria-label="Gasto com combustível por mês"></canvas></div>
+                    </div>
+                </div>
+                <div class="vp-grid">
+                    <div class="vp-card"><h3>Por veículo</h3><p class="vp-card__sub">Km/l e R$/km de tanque cheio a tanque cheio (2 abastecimentos no mês).</p><div class="vp-tab-wrap" id="vp-veiculos"></div></div>
+                    <div class="vp-card"><h3>Por motorista</h3><p class="vp-card__sub">Viagens concluídas, km e coletas/entregas feitas.</p><div class="vp-tab-wrap" id="vp-motoristas"></div></div>
+                    <div class="vp-card"><h3>Quem pede</h3><p class="vp-card__sub">Coletas/entregas feitas no mês e pendentes hoje, por departamento.</p><div class="vp-tab-wrap" id="vp-departamentos"></div></div>
+                    <div class="vp-card"><h3>Pendentes atrasadas</h3><p class="vp-card__sub">Prazo já vencido, da mais antiga para a mais nova.</p><div class="vp-tab-wrap" id="vp-atrasadas"></div></div>
+                    <div class="vp-card"><h3>Cidades mais atendidas</h3><div class="vp-tab-wrap" id="vp-cidades"></div></div>
+                    <div class="vp-card"><h3>Fornecedores e clientes mais atendidos</h3><div class="vp-tab-wrap" id="vp-parceiros"></div></div>
+                </div>
+            </div>
         </div>
         {% endif %}
     </div>
@@ -2761,8 +2845,148 @@ buscaInput.addEventListener('input', () => {
   timerBusca = setTimeout(() => {
     state.q = buscaInput.value.trim();
     loadDashboard();
+    buscarHistorico(state.q);
   }, 250);
 });
+
+// ---------------------------------------------------------------- Busca no histórico
+// A lista de cima só tem o que está em aberto; esta procura em tudo, inclusive
+// o que já foi coletado/entregue ou cancelado.
+const vtEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let histSeq = 0;
+async function buscarHistorico(q) {
+  const box = document.getElementById('vt-hist');
+  const seq = ++histSeq;
+  if (!q || q.length < 2) { box.hidden = true; return; }
+  const r = await fetch(`/api/logistica/central-viagens/historico?q=${encodeURIComponent(q)}`);
+  const d = await r.json().catch(() => ({}));
+  if (seq !== histSeq) return;
+  if (!r.ok) { box.hidden = true; return; }
+  const itens = d.itens || [];
+  const onde = d.dia ? `no dia ${vtEsc(d.dia)}` : `para "${vtEsc(q)}"`;
+  document.getElementById('vt-hist-titulo').innerHTML = `Em todo o histórico ${onde}: <b>${itens.length}${d.limite ? '+' : ''}</b> ${itens.length === 1 ? 'resultado' : 'resultados'}${d.limite ? ' (mostrando os 100 mais recentes)' : ''}`;
+  const doc = (x) => [x.numero_oc && `OC ${x.numero_oc}`, x.numero_nf && `NF ${x.numero_nf}`, x.orcamento && `Orç. ${x.orcamento}`].filter(Boolean).join(' · ') || vtEsc(x.documento || '-');
+  document.getElementById('vt-hist-lista').innerHTML = itens.length ? `<table><thead><tr><th>Tipo</th><th>Documento</th><th>Fornecedor / cliente</th><th>Situação</th><th>Quando</th><th>Viagem</th></tr></thead><tbody>${itens.map((x) => `<tr>
+      <td><span class="vt-type ${x.tipo === 'COLETA' ? 'coleta' : (x.tipo === 'ENTREGA' ? 'entrega' : 'avulsa')}">${vtEsc(x.tipo)}</span></td>
+      <td><b>${vtEsc(doc(x))}</b><small>Pedido em ${vtEsc(x.pedido_em || '-')}</small></td>
+      <td>${vtEsc(x.parceiro || '-')}<small>${vtEsc(x.cidade || '')}</small></td>
+      <td><span class="eui-badge ${badgeStatus(x.status)}">${vtEsc(x.status_label || x.status)}</span></td>
+      <td>${vtEsc(x.quando_label)}<small>${vtEsc(x.quando || '-')}${x.motorista ? ' · ' + vtEsc(x.motorista) : ''}</small></td>
+      <td>${x.viagem ? `<button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" onclick="acaoAbrirViagem(${Number(x.viagem.id)})">${vtEsc(x.viagem.codigo)}</button>` : '-'}</td>
+    </tr>`).join('')}</tbody></table>` : '<div class="vt-hist__vazio">Nada encontrado. Procure por OC, NF, orçamento, fornecedor/cliente, cidade, motorista, viagem (VG-...) ou um dia (15/11).</div>';
+  box.hidden = false;
+}
+document.getElementById('vt-hist-fechar').addEventListener('click', () => { document.getElementById('vt-hist').hidden = true; });
+
+// ---------------------------------------------------------------- Painel
+const VP_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const vpRotulo = (m) => `${VP_MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
+const vpNum = (n, d = 0) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const vpBrl = (n, d = 0) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: d, maximumFractionDigits: d }));
+const vpGraficos = {};
+let vpCarregado = false;
+
+function mostrarPainel(ativo) {
+  const box = document.getElementById('vt-painel');
+  if (!box) return;
+  box.style.display = ativo ? '' : 'none';
+  if (!ativo) return;
+  const card = box.closest('.eui-card');
+  card.querySelector('.vt-toolbar').style.display = 'none';
+  card.querySelector('.eui-card__body--tight').style.display = 'none';
+  document.getElementById('vt-hist').hidden = true;
+  if (!vpCarregado) vpCarregar();
+}
+
+function vpCor(nome, padrao) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  return v || padrao;
+}
+
+function vpTabela(colunas, linhas, vazio) {
+  if (!linhas.length) return `<div class="vp-vazio">${vazio}</div>`;
+  return `<table class="vp-tab"><thead><tr>${colunas.map((c) => `<th class="${c.num ? 'num' : ''}">${c.t}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${colunas.map((c) => `<td class="${c.num ? 'num' : ''}">${c.v(l)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function vpKpi(label, valor, dica, cor) {
+  return `<div class="vp-k" style="--vp-cor:${cor}"><span class="vp-k__label">${label}</span><span class="vp-k__valor">${valor}</span><span class="vp-k__dica">${dica || ''}</span></div>`;
+}
+
+async function vpCarregar() {
+  const sel = document.getElementById('vp-mes');
+  const r = await fetch(`/api/viagem/painel?mes=${encodeURIComponent(sel.value || '')}`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { showToast(d.msg || d.error || 'Falha ao carregar o painel.', 'error'); return; }
+  vpCarregado = true;
+  if (!sel.options.length) {
+    sel.innerHTML = d.meses.slice().reverse().map((m) => `<option value="${m}">${vpRotulo(m)}</option>`).join('');
+    sel.value = d.mes;
+  }
+  const k = d.kpis;
+  const azul = vpCor('--eui-primary', '#0f62c9'), laranja = '#f47230', verde = vpCor('--eui-success', '#16a34a');
+  const vermelho = vpCor('--eui-danger', '#dc2626'), roxo = vpCor('--eui-violet', '#7c3aed'), amarelo = vpCor('--eui-warning', '#d97706');
+  document.getElementById('vp-info').textContent = `${vpRotulo(d.mes)} · pendentes e atrasadas são de agora.`;
+  const grupo = (t, html) => `<div class="vp-grupo"><span class="vp-grupo__titulo">${t}</span><div class="vp-kpis">${html}</div></div>`;
+  document.getElementById('vp-kpis').innerHTML = [
+    grupo('Volume e pendências', [
+      vpKpi('Viagens concluídas', vpNum(k.viagens), `${vpNum(k.viagens_canceladas)} cancelada(s) no mês`, azul),
+      vpKpi('Coletas feitas', vpNum(k.coletas), '', azul),
+      vpKpi('Entregas feitas', vpNum(k.entregas), k.avulsas ? `+ ${vpNum(k.avulsas)} avulsa(s)` : '', azul),
+      vpKpi('Pendentes agora', vpNum(k.pendentes), k.atrasadas ? `<b class="alerta">${vpNum(k.atrasadas)} atrasada(s)</b>` : 'nenhuma atrasada', amarelo),
+      vpKpi('Canceladas no mês', vpNum(k.canceladas), 'coletas/entregas', vermelho),
+    ].join('')),
+    grupo('Combustível e custo', [
+      vpKpi('Gasto com combustível', vpBrl(k.gasto), `${vpNum(k.litros, 1)} L em ${vpNum(k.abastecimentos)} abastecimento(s)`, roxo),
+      vpKpi('Km rodados', vpNum(k.km), k.r_km != null ? `nas viagens · ${vpBrl(k.r_km, 2)}/km pelo odômetro` : 'nas viagens concluídas', roxo),
+      vpKpi('Combustível por viagem', vpBrl(k.custo_viagem, 2), k.custo_atendimento != null ? `${vpBrl(k.custo_atendimento, 2)} por coleta/entrega` : '', roxo),
+    ].join('')),
+    grupo('Prazo e tempo', [
+      vpKpi('Feitas no prazo', k.no_prazo_pct == null ? '—' : `${vpNum(k.no_prazo_pct, 1)}%`, k.no_prazo_base ? `de ${vpNum(k.no_prazo_base)} com prazo` : 'nenhuma com prazo', verde),
+      vpKpi('Tempo do pedido à conclusão', k.tempo_medio_dias == null ? '—' : `${vpNum(k.tempo_medio_dias, 1)} dias`, k.tempo_mediana_dias == null ? '' : `metade em até ${vpNum(k.tempo_mediana_dias, 1)} dias`, verde),
+    ].join('')),
+  ].join('');
+
+  const rotulos = d.serie.map((s, i, l) => vpRotulo(s.mes) + (i === l.length - 1 ? '*' : ''));
+  document.getElementById('vp-leg-volume').innerHTML = `<span><i style="background:${azul}"></i>Viagens</span><span><i style="background:${laranja}"></i>Coletas/entregas</span>`;
+  if (window.Chart) {
+    Chart.defaults.color = vpCor('--eui-text-soft', '#475569');
+    const grade = vpCor('--eui-border', '#e2e8f0');
+    const barra = { borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18, borderColor: vpCor('--eui-surface', '#fff'), borderWidth: 0 };
+    const novo = (id, cfg) => { if (vpGraficos[id]) vpGraficos[id].destroy(); vpGraficos[id] = new Chart(document.getElementById(id), cfg); };
+    novo('vp-ch-volume', { type: 'bar', data: { labels: rotulos, datasets: [
+      { label: 'Viagens', data: d.serie.map((s) => s.viagens), backgroundColor: azul, ...barra },
+      { label: 'Coletas/entregas', data: d.serie.map((s) => s.atendimentos), backgroundColor: laranja, ...barra },
+    ] }, options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grade } }, x: { grid: { display: false } } } } });
+    novo('vp-ch-gasto', { type: 'bar', data: { labels: rotulos, datasets: [
+      { label: 'Gasto', data: d.serie.map((s) => s.gasto), backgroundColor: roxo, ...barra },
+    ] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${vpBrl(c.parsed.y)}` } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: (v) => vpBrl(v) }, grid: { color: grade } }, x: { grid: { display: false } } } } });
+  }
+
+  document.getElementById('vp-veiculos').innerHTML = vpTabela([
+    { t: 'Veículo', v: (l) => vtEsc(l.veiculo) }, { t: 'Viagens', num: 1, v: (l) => vpNum(l.viagens) }, { t: 'Km', num: 1, v: (l) => vpNum(l.km) },
+    { t: 'Litros', num: 1, v: (l) => vpNum(l.litros, 1) }, { t: 'Gasto', num: 1, v: (l) => vpBrl(l.gasto) },
+    { t: 'Km/l', num: 1, v: (l) => vpNum(l.km_l, 2) }, { t: 'R$/km', num: 1, v: (l) => vpBrl(l.r_km, 2) },
+  ], d.veiculos, 'Nenhuma viagem nem abastecimento no mês.');
+  document.getElementById('vp-motoristas').innerHTML = vpTabela([
+    { t: 'Motorista', v: (l) => vtEsc(l.motorista) }, { t: 'Viagens', num: 1, v: (l) => vpNum(l.viagens) },
+    { t: 'Km', num: 1, v: (l) => vpNum(l.km) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.atendimentos) },
+  ], d.motoristas, 'Nenhuma viagem no mês.');
+  document.getElementById('vp-departamentos').innerHTML = vpTabela([
+    { t: 'Departamento', v: (l) => vtEsc(l.departamento) }, { t: 'Feitas no mês', num: 1, v: (l) => vpNum(l.feitas) }, { t: 'Pendentes', num: 1, v: (l) => vpNum(l.pendentes) },
+  ], d.departamentos, 'Nada no mês.');
+  document.getElementById('vp-atrasadas').innerHTML = vpTabela([
+    { t: 'Documento', v: (l) => `${vtEsc(l.documento || '-')}<br><small>${vtEsc(l.tipo)}</small>` }, { t: 'Fornecedor / cliente', v: (l) => `${vtEsc(l.parceiro || '-')}<br><small>${vtEsc(l.cidade)}</small>` },
+    { t: 'Prazo', v: (l) => vtEsc(l.prazo) }, { t: 'Atraso', num: 1, v: (l) => `${vpNum(l.dias)} dia(s)` },
+  ], d.atrasadas, 'Nenhuma pendente atrasada.');
+  document.getElementById('vp-cidades').innerHTML = vpTabela([{ t: 'Cidade', v: (l) => vtEsc(l.nome) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.qtd) }], d.cidades, 'Nada no mês.');
+  document.getElementById('vp-parceiros').innerHTML = vpTabela([{ t: 'Nome', v: (l) => vtEsc(l.nome) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.qtd) }], d.parceiros, 'Nada no mês.');
+}
+if (document.getElementById('vt-painel')) {
+  document.getElementById('vp-mes').addEventListener('change', vpCarregar);
+  document.getElementById('vp-atualizar').addEventListener('click', vpCarregar);
+}
 
 // ---------------------------------------------------------------- Combustível
 // Usa as APIs de /api/frota. Não mexe em state.tab: os recarregamentos da
@@ -3095,7 +3319,8 @@ Array.from(document.querySelectorAll('.vt-tab[data-tab]')).forEach((tab) => {
     tab.classList.add('is-active');
     mostrarCombustivel(tab.dataset.tab === 'COMBUSTIVEL');
     mostrarRetiradas(tab.dataset.tab === 'RETIRADAS');
-    if (tab.dataset.tab === 'COMBUSTIVEL' || tab.dataset.tab === 'RETIRADAS') return;
+    mostrarPainel(tab.dataset.tab === 'PAINEL');
+    if (['COMBUSTIVEL', 'RETIRADAS', 'PAINEL'].includes(tab.dataset.tab)) return;
     state.tab = tab.dataset.tab;
     state.subfiltro = state.tab === 'VIAGENS' ? 'PROGRAMADAS' : null;
     if (state.tab === 'VIAGENS') state.selectedIds = [];

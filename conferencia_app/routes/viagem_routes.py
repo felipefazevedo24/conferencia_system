@@ -37,6 +37,7 @@ from ..services.solicitacao_coleta_service import validar_liberacao_coleta
 from ..services.frota_combustivel_service import KM_LIMITE_VIAGEM
 from ..services import motorista_app_service as motorista_app_svc
 from ..services import viagem_relatorio_service as relatorio_svc
+from ..services import viagem_painel_service as painel_svc
 from ..tempo import agora_br
 
 viagem_bp = Blueprint("viagem", __name__, url_prefix="/api/viagem")
@@ -960,6 +961,12 @@ def _filtro_solicitacao_visivel_viagem():
 
 
 # --------------------------------------------------------------------------- LISTAGEM / DASHBOARD
+@viagem_bp.route("/painel", methods=["GET"])
+@permission_required("PAGE_LOGISTICA_VIAGEM_PAINEL")
+def painel():
+    return jsonify(painel_svc.montar(request.args.get("mes")))
+
+
 @viagem_bp.route("/dashboard", methods=["GET"])
 @permission_required(PERM)
 def dashboard():

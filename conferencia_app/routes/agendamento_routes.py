@@ -1582,6 +1582,88 @@ def dashboard_agendamento_veiculos():
     )
 
 
+def _dia_da_busca(termo: str) -> date | None:
+    """'15/11' ou '15/11/2026' -> data. Sem ano: o mais recente que não é futuro."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?", termo.strip())
+    if not m:
+        return None
+    hoje = agora_br().date()
+    ano = int(m.group(3)) if m.group(3) else hoje.year
+    ano = ano + 2000 if ano < 100 else ano
+    try:
+        dia = date(ano, int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
+    if not m.group(3) and dia > hoje:
+        dia = dia.replace(year=ano - 1)
+    return dia
+
+
+@agendamento_bp.route("/api/logistica/central-viagens/historico")
+@permission_required("PAGE_LOGISTICA_AGENDAMENTO")
+def historico_central_viagens():
+    """Busca em TODAS as solicitações (qualquer status e data), para saber se
+    algo já foi coletado/entregue: por OC, NF, orçamento, parceiro, cidade,
+    motorista, código da viagem ou por um dia (dd/mm ou dd/mm/aaaa)."""
+    termo = str(request.args.get("q") or "").strip()
+    if len(termo) < 2:
+        return jsonify({"itens": [], "limite": False})
+    base = AgendamentoSolicitacao.query.filter(AgendamentoSolicitacao.tipo.in_(["COLETA", "ENTREGA", "AVULSA"]))
+    dia = _dia_da_busca(termo)
+    if dia:
+        conclusao = db.func.coalesce(ViagemParada.saida_real, ViagemParada.chegada_real)
+        pela_viagem = db.session.query(ViagemParada.solicitacao_id).filter(
+            ViagemParada.solicitacao_id.isnot(None), ViagemParada.status == "Concluida", db.func.date(conclusao) == dia)
+        campos = (AgendamentoSolicitacao.concluido_em, AgendamentoSolicitacao.data_hora_saida_real,
+                  AgendamentoSolicitacao.data_hora_saida_prevista, AgendamentoSolicitacao.data_desejada,
+                  AgendamentoSolicitacao.prazo_limite, AgendamentoSolicitacao.criado_em)
+        base = base.filter(or_(AgendamentoSolicitacao.id.in_(pela_viagem), *[db.func.date(c) == dia for c in campos]))
+    else:
+        like = f"%{termo}%"
+        pela_viagem = (db.session.query(ViagemParada.solicitacao_id).join(Viagem, Viagem.id == ViagemParada.viagem_id)
+                       .filter(ViagemParada.solicitacao_id.isnot(None), Viagem.codigo.ilike(like)))
+        base = base.filter(or_(*[c.ilike(like) for c in (
+            AgendamentoSolicitacao.numero_oc, AgendamentoSolicitacao.numero_nf, AgendamentoSolicitacao.documento_numero,
+            AgendamentoSolicitacao.orcamento, AgendamentoSolicitacao.codigo, AgendamentoSolicitacao.parceiro_nome,
+            AgendamentoSolicitacao.parceiro_razao_social, AgendamentoSolicitacao.parceiro_documento,
+            AgendamentoSolicitacao.cidade, AgendamentoSolicitacao.motorista_nome,
+        )], AgendamentoSolicitacao.id.in_(pela_viagem)))
+    rows = [r for r in base.order_by(AgendamentoSolicitacao.criado_em.desc()).limit(300).all()
+            if _is_origem_central_solicitante(r) or _is_origem_automatica(r)][:100]
+
+    viagem_de: dict[int, tuple] = {}
+    if rows:
+        vinculos = (db.session.query(ViagemParada.solicitacao_id, ViagemParada.status, ViagemParada.saida_real,
+                                     ViagemParada.chegada_real, Viagem.id, Viagem.codigo, Viagem.retorno_real)
+                    .join(Viagem, Viagem.id == ViagemParada.viagem_id)
+                    .filter(ViagemParada.solicitacao_id.in_([r.id for r in rows]), filtro_vinculo_solicitacao())
+                    .order_by(Viagem.id.desc()).all())
+        for sid, parada_status, saida, chegada, vid, codigo, retorno in vinculos:
+            viagem_de.setdefault(int(sid), (parada_status, saida or chegada or (retorno if parada_status == "Concluida" else None), vid, codigo))
+
+    def fmt(d):
+        return d.strftime("%d/%m/%Y %H:%M") if isinstance(d, datetime) else (d.strftime("%d/%m/%Y") if d else None)
+
+    itens = []
+    for r in rows:
+        parada_status, feito_em, vid, codigo = viagem_de.get(r.id, (None, None, None, None))
+        if r.status == "Concluida":
+            quando = ("Concluída em", fmt(feito_em or r.concluido_em or r.atualizado_em))
+        elif r.status == "Cancelada":
+            quando = ("Cancelada em", fmt(r.cancelado_em or r.atualizado_em))
+        else:
+            quando = ("Saída prevista", fmt(r.data_hora_saida_prevista or r.data_desejada or r.prazo_limite))
+        itens.append({
+            "id": r.id, "tipo": r.tipo, "status": r.status, "status_label": status_label_agendamento(r.status),
+            "numero_oc": r.numero_oc, "numero_nf": r.numero_nf, "documento": r.documento_numero, "orcamento": r.orcamento,
+            "parceiro": r.parceiro_nome, "cidade": "/".join(x for x in (r.cidade, r.uf) if x),
+            "motorista": r.motorista_nome, "pedido_em": fmt(r.criado_em),
+            "quando_label": quando[0], "quando": quando[1],
+            "viagem": {"id": vid, "codigo": codigo} if vid else None,
+        })
+    return jsonify({"itens": itens, "limite": len(rows) >= 100, "dia": dia.strftime("%d/%m/%Y") if dia else None})
+
+
 @agendamento_bp.route("/api/logistica/central-viagens/dashboard")
 @permission_required("PAGE_LOGISTICA_AGENDAMENTO")
 def dashboard_central_viagens():
