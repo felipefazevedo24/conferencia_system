@@ -132,21 +132,41 @@
     .vt-hist td small { display: block; color: var(--eui-muted); }
     .vt-hist__vazio { padding: 16px; text-align: center; color: var(--eui-muted); font-size: 13px; }
     /* Painel da Central (aba Painel, permissão própria). */
-    .vp-dash { display: grid; gap: 16px; padding: 16px; }
+    .vt-vista { display: flex; gap: 3px; padding: 4px; border: 1px solid var(--eui-border); border-radius: var(--eui-radius); background: var(--eui-surface-2); overflow-x: auto; }
+    .vt-vista button { flex: 1; min-width: max-content; padding: 9px 14px; border: 0; border-radius: var(--eui-radius-sm); background: transparent; color: var(--eui-muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+    .vt-vista button.active { background: var(--eui-surface); box-shadow: var(--eui-shadow-xs); color: var(--eui-primary); }
+    .vp-dash { display: grid; gap: 16px; }
     .vp-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .vp-topo__info { font-size: 12.5px; color: var(--eui-muted); margin-right: auto; }
     .vp-topo .eui-btn { width: auto; flex: none; }
-    #vp-kpis { display: grid; gap: 18px; }
+    #vp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1100px) { #vp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { #vp-kpis .vp-k { padding: 12px; grid-template-columns: minmax(0, 1fr); } #vp-kpis .vp-k__valor { font-size: 20px; } #vp-kpis .vp-k__icone { display: none; } }
     .vp-topo select { width: auto; flex: none; min-width: 120px; height: 34px; border-radius: 999px; padding: 0 12px; border: 1px solid var(--eui-border); background: var(--eui-surface); color: var(--eui-text); font: inherit; font-size: 13px; font-weight: 600; }
-    .vp-grupo { display: grid; gap: 8px; }
-    .vp-grupo__titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--eui-muted); }
-    .vp-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-    .vp-k { position: relative; overflow: hidden; border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); padding: 14px 16px 16px; display: grid; gap: 4px; }
-    .vp-k::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--vp-cor, var(--eui-primary)); }
+    .vp-k { position: relative; overflow: hidden; border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr auto; gap: 2px 12px; align-items: start; }
+    .vp-k__icone { grid-row: span 3; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; color: var(--vp-cor); background: color-mix(in srgb, var(--vp-cor) 14%, transparent); }
     .vp-k__label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--eui-muted); }
-    .vp-k__valor { font-size: 24px; font-weight: 700; color: var(--eui-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .vp-k__valor { font-size: 24px; font-weight: 700; color: var(--eui-text); font-variant-numeric: tabular-nums; line-height: 1.15; }
     .vp-k__dica { font-size: 12px; color: var(--eui-text-soft); }
     .vp-k__dica b.alerta { color: var(--eui-danger, #dc2626); }
+    .vp-k__delta { grid-column: 1 / -1; align-self: end; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--eui-border); font-size: 11.5px; color: var(--eui-muted); display: flex; gap: 6px; align-items: center; }
+    .vp-k__delta b { font-weight: 700; color: var(--eui-text-soft); }
+    .vp-k__delta b.bom { color: var(--eui-success, #16a34a); }
+    .vp-k__delta b.ruim { color: var(--eui-danger, #dc2626); }
+    .vp-rosca { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; }
+    .vp-rosca__grafico { position: relative; height: 170px; }
+    .vp-rosca__centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+    .vp-rosca__centro b { font-size: 22px; font-weight: 700; color: var(--eui-text); font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .vp-rosca__centro span { font-size: 11px; color: var(--eui-muted); }
+    .vp-rosca__leg { display: grid; gap: 4px; min-width: 0; }
+    .vp-rosca__item { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid var(--eui-border); color: var(--eui-text-soft); }
+    .vp-rosca__item:last-child { border-bottom: none; }
+    .vp-rosca__item i { width: 10px; height: 10px; border-radius: 50%; }
+    .vp-rosca__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--eui-text); }
+    .vp-rosca__item b { color: var(--eui-text); font-variant-numeric: tabular-nums; }
+    .vp-rosca__item small { color: var(--eui-muted); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+    .vp-grid--largo { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+    @media (max-width: 520px) { .vp-rosca { grid-template-columns: 1fr; } .vp-rosca__grafico { height: 160px; } }
     .vp-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .vp-card { border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
     .vp-card h3 { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--eui-text); }
@@ -162,7 +182,7 @@
     .vp-tab td:first-child { color: var(--eui-text); white-space: normal; }
     .vp-tab .num { text-align: right; }
     .vp-vazio { padding: 14px; text-align: center; color: var(--eui-muted); font-size: 13px; }
-    @media (max-width: 1000px) { .vp-grid { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 1000px) { .vp-grid, .vp-grid--largo { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 760px) {
         .cad-form .vt-grid-3, .cad-link { grid-template-columns: 1fr; }
         .cad-item { flex-wrap: wrap; }
@@ -214,6 +234,69 @@
         </div>
     </header>
 
+    {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}
+    <!-- Painel x operação: o painel é uma visão à parte, não mais uma aba da lista. -->
+    <nav class="vt-vista" id="vt-vista" aria-label="Visão da Central">
+        <button type="button" data-vista="painel" class="active"><i class="fas fa-chart-pie"></i> Painel</button>
+        <button type="button" data-vista="operacao"><i class="fas fa-truck-fast"></i> Operação</button>
+    </nav>
+    {% endif %}
+    {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}
+    <div id="vt-painel" style="display:none;">
+        <div class="vp-dash">
+            <div class="vp-topo">
+                <span class="vp-topo__info" id="vp-info">Carregando...</span>
+                <select id="vp-mes" aria-label="Mês"></select>
+                <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" id="vp-atualizar"><i class="fas fa-rotate"></i> Atualizar</button>
+            </div>
+            <div id="vp-kpis"></div>
+            <div class="vp-grid vp-grid--largo">
+                <div class="vp-card">
+                    <h3>Viagens e coletas/entregas</h3>
+                    <p class="vp-card__sub">Últimos 12 meses. O mês marcado com * ainda está correndo.</p>
+                    <div class="vp-legenda" id="vp-leg-volume"></div>
+                    <div class="vp-chart"><canvas id="vp-ch-volume" role="img" aria-label="Viagens e coletas/entregas por mês"></canvas></div>
+                </div>
+                <div class="vp-card">
+                    <h3>O que foi feito no mês</h3>
+                    <p class="vp-card__sub">Coletas, entregas e avulsas concluídas.</p>
+                    <div class="vp-rosca" id="vp-rosca-tipo"></div>
+                </div>
+            </div>
+            <div class="vp-grid vp-grid--largo">
+                <div class="vp-card">
+                    <h3>Gasto com combustível</h3>
+                    <p class="vp-card__sub">Abastecimentos lançados, últimos 12 meses.</p>
+                    <div class="vp-chart"><canvas id="vp-ch-gasto" role="img" aria-label="Gasto com combustível por mês"></canvas></div>
+                </div>
+                <div class="vp-card">
+                    <h3>Prazo</h3>
+                    <p class="vp-card__sub">Concluídas até o dia do prazo (ou da data desejada).</p>
+                    <div class="vp-rosca" id="vp-rosca-prazo"></div>
+                </div>
+            </div>
+            <div class="vp-grid">
+                <div class="vp-card">
+                    <h3>Quem pede</h3>
+                    <p class="vp-card__sub">Coletas/entregas feitas no mês, por departamento.</p>
+                    <div class="vp-rosca" id="vp-rosca-dep"></div>
+                </div>
+                <div class="vp-card">
+                    <h3>Cidades mais atendidas</h3>
+                    <p class="vp-card__sub">Coletas/entregas feitas no mês.</p>
+                    <div class="vp-chart" id="vp-cidades-box"><canvas id="vp-ch-cidades" role="img" aria-label="Cidades mais atendidas"></canvas></div>
+                </div>
+            </div>
+            <div class="vp-grid">
+                <div class="vp-card"><h3>Por veículo</h3><p class="vp-card__sub">Km/l e R$/km de tanque cheio a tanque cheio (2 abastecimentos no mês).</p><div class="vp-tab-wrap" id="vp-veiculos"></div></div>
+                <div class="vp-card"><h3>Por motorista</h3><p class="vp-card__sub">Viagens concluídas, km e coletas/entregas feitas.</p><div class="vp-tab-wrap" id="vp-motoristas"></div></div>
+                <div class="vp-card"><h3>Pendentes atrasadas</h3><p class="vp-card__sub">Prazo já vencido, da mais antiga para a mais nova.</p><div class="vp-tab-wrap" id="vp-atrasadas"></div></div>
+                <div class="vp-card"><h3>Fornecedores e clientes mais atendidos</h3><p class="vp-card__sub">Coletas/entregas feitas no mês.</p><div class="vp-tab-wrap" id="vp-parceiros"></div></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <div class="eui-stats" id="vt-metrics">
         <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-box-open"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Coletas Pendentes</span><span class="eui-stat__value" id="m-coletas">0</span></div></div>
         <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-truck-ramp-box"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Entregas Pendentes</span><span class="eui-stat__value" id="m-entregas">0</span></div></div>
@@ -223,14 +306,13 @@
         <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--neutral"><i class="fas fa-layer-group"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Total de Viagens</span><span class="eui-stat__value" id="m-total">0</span></div></div>
     </div>
 
-    <div class="eui-card">
+    <div class="eui-card" id="vt-operacao">
         <div class="eui-card__head" style="display:grid; gap:10px;">
             <div class="vt-tabs">
                 <button class="vt-tab is-active" data-tab="SOLICITACOES">Solicitações <span class="count" id="count-solicitacoes">0</span></button>
                 <button class="vt-tab" data-tab="VIAGENS">Viagens <span class="count" id="count-viagens">0</span></button>
                 <button class="vt-tab" data-tab="RETIRADAS"><i class="fas fa-file-signature"></i> Retiradas</button>
                 {% if can_access('PAGE_LOGISTICA_FROTA') %}<button class="vt-tab" data-tab="COMBUSTIVEL"><i class="fas fa-gas-pump"></i> Combustível</button>{% endif %}
-                {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}<button class="vt-tab" data-tab="PAINEL"><i class="fas fa-chart-pie"></i> Painel</button>{% endif %}
             </div>
             <div class="vt-toolbar">
                 <div class="eui-toolbar__search" style="min-width:300px; flex:1;">
@@ -274,39 +356,6 @@
                 <label class="eui-btn eui-btn--primary" style="margin-left:auto; cursor:pointer;"><i class="fas fa-file-import"></i> Importar XML do posto<input type="file" accept=".xml" multiple hidden onchange="cbImportar(this)"></label>
             </div>
             <div class="vt-table-wrap" id="cb-conteudo"></div>
-        </div>
-        {% endif %}
-        {% if can_access('PAGE_LOGISTICA_VIAGEM_PAINEL') and can_access('PAGE_LOGISTICA_VIAGEM') %}
-        <div id="vt-painel" style="display:none;">
-            <div class="vp-dash">
-                <div class="vp-topo">
-                    <span class="vp-topo__info" id="vp-info">Carregando...</span>
-                    <select id="vp-mes" aria-label="Mês"></select>
-                    <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" id="vp-atualizar"><i class="fas fa-rotate"></i> Atualizar</button>
-                </div>
-                <div id="vp-kpis"></div>
-                <div class="vp-grid">
-                    <div class="vp-card">
-                        <h3>Viagens e atendimentos por mês</h3>
-                        <p class="vp-card__sub">Viagens concluídas e coletas/entregas feitas.</p>
-                        <div class="vp-legenda" id="vp-leg-volume"></div>
-                        <div class="vp-chart"><canvas id="vp-ch-volume" role="img" aria-label="Viagens e atendimentos por mês"></canvas></div>
-                    </div>
-                    <div class="vp-card">
-                        <h3>Gasto com combustível por mês</h3>
-                        <p class="vp-card__sub">Soma dos abastecimentos lançados.</p>
-                        <div class="vp-chart"><canvas id="vp-ch-gasto" role="img" aria-label="Gasto com combustível por mês"></canvas></div>
-                    </div>
-                </div>
-                <div class="vp-grid">
-                    <div class="vp-card"><h3>Por veículo</h3><p class="vp-card__sub">Km/l e R$/km de tanque cheio a tanque cheio (2 abastecimentos no mês).</p><div class="vp-tab-wrap" id="vp-veiculos"></div></div>
-                    <div class="vp-card"><h3>Por motorista</h3><p class="vp-card__sub">Viagens concluídas, km e coletas/entregas feitas.</p><div class="vp-tab-wrap" id="vp-motoristas"></div></div>
-                    <div class="vp-card"><h3>Quem pede</h3><p class="vp-card__sub">Coletas/entregas feitas no mês e pendentes hoje, por departamento.</p><div class="vp-tab-wrap" id="vp-departamentos"></div></div>
-                    <div class="vp-card"><h3>Pendentes atrasadas</h3><p class="vp-card__sub">Prazo já vencido, da mais antiga para a mais nova.</p><div class="vp-tab-wrap" id="vp-atrasadas"></div></div>
-                    <div class="vp-card"><h3>Cidades mais atendidas</h3><div class="vp-tab-wrap" id="vp-cidades"></div></div>
-                    <div class="vp-card"><h3>Fornecedores e clientes mais atendidos</h3><div class="vp-tab-wrap" id="vp-parceiros"></div></div>
-                </div>
-            </div>
         </div>
         {% endif %}
     </div>
@@ -2886,16 +2935,15 @@ const vpBrl = (n, d = 0) => (n == null ? '—' : Number(n).toLocaleString('pt-BR
 const vpGraficos = {};
 let vpCarregado = false;
 
-function mostrarPainel(ativo) {
-  const box = document.getElementById('vt-painel');
-  if (!box) return;
-  box.style.display = ativo ? '' : 'none';
-  if (!ativo) return;
-  const card = box.closest('.eui-card');
-  card.querySelector('.vt-toolbar').style.display = 'none';
-  card.querySelector('.eui-card__body--tight').style.display = 'none';
-  document.getElementById('vt-hist').hidden = true;
-  if (!vpCarregado) vpCarregar();
+// Quem tem o painel abre nele (pedido da Logística em 02/12/2026); a
+// operação (números do topo e as abas) fica na outra visão.
+function mostrarVista(vista) {
+  const painel = vista === 'painel';
+  document.querySelectorAll('#vt-vista [data-vista]').forEach((b) => b.classList.toggle('active', b.dataset.vista === vista));
+  document.getElementById('vt-painel').style.display = painel ? '' : 'none';
+  document.getElementById('vt-metrics').style.display = painel ? 'none' : '';
+  document.getElementById('vt-operacao').style.display = painel ? 'none' : '';
+  if (painel && !vpCarregado) vpCarregar();
 }
 
 function vpCor(nome, padrao) {
@@ -2908,8 +2956,44 @@ function vpTabela(colunas, linhas, vazio) {
   return `<table class="vp-tab"><thead><tr>${colunas.map((c) => `<th class="${c.num ? 'num' : ''}">${c.t}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${colunas.map((c) => `<td class="${c.num ? 'num' : ''}">${c.v(l)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-function vpKpi(label, valor, dica, cor) {
-  return `<div class="vp-k" style="--vp-cor:${cor}"><span class="vp-k__label">${label}</span><span class="vp-k__valor">${valor}</span><span class="vp-k__dica">${dica || ''}</span></div>`;
+// Cores por série (paleta validada para daltonismo, claro e escuro).
+function vpPaleta() {
+  const escuro = document.documentElement.getAttribute('data-theme') === 'escuro';
+  return escuro ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'] : ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'];
+}
+const VP_OUTROS = '#94a3b8';
+
+// bom: 'alta' (subir é bom), 'baixa' (descer é bom) ou null (só informa).
+// pp: o valor já é %, a diferença vai em pontos percentuais.
+function vpDelta(atual, anterior, bom, d, pp = false) {
+  const mesAnt = vpRotulo(d.mes_anterior);
+  if (atual == null || anterior == null || (!anterior && !atual)) return `<span class="vp-k__delta">sem comparação com ${mesAnt}</span>`;
+  if (!anterior && !pp) return `<span class="vp-k__delta"><b>novo</b> · nada em ${mesAnt}</span>`;
+  const pct = pp ? atual - anterior : ((atual - anterior) / Math.abs(anterior)) * 100;
+  const seta = Math.abs(pct) < 0.5 ? '=' : (pct > 0 ? '▲' : '▼');
+  const classe = seta === '=' || !bom ? '' : ((pct > 0) === (bom === 'alta') ? 'bom' : 'ruim');
+  return `<span class="vp-k__delta"><b class="${classe}">${seta} ${vpNum(Math.abs(pct), 0)}${pp ? ' p.p.' : '%'}</b> vs ${mesAnt}</span>`;
+}
+
+function vpKpi(icone, label, valor, dica, cor, delta) {
+  return `<div class="vp-k" style="--vp-cor:${cor}"><span class="vp-k__icone"><i class="fas ${icone}"></i></span><span class="vp-k__label">${label}</span><span class="vp-k__valor">${valor}</span><span class="vp-k__dica">${dica || ''}</span>${delta || ''}</div>`;
+}
+
+// Rosca com o total no meio e a legenda com número e % ao lado.
+function vpRosca(id, fatias, centro, rotuloCentro) {
+  const box = document.getElementById(id);
+  const total = fatias.reduce((t, f) => t + f.valor, 0);
+  if (!total) { box.innerHTML = '<div class="vp-vazio">Nada no mês.</div>'; return; }
+  box.innerHTML = `<div class="vp-rosca__grafico"><canvas></canvas><div class="vp-rosca__centro"><b>${centro}</b><span>${rotuloCentro}</span></div></div>
+    <div class="vp-rosca__leg">${fatias.map((f) => `<div class="vp-rosca__item"><i style="background:${f.cor}"></i><span title="${vtEsc(f.nome)}">${vtEsc(f.nome)}</span><b>${vpNum(f.valor)}</b><small>${vpNum((f.valor / total) * 100, 0)}%</small></div>`).join('')}</div>`;
+  if (!window.Chart) return;
+  if (vpGraficos[id]) vpGraficos[id].destroy();
+  vpGraficos[id] = new Chart(box.querySelector('canvas'), {
+    type: 'doughnut',
+    data: { labels: fatias.map((f) => f.nome), datasets: [{ data: fatias.map((f) => f.valor), backgroundColor: fatias.map((f) => f.cor), borderWidth: 2, borderColor: vpCor('--eui-surface', '#fff'), hoverOffset: 6 }] },
+    options: { maintainAspectRatio: false, cutout: '70%', layout: { padding: 6 }, plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: (c) => ` ${c.label}: ${vpNum(c.parsed)} (${vpNum((c.parsed / total) * 100, 0)}%)` } } } },
+  });
 }
 
 async function vpCarregar() {
@@ -2922,46 +3006,65 @@ async function vpCarregar() {
     sel.innerHTML = d.meses.slice().reverse().map((m) => `<option value="${m}">${vpRotulo(m)}</option>`).join('');
     sel.value = d.mes;
   }
-  const k = d.kpis;
-  const azul = vpCor('--eui-primary', '#0f62c9'), laranja = '#f47230', verde = vpCor('--eui-success', '#16a34a');
-  const vermelho = vpCor('--eui-danger', '#dc2626'), roxo = vpCor('--eui-violet', '#7c3aed'), amarelo = vpCor('--eui-warning', '#d97706');
-  document.getElementById('vp-info').textContent = `${vpRotulo(d.mes)} · pendentes e atrasadas são de agora.`;
-  const grupo = (t, html) => `<div class="vp-grupo"><span class="vp-grupo__titulo">${t}</span><div class="vp-kpis">${html}</div></div>`;
+  const k = d.kpis, a = d.kpis_anterior || {};
+  const cat = vpPaleta();
+  const azul = vpCor('--eui-primary', '#0f62c9'), verde = vpCor('--eui-success', '#16a34a'), vermelho = vpCor('--eui-danger', '#dc2626');
+  const roxo = vpCor('--eui-violet', '#7c3aed'), amarelo = vpCor('--eui-warning', '#d97706');
+  document.getElementById('vp-info').textContent = `${vpRotulo(d.mes)} · comparado com ${vpRotulo(d.mes_anterior)}. Pendentes e atrasadas são de agora.`;
+  const partes = [k.coletas && `${vpNum(k.coletas)} coleta(s)`, k.entregas && `${vpNum(k.entregas)} entrega(s)`, k.avulsas && `${vpNum(k.avulsas)} avulsa(s)`].filter(Boolean).join(' · ');
   document.getElementById('vp-kpis').innerHTML = [
-    grupo('Volume e pendências', [
-      vpKpi('Viagens concluídas', vpNum(k.viagens), `${vpNum(k.viagens_canceladas)} cancelada(s) no mês`, azul),
-      vpKpi('Coletas feitas', vpNum(k.coletas), '', azul),
-      vpKpi('Entregas feitas', vpNum(k.entregas), k.avulsas ? `+ ${vpNum(k.avulsas)} avulsa(s)` : '', azul),
-      vpKpi('Pendentes agora', vpNum(k.pendentes), k.atrasadas ? `<b class="alerta">${vpNum(k.atrasadas)} atrasada(s)</b>` : 'nenhuma atrasada', amarelo),
-      vpKpi('Canceladas no mês', vpNum(k.canceladas), 'coletas/entregas', vermelho),
-    ].join('')),
-    grupo('Combustível e custo', [
-      vpKpi('Gasto com combustível', vpBrl(k.gasto), `${vpNum(k.litros, 1)} L em ${vpNum(k.abastecimentos)} abastecimento(s)`, roxo),
-      vpKpi('Km rodados', vpNum(k.km), k.r_km != null ? `nas viagens · ${vpBrl(k.r_km, 2)}/km pelo odômetro` : 'nas viagens concluídas', roxo),
-      vpKpi('Combustível por viagem', vpBrl(k.custo_viagem, 2), k.custo_atendimento != null ? `${vpBrl(k.custo_atendimento, 2)} por coleta/entrega` : '', roxo),
-    ].join('')),
-    grupo('Prazo e tempo', [
-      vpKpi('Feitas no prazo', k.no_prazo_pct == null ? '—' : `${vpNum(k.no_prazo_pct, 1)}%`, k.no_prazo_base ? `de ${vpNum(k.no_prazo_base)} com prazo` : 'nenhuma com prazo', verde),
-      vpKpi('Tempo do pedido à conclusão', k.tempo_medio_dias == null ? '—' : `${vpNum(k.tempo_medio_dias, 1)} dias`, k.tempo_mediana_dias == null ? '' : `metade em até ${vpNum(k.tempo_mediana_dias, 1)} dias`, verde),
-    ].join('')),
+    vpKpi('fa-route', 'Viagens concluídas', vpNum(k.viagens), k.viagens_canceladas ? `${vpNum(k.viagens_canceladas)} cancelada(s)` : 'nenhuma cancelada', azul, vpDelta(k.viagens, a.viagens, null, d)),
+    vpKpi('fa-boxes-packing', 'Coletas e entregas', vpNum(k.atendimentos), partes || 'nenhuma no mês', azul, vpDelta(k.atendimentos, a.atendimentos, null, d)),
+    vpKpi('fa-hourglass-half', 'Pendentes agora', vpNum(k.pendentes), k.atrasadas ? `<b class="alerta">${vpNum(k.atrasadas)} atrasada(s)</b>` : 'nenhuma atrasada', amarelo, `<span class="vp-k__delta">${vpNum(k.canceladas)} cancelada(s) no mês</span>`),
+    vpKpi('fa-circle-check', 'Feitas no prazo', k.no_prazo_pct == null ? '—' : `${vpNum(k.no_prazo_pct, 0)}%`, k.no_prazo_base ? `${vpNum(k.no_prazo)} de ${vpNum(k.no_prazo_base)} com prazo` : 'nenhuma com prazo', verde, vpDelta(k.no_prazo_pct, a.no_prazo_pct, 'alta', d, true)),
+    vpKpi('fa-gas-pump', 'Gasto com combustível', vpBrl(k.gasto), `${vpNum(k.litros, 0)} L · ${vpNum(k.abastecimentos)} abastecimento(s)`, roxo, vpDelta(k.gasto, a.gasto, 'baixa', d)),
+    vpKpi('fa-road', 'Km rodados', vpNum(k.km), k.r_km != null ? `${vpBrl(k.r_km, 2)}/km pelo odômetro` : 'nas viagens concluídas', roxo, vpDelta(k.km, a.km, null, d)),
+    vpKpi('fa-coins', 'Combustível por viagem', vpBrl(k.custo_viagem, 2), k.custo_atendimento != null ? `${vpBrl(k.custo_atendimento, 2)} por coleta/entrega` : '', roxo, vpDelta(k.custo_viagem, a.custo_viagem, 'baixa', d)),
+    vpKpi('fa-stopwatch', 'Do pedido à conclusão', k.tempo_medio_dias == null ? '—' : `${vpNum(k.tempo_medio_dias, 1)} dias`, k.tempo_mediana_dias == null ? '' : `metade em até ${vpNum(k.tempo_mediana_dias, 1)} dias`, verde, vpDelta(k.tempo_medio_dias, a.tempo_medio_dias, 'baixa', d)),
   ].join('');
 
+  vpRosca('vp-rosca-tipo', [
+    { nome: 'Coletas', valor: k.coletas, cor: cat[2] }, { nome: 'Entregas', valor: k.entregas, cor: cat[3] }, { nome: 'Avulsas', valor: k.avulsas, cor: cat[4] },
+  ].filter((f) => f.valor), vpNum(k.atendimentos), 'feitas');
+  vpRosca('vp-rosca-prazo', [
+    { nome: 'No prazo', valor: k.no_prazo, cor: verde }, { nome: 'Fora do prazo', valor: k.fora_prazo, cor: vermelho }, { nome: 'Sem prazo', valor: k.sem_prazo, cor: VP_OUTROS },
+  ].filter((f) => f.valor), k.no_prazo_pct == null ? '—' : `${vpNum(k.no_prazo_pct, 0)}%`, 'no prazo');
+  const deps = d.departamentos.filter((x) => x.feitas);
+  const topo = deps.slice(0, 5).map((x, i) => ({ nome: x.departamento, valor: x.feitas, cor: cat[i] }));
+  const resto = deps.slice(5).reduce((t, x) => t + x.feitas, 0);
+  if (resto) topo.push({ nome: 'Outros', valor: resto, cor: VP_OUTROS });
+  vpRosca('vp-rosca-dep', topo, vpNum(k.atendimentos), 'feitas');
+
   const rotulos = d.serie.map((s, i, l) => vpRotulo(s.mes) + (i === l.length - 1 ? '*' : ''));
-  document.getElementById('vp-leg-volume').innerHTML = `<span><i style="background:${azul}"></i>Viagens</span><span><i style="background:${laranja}"></i>Coletas/entregas</span>`;
+  document.getElementById('vp-leg-volume').innerHTML = `<span><i style="background:${cat[0]}"></i>Viagens</span><span><i style="background:${cat[1]}"></i>Coletas/entregas</span>`;
   if (window.Chart) {
     Chart.defaults.color = vpCor('--eui-text-soft', '#475569');
-    const grade = vpCor('--eui-border', '#e2e8f0');
-    const barra = { borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18, borderColor: vpCor('--eui-surface', '#fff'), borderWidth: 0 };
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    const grade = vpCor('--eui-border', '#e2e8f0'), superficie = vpCor('--eui-surface', '#fff');
     const novo = (id, cfg) => { if (vpGraficos[id]) vpGraficos[id].destroy(); vpGraficos[id] = new Chart(document.getElementById(id), cfg); };
-    novo('vp-ch-volume', { type: 'bar', data: { labels: rotulos, datasets: [
-      { label: 'Viagens', data: d.serie.map((s) => s.viagens), backgroundColor: azul, ...barra },
-      { label: 'Coletas/entregas', data: d.serie.map((s) => s.atendimentos), backgroundColor: laranja, ...barra },
+    const area = (cor) => (ctx) => {
+      const { chart } = ctx; if (!chart.chartArea) return cor;
+      const g = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+      g.addColorStop(0, `${cor}33`); g.addColorStop(1, `${cor}00`); return g;
+    };
+    const linha = (label, dados, cor) => ({ label, data: dados, borderColor: cor, backgroundColor: area(cor), fill: true, tension: .35, borderWidth: 2,
+      pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: cor, pointBorderColor: superficie, pointBorderWidth: 2 });
+    novo('vp-ch-volume', { type: 'line', data: { labels: rotulos, datasets: [
+      linha('Viagens', d.serie.map((s) => s.viagens), cat[0]), linha('Coletas/entregas', d.serie.map((s) => s.atendimentos), cat[1]),
     ] }, options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grade } }, x: { grid: { display: false } } } } });
-    novo('vp-ch-gasto', { type: 'bar', data: { labels: rotulos, datasets: [
-      { label: 'Gasto', data: d.serie.map((s) => s.gasto), backgroundColor: roxo, ...barra },
-    ] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${vpBrl(c.parsed.y)}` } } },
-      scales: { y: { beginAtZero: true, ticks: { callback: (v) => vpBrl(v) }, grid: { color: grade } }, x: { grid: { display: false } } } } });
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grade }, border: { display: false } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } } } });
+    novo('vp-ch-gasto', { type: 'bar', data: { labels: rotulos, datasets: [{ label: 'Gasto', data: d.serie.map((s) => s.gasto),
+      backgroundColor: d.serie.map((s, i, l) => (i === l.length - 1 ? `${roxo}99` : roxo)), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 22 }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${vpBrl(c.parsed.y)}` } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => vpBrl(v) }, grid: { color: grade }, border: { display: false } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } } } });
+    const cidades = d.cidades.slice(0, 8);
+    document.getElementById('vp-cidades-box').style.height = `${Math.max(120, cidades.length * 30 + 30)}px`;
+    if (cidades.length) {
+      novo('vp-ch-cidades', { type: 'bar', data: { labels: cidades.map((c) => c.nome), datasets: [{ label: 'Coletas/entregas', data: cidades.map((c) => c.qtd),
+        backgroundColor: cat[0], borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18 }] },
+        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: grade }, border: { display: false } }, y: { grid: { display: false } } } } });
+    } else if (vpGraficos['vp-ch-cidades']) { vpGraficos['vp-ch-cidades'].destroy(); delete vpGraficos['vp-ch-cidades']; }
   }
 
   document.getElementById('vp-veiculos').innerHTML = vpTabela([
@@ -2973,17 +3076,15 @@ async function vpCarregar() {
     { t: 'Motorista', v: (l) => vtEsc(l.motorista) }, { t: 'Viagens', num: 1, v: (l) => vpNum(l.viagens) },
     { t: 'Km', num: 1, v: (l) => vpNum(l.km) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.atendimentos) },
   ], d.motoristas, 'Nenhuma viagem no mês.');
-  document.getElementById('vp-departamentos').innerHTML = vpTabela([
-    { t: 'Departamento', v: (l) => vtEsc(l.departamento) }, { t: 'Feitas no mês', num: 1, v: (l) => vpNum(l.feitas) }, { t: 'Pendentes', num: 1, v: (l) => vpNum(l.pendentes) },
-  ], d.departamentos, 'Nada no mês.');
   document.getElementById('vp-atrasadas').innerHTML = vpTabela([
     { t: 'Documento', v: (l) => `${vtEsc(l.documento || '-')}<br><small>${vtEsc(l.tipo)}</small>` }, { t: 'Fornecedor / cliente', v: (l) => `${vtEsc(l.parceiro || '-')}<br><small>${vtEsc(l.cidade)}</small>` },
     { t: 'Prazo', v: (l) => vtEsc(l.prazo) }, { t: 'Atraso', num: 1, v: (l) => `${vpNum(l.dias)} dia(s)` },
   ], d.atrasadas, 'Nenhuma pendente atrasada.');
-  document.getElementById('vp-cidades').innerHTML = vpTabela([{ t: 'Cidade', v: (l) => vtEsc(l.nome) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.qtd) }], d.cidades, 'Nada no mês.');
   document.getElementById('vp-parceiros').innerHTML = vpTabela([{ t: 'Nome', v: (l) => vtEsc(l.nome) }, { t: 'Coletas/entregas', num: 1, v: (l) => vpNum(l.qtd) }], d.parceiros, 'Nada no mês.');
 }
 if (document.getElementById('vt-painel')) {
+  document.querySelectorAll('#vt-vista [data-vista]').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.vista)));
+  mostrarVista('painel');
   document.getElementById('vp-mes').addEventListener('change', vpCarregar);
   document.getElementById('vp-atualizar').addEventListener('click', vpCarregar);
 }
@@ -3319,8 +3420,7 @@ Array.from(document.querySelectorAll('.vt-tab[data-tab]')).forEach((tab) => {
     tab.classList.add('is-active');
     mostrarCombustivel(tab.dataset.tab === 'COMBUSTIVEL');
     mostrarRetiradas(tab.dataset.tab === 'RETIRADAS');
-    mostrarPainel(tab.dataset.tab === 'PAINEL');
-    if (['COMBUSTIVEL', 'RETIRADAS', 'PAINEL'].includes(tab.dataset.tab)) return;
+    if (tab.dataset.tab === 'COMBUSTIVEL' || tab.dataset.tab === 'RETIRADAS') return;
     state.tab = tab.dataset.tab;
     state.subfiltro = state.tab === 'VIAGENS' ? 'PROGRAMADAS' : null;
     if (state.tab === 'VIAGENS') state.selectedIds = [];

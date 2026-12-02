@@ -127,6 +127,49 @@ def _combustivel(abastecimentos: list[FrotaAbastecimento]) -> tuple[dict, dict[i
     return total, resultado
 
 
+def _prazo(s: AgendamentoSolicitacao):
+    return s.prazo_limite or s.data_desejada
+
+
+def _resumo_mes(ini: datetime, fim: datetime, sols, viagens, abast, quando_concluiu) -> dict:
+    """Os números do mês (o painel calcula também o anterior, para comparar)."""
+    feitas = [s for s in sols if s.status == "Concluida" and (d := quando_concluiu(s)) and ini <= d < fim]
+    com_prazo = [s for s in feitas if _prazo(s)]
+    no_prazo = sum(1 for s in com_prazo if _no_dia(quando_concluiu(s)) <= _no_dia(_prazo(s)))
+    dias = [(quando_concluiu(s) - s.criado_em).total_seconds() / 86400 for s in feitas if s.criado_em and quando_concluiu(s) >= s.criado_em]
+    no_mes = [v for v in viagens if (d := _data_viagem(v)) and ini <= d < fim]
+    concluidas = [v for v in no_mes if v.status == "Concluida"]
+    km_total = sum(_km_viagem(v) for v in concluidas)
+    comb_total, comb_veiculo = _combustivel([a for a in abast if ini <= a.data < fim])
+    gasto = comb_total["gasto"]
+    kpis = {
+        "viagens": len(concluidas),
+        "viagens_canceladas": sum(1 for v in no_mes if v.status == "Cancelada"),
+        "atendimentos": len(feitas),
+        "coletas": sum(1 for s in feitas if s.tipo == "COLETA"),
+        "entregas": sum(1 for s in feitas if s.tipo == "ENTREGA"),
+        "avulsas": sum(1 for s in feitas if s.tipo == "AVULSA"),
+        "canceladas": sum(1 for s in sols if s.status == "Cancelada" and (d := s.cancelado_em or s.atualizado_em) and ini <= d < fim),
+        "no_prazo": no_prazo,
+        "fora_prazo": len(com_prazo) - no_prazo,
+        "sem_prazo": len(feitas) - len(com_prazo),
+        "no_prazo_pct": round(no_prazo / len(com_prazo) * 100, 1) if com_prazo else None,
+        "no_prazo_base": len(com_prazo),
+        "tempo_medio_dias": round(sum(dias) / len(dias), 1) if dias else None,
+        "tempo_mediana_dias": round(median(dias), 1) if dias else None,
+        "litros": round(comb_total["litros"], 1),
+        "gasto": round(gasto, 2),
+        "abastecimentos": comb_total["abastecimentos"],
+        "km": round(km_total),
+        # Pelo odômetro (como na tabela por veículo): o km das viagens não
+        # pega o que o veículo roda fora delas.
+        "r_km": round(comb_total["gasto_odometro"] / comb_total["km_odometro"], 2) if comb_total["km_odometro"] else None,
+        "custo_viagem": round(gasto / len(concluidas), 2) if concluidas and gasto else None,
+        "custo_atendimento": round(gasto / len(feitas), 2) if feitas and gasto else None,
+    }
+    return {"kpis": kpis, "feitas": feitas, "concluidas": concluidas, "comb_veiculo": comb_veiculo}
+
+
 def montar(mes: str | None = None) -> dict:
     competencia, ini, fim = _mes(mes)
     agora = agora_br()
@@ -139,24 +182,16 @@ def montar(mes: str | None = None) -> dict:
     def quando_concluiu(s: AgendamentoSolicitacao) -> datetime | None:
         return concluida_em.get(s.id) or s.concluido_em or s.atualizado_em
 
-    feitas = [s for s in sols if s.status == "Concluida" and (d := quando_concluiu(s)) and ini <= d < fim]
-    canceladas = [s for s in sols if s.status == "Cancelada" and (d := s.cancelado_em or s.atualizado_em) and ini <= d < fim]
     pendentes = [s for s in sols if s.status in ATIVOS]
-    prazo = lambda s: s.prazo_limite or s.data_desejada  # noqa: E731
+    prazo = _prazo
     atrasadas = [s for s in pendentes if prazo(s) and _no_dia(prazo(s)) < agora.date()]
-
-    com_prazo = [s for s in feitas if prazo(s)]
-    no_prazo = sum(1 for s in com_prazo if _no_dia(quando_concluiu(s)) <= _no_dia(prazo(s)))
-    dias = [(quando_concluiu(s) - s.criado_em).total_seconds() / 86400 for s in feitas if s.criado_em and quando_concluiu(s) >= s.criado_em]
-
     viagens = [v for v in Viagem.query.filter(Viagem.status.in_(("Concluida", "Cancelada", "EmAndamento", "Planejada"))).all()]
-    no_mes = [v for v in viagens if (d := _data_viagem(v)) and ini <= d < fim]
-    concluidas = [v for v in no_mes if v.status == "Concluida"]
-    km_total = sum(_km_viagem(v) for v in concluidas)
-
     abast = FrotaAbastecimento.query.filter(FrotaAbastecimento.data >= inicio_serie, FrotaAbastecimento.data < fim).all()
-    comb_total, comb_veiculo = _combustivel([a for a in abast if ini <= a.data < fim])
-    atendimentos = len(feitas)
+
+    atual = _resumo_mes(ini, fim, sols, viagens, abast, quando_concluiu)
+    ini_ant = (ini - timedelta(days=1)).replace(day=1)
+    anterior = _resumo_mes(ini_ant, ini, sols, viagens, abast, quando_concluiu)
+    feitas, concluidas, comb_veiculo = atual["feitas"], atual["concluidas"], atual["comb_veiculo"]
 
     veiculos = {v.id: v for v in AgendamentoVeiculo.query.all()}
     motoristas = {m.id: m.nome for m in AgendamentoMotorista.query.all()}
@@ -201,33 +236,13 @@ def montar(mes: str | None = None) -> dict:
         if a.data.strftime("%Y-%m") in serie:
             serie[a.data.strftime("%Y-%m")]["gasto"] += float(a.valor_total or 0)
 
-    gasto = comb_total["gasto"]
     return {
         "mes": competencia,
+        "mes_anterior": ini_ant.strftime("%Y-%m"),
         "meses": meses,
-        "kpis": {
-            "viagens": len(concluidas),
-            "viagens_canceladas": sum(1 for v in no_mes if v.status == "Cancelada"),
-            "coletas": sum(1 for s in feitas if s.tipo == "COLETA"),
-            "entregas": sum(1 for s in feitas if s.tipo == "ENTREGA"),
-            "avulsas": sum(1 for s in feitas if s.tipo == "AVULSA"),
-            "canceladas": len(canceladas),
-            "pendentes": len(pendentes),
-            "atrasadas": len(atrasadas),
-            "no_prazo_pct": round(no_prazo / len(com_prazo) * 100, 1) if com_prazo else None,
-            "no_prazo_base": len(com_prazo),
-            "tempo_medio_dias": round(sum(dias) / len(dias), 1) if dias else None,
-            "tempo_mediana_dias": round(median(dias), 1) if dias else None,
-            "litros": round(comb_total["litros"], 1),
-            "gasto": round(gasto, 2),
-            "abastecimentos": comb_total["abastecimentos"],
-            "km": round(km_total),
-            # Pelo odômetro (como na tabela por veículo): o km das viagens não
-            # pega o que o veículo roda fora delas.
-            "r_km": round(comb_total["gasto_odometro"] / comb_total["km_odometro"], 2) if comb_total["km_odometro"] else None,
-            "custo_viagem": round(gasto / len(concluidas), 2) if concluidas and gasto else None,
-            "custo_atendimento": round(gasto / atendimentos, 2) if atendimentos and gasto else None,
-        },
+        # Pendentes e atrasadas são de agora, não do mês.
+        "kpis": {**atual["kpis"], "pendentes": len(pendentes), "atrasadas": len(atrasadas)},
+        "kpis_anterior": anterior["kpis"],
         "serie": [{"mes": m, **{k: round(v, 2) for k, v in serie[m].items()}} for m in meses],
         "veiculos": tabela_veiculos,
         "motoristas": sorted(({"motorista": n, "viagens": d["viagens"], "km": round(d["km"]), "atendimentos": d["atendimentos"]}
