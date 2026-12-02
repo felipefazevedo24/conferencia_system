@@ -86,6 +86,8 @@ PERMISSOES_ANALISE_CAUSA = PERMISSOES_ANALISE + (PERMISSION_ANALISE_CAUSA,)
 ABAS_INVENTARIO = ("painel", "inventariar", "realizados", "ajustes", "analise", "ciclico")
 # Inventario ciclico dirigido: aba desta tela, regras em inventario_ciclico_routes/service.
 PERMISSOES_CICLICO = ("PAGE_INVENTARIO_CICLICO_CONTAGEM", "PAGE_INVENTARIO_CICLICO_GESTAO")
+# Painel do inventario: permissao propria, dada pessoa a pessoa (27/11/2026).
+PERMISSION_PAINEL = "PAGE_LOGISTICA_INVENTARIO_PAINEL"
 INVENTARIO_EXPORT_JSON_REL_PATH = "inventario_material_local.json"
 UNIDADES_PADRAO = [
     "UN", "PC", "CX", "PCT", "RL", "KG", "G", "MG", "L", "ML", "M", "CM", "MM", "M2", "M3",
@@ -335,6 +337,7 @@ def _render_inventario(aba: str):
         aba_inicial=aba,
         pode_inventariar=has_permission(PERMISSION),
         pode_analisar=_pode_analisar(),
+        pode_painel=has_permission(PERMISSION_PAINEL),
         pode_analise_causa=any(has_permission(p) for p in PERMISSOES_ANALISE_CAUSA),
         pode_validar=has_permission(PERMISSION_VALIDACAO),
         pode_finance=has_permission(PERMISSION_FINANCE),
@@ -346,11 +349,14 @@ def _render_inventario(aba: str):
 
 
 @logistica_inventario_bp.route("/logistica/inventario")
-@permission_required_any(PERMISSION, *PERMISSOES_ANALISE_CAUSA, *PERMISSOES_CICLICO)
+@permission_required_any(PERMISSION, *PERMISSOES_ANALISE_CAUSA, *PERMISSOES_CICLICO, PERMISSION_PAINEL)
 def inventario_home_page():
     aba = str(request.args.get("aba") or "")
     if aba not in ABAS_INVENTARIO:
-        if has_permission(PERMISSION):
+        # Quem ve o Painel abre nele (pedido da Logistica em 27/11/2026).
+        if has_permission(PERMISSION_PAINEL):
+            aba = "painel"
+        elif has_permission(PERMISSION):
             aba = "inventariar"
         elif _pode_analisar():
             aba = "ajustes"
@@ -1750,7 +1756,7 @@ def inventario_ajustes_page():
 
 
 @logistica_inventario_bp.route("/api/logistica/inventario-painel", methods=["GET"])
-@permission_required_any(PERMISSION_VALIDACAO, PERMISSION_FINANCE, PERMISSION_FISCAL)
+@permission_required(PERMISSION_PAINEL)
 def api_inventario_painel():
     dados = painel_svc.montar(request.args.get("periodo"))
     dados.pop("ajustados_periodo", None)  # a lista inteira so' vai no Excel
@@ -1758,7 +1764,7 @@ def api_inventario_painel():
 
 
 @logistica_inventario_bp.route("/api/logistica/inventario-painel/exportar", methods=["GET"])
-@permission_required_any(PERMISSION_VALIDACAO, PERMISSION_FINANCE, PERMISSION_FISCAL)
+@permission_required(PERMISSION_PAINEL)
 def api_inventario_painel_exportar():
     conteudo, periodo = painel_svc.gerar_excel(request.args.get("periodo"))
     nome = f"painel_inventario_{periodo}_{agora_br().strftime('%Y%m%d_%H%M')}.xlsx"

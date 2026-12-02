@@ -11,6 +11,7 @@
     .ip-k::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ip-cor, var(--eui-primary)); }
     button.ip-k { cursor: pointer; transition: border-color .15s, transform .15s; }
     button.ip-k:hover { border-color: var(--ip-cor, var(--eui-primary)); transform: translateY(-1px); }
+    button.ip-k:disabled { cursor: default; transform: none; border-color: var(--eui-border); color: inherit; opacity: 1; }
     .ip-k__label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--eui-muted); }
     .ip-k__valor { font-size: 24px; font-weight: 700; color: var(--eui-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
     .ip-k__valor.neg { color: var(--eui-danger, #dc2626); }
@@ -27,7 +28,8 @@
     .ip-legenda i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
     .ip-etapas { display: grid; gap: 6px; }
     .ip-etapa { display: grid; gap: 6px; text-align: left; border: 1px solid transparent; border-radius: 10px; background: transparent; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--eui-text-soft); }
-    .ip-etapa:hover { border-color: var(--eui-border); background: var(--eui-surface-2); }
+    button.ip-etapa:hover { border-color: var(--eui-border); background: var(--eui-surface-2); }
+    div.ip-etapa { cursor: default; }
     .ip-etapa__topo { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
     .ip-etapa__nome { font-size: 13px; font-weight: 700; color: var(--eui-text); }
     .ip-etapa__nome small { font-weight: 500; color: var(--eui-muted); }
@@ -78,7 +80,7 @@
         </div>
         <div class="ip-card">
             <h3>Ajustes em andamento</h3>
-            <p class="ip-card__sub">O que ainda está no fluxo. Clique para ver os itens.</p>
+            <p class="ip-card__sub" id="ip-etapas-sub">O que ainda está no fluxo. Clique para ver os itens.</p>
             <div class="ip-etapas" id="ip-etapas"></div>
         </div>
     </div>
@@ -131,6 +133,10 @@
         if (graficos[id]) graficos[id].destroy();
         graficos[id] = new Chart($(id), config);
     }
+
+    // O Painel tem permissao propria: quem nao ve o Ajuste de Estoque nao
+    // tem pra onde ir ao clicar numa etapa.
+    const temAjustes = () => !!document.querySelector('#invu-tabs [data-aba="ajustes"]');
 
     // Abre a aba Ajuste de Estoque ja' filtrada na etapa.
     function verEtapa(etapa) {
@@ -195,7 +201,10 @@
         const vermelho = corVar('--eui-danger', '#dc2626');
         const verde = corVar('--eui-success', '#16a34a');
         const maior = Math.max(1, ...andamento.map((e) => e.perda + e.sobra));
-        $('ip-etapas').innerHTML = andamento.map((e) => `<button type="button" class="ip-etapa" data-etapa="${e.etapa}">
+        const tag = temAjustes() ? 'button' : 'div';
+        $('ip-k-andamento-btn').disabled = !temAjustes();
+        $('ip-etapas-sub').textContent = temAjustes() ? 'O que ainda está no fluxo. Clique para ver os itens.' : 'O que ainda está no fluxo.';
+        $('ip-etapas').innerHTML = andamento.map((e) => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="ip-etapa" data-etapa="${e.etapa}">
                 <span class="ip-etapa__topo">
                     <span class="ip-etapa__nome">${esc(e.label)}${e.etapa === 'Fiscal' ? ' <small>· já ajustado, falta a NF</small>' : ''}</span>
                     <span class="ip-etapa__num"><b>${fmt(e.itens)}</b> ${e.itens === 1 ? 'item' : 'itens'} · <span class="${classeSinal(e.liquido)}">${brlSinal(e.liquido)}</span></span>
@@ -204,7 +213,7 @@
                     <span style="width:${(e.perda / maior) * 100}%;background:${vermelho}"></span>
                     <span style="width:${(e.sobra / maior) * 100}%;background:${verde}"></span>
                 </span>
-            </button>`).join('');
+            </${tag}>`).join('');
     }
 
     function renderGraficos(d) {
@@ -293,7 +302,7 @@
     $('ip-atualizar').addEventListener('click', carregar);
     $('ip-k-andamento-btn').addEventListener('click', () => verEtapa('Validacao'));
     $('ip-etapas').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-etapa]');
+        const b = e.target.closest('button[data-etapa]');
         if (b) verEtapa(b.dataset.etapa);
     });
 

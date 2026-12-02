@@ -31,7 +31,7 @@
 
     {% set pode_ciclico = pode_ciclico_contar or pode_ciclico_gestao %}
     <nav class="invu-tabs" id="invu-tabs" aria-label="Seções do inventário">
-        {% if pode_analisar %}<button type="button" data-aba="painel"><i class="fas fa-chart-pie"></i> Painel</button>{% endif %}
+        {% if pode_painel %}<button type="button" data-aba="painel"><i class="fas fa-chart-pie"></i> Painel</button>{% endif %}
         {% if pode_inventariar or pode_ciclico %}<button type="button" data-aba="inventariar"><i class="fas fa-plus-circle"></i> Inventariar</button>{% endif %}
         {% if pode_analisar %}
         <button type="button" data-aba="ajustes"><i class="fas fa-scale-balanced"></i> Ajuste de Estoque</button>
@@ -51,8 +51,8 @@
         {% if pode_ciclico %}{% include "logistica_inventario_tab_ciclico.html" %}{% endif %}
     </section>
     {% endif %}
+    {% if pode_painel %}<section class="invu-panel" data-panel="painel">{% include "logistica_inventario_painel.html" %}</section>{% endif %}
     {% if pode_analisar %}
-    <section class="invu-panel" data-panel="painel">{% include "logistica_inventario_painel.html" %}</section>
     <section class="invu-panel" data-panel="ajustes">{% include "logistica_inventario_ajustes.html" %}</section>
     {% endif %}
     {% if pode_analise_causa %}<section class="invu-panel" data-panel="analise">{% include "logistica_inventario_analise_causa.html" %}</section>{% endif %}
