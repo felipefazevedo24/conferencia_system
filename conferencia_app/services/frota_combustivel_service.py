@@ -83,6 +83,11 @@ def serie_da_chave(chave: str) -> str:
 # ULTRAGEAR: cProdANP 620501001, "CICLO OTTO"), então a tag sozinha não diz que
 # é combustível. Vale o código ANP: 32 gasolina, 81 etanol, 82 diesel, 22 GNV.
 PREFIXOS_ANP_COMBUSTIVEL = ("32", "81", "82", "22")
+# Combustível no galão (máquinas, gerador...): o posto põe uma placa de
+# mentira "GAL" + código do cliente (NFC-e 86921: GAL7705) e não tem KM.
+# Não é de veículo: vai para Outras compras, com departamento escolhido
+# depois. Placa GAL cadastrada em veículo continua sendo veículo.
+PREFIXO_PLACA_GALAO = "GAL"
 
 
 def _eh_combustivel(codigo_anp: str, desc_anp: str) -> bool:
@@ -177,6 +182,9 @@ def _importar_nfce(d: dict, conteudo: bytes, usuario: str) -> str:
     if not d["placa"]:
         raise ValueError(f"NFC-e {numero} sem placa nas informações complementares.")
     veiculo = _veiculo_por_placa(d["placa"])
+    if not veiculo and d["placa"].startswith(PREFIXO_PLACA_GALAO):
+        litros = sum(i["litros"] for i in combustiveis)
+        return _importar_outra_compra(d, conteudo, usuario, galao=f"{_tipo_combustivel(combustiveis[0])} {litros:g} L".replace(".", ","))
     if not veiculo:
         raise ValueError(f"Placa {d['placa']} (NFC-e {numero}) não está cadastrada em nenhum veículo.")
     if d["km"] is None:
@@ -202,11 +210,14 @@ def _importar_nfce(d: dict, conteudo: bytes, usuario: str) -> str:
     return f"NFC-e {numero} · {d['placa']} · {_fmt_moeda(d['valor_total'])}"
 
 
-def _importar_outra_compra(d: dict, conteudo: bytes, usuario: str) -> str:
-    """NFC-e sem combustível (óleo, aditivo...): não é de veículo, então não
-    exige placa nem KM. O departamento é escolhido depois, na tela."""
+def _importar_outra_compra(d: dict, conteudo: bytes, usuario: str, galao: str = "") -> str:
+    """NFC-e sem combustível (óleo, aditivo...) ou combustível no galão: não é
+    de veículo, então não exige placa nem KM. O departamento é escolhido
+    depois, na tela."""
     numero = d["numero"]
     descricao = ", ".join(i["descricao"] for i in d["itens"] if i["descricao"]) or "Sem descrição"
+    if galao:
+        descricao = f"Galão: {galao} ({descricao})"
     db.session.add(FrotaCompraPosto(
         chave_nfce=d["chave"],
         numero_nfce=numero[:20],
