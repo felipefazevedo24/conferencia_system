@@ -5,8 +5,8 @@ estoque_baixado = 1) cujo item NAO tem OS - material que saiu sem ordem de
 servico (decisao do usuario, 30/11/2026). Todos os depositos; a origem e o
 destino vao no relatorio pra quem quiser separar transferencia.
 
-O valor e' quantidade x custo do CADASTRO do produto hoje (tproduto.
-preco_custo) - nao o custo do dia da saida.
+O valor e' quantidade x custo do kardex na saida (o do cadastro de hoje so'
+quando o kardex nao tem). Uso e consumo sem estoque (N-41) nao aparece.
 
 A consulta vai pela bridge (catalogo de queries de Compras): falhou, a tela
 mostra o aviso e nao quebra."""
@@ -23,6 +23,7 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 
 LIMITE_LINHAS = 20000
 MAX_DIAS = 731
+FAMILIA_FORA = "N - 41 "  # uso e consumo sem estoque
 SEM_FAMILIA = "(sem família)"
 SEM_GRUPO = "(sem grupo)"
 
@@ -93,7 +94,7 @@ def consultar(desde, ate) -> dict:
         current_app.logger.warning("baixas_avulsas: falha ao consultar o GRV (%s)", type(exc).__name__)
         return {**base, "linhas": [], "familias": [], "grupos": [], "truncado": False,
                 "erro": "Não foi possível consultar o ERP agora. Tente de novo em instantes."}
-    linhas = [_linha(r) for r in rows]
+    linhas = [_linha(r) for r in rows if not str(r.get("familia") or "").strip().startswith(FAMILIA_FORA)]
     return {**base, "linhas": linhas, "familias": sorted({l["familia"] for l in linhas}),
             "grupos": sorted({l["grupo"] for l in linhas}),
             "truncado": len(rows) >= LIMITE_LINHAS, "erro": None}
@@ -111,7 +112,7 @@ _COLUNAS = (
     ("Mês", "mes", 10, None), ("Data", "data", 12, "DD/MM/YYYY"), ("Saída", "saida", 10, None),
     ("Código", "codigo", 16, None), ("Descrição", "descricao", 46, None), ("Família", "familia", 34, None), ("Grupo", "grupo", 30, None),
     ("Qtde", "qtde", 12, "#,##0.00"), ("Unidade", "unidade", 9, None),
-    ("Custo unit. (cadastro)", "custo_unitario", 16, '"R$" #,##0.0000'), ("Valor", "valor", 15, '"R$" #,##0.00'),
+    ("Custo unit.", "custo_unitario", 16, '"R$" #,##0.0000'), ("Valor", "valor", 15, '"R$" #,##0.00'),
     ("Depósito origem", "deposito", 10, "0"), ("Depósito destino", "deposito_destino", 10, "0"),
     ("Retirado por", "retirado_por", 24, None),
 )
@@ -160,7 +161,7 @@ def exportar_xlsx(linhas: list[dict], desde: str, ate: str, familias: list[str] 
     filtros = (f" · famílias: {', '.join(familias)}" if familias else "") + (f" · grupos: {', '.join(grupos)}" if grupos else "")
     rs.cell(row=1, column=1, value=f"Baixas avulsas de {date.fromisoformat(desde):%d/%m/%Y} a {date.fromisoformat(ate):%d/%m/%Y}"
             + filtros).font = Font(bold=True, size=12)
-    rs.cell(row=2, column=1, value="Valor = quantidade × custo atual do cadastro do produto no ERP.").font = Font(italic=True, color="666666")
+    rs.cell(row=2, column=1, value="Valor = quantidade × custo do ERP na data da saída. Sem uso e consumo sem estoque (N-41).").font = Font(italic=True, color="666666")
     _cabecalho(rs, ["Família", "Grupo", *meses, "Total"], linha=4)
     for i, chave in enumerate(chaves, start=5):
         rs.cell(row=i, column=1, value=chave[0])

@@ -295,7 +295,7 @@
         <div class="mp-dg">
             <div class="mp-dc">
                 <h3>Valor em estoque × consumo mensal</h3>
-                <p class="mp-dc__sub" id="mp-d-valor-sub">Consumo em R$ pelo custo do GRV. O valor em estoque é gravado desde 17/11/2026. CMV = EI + C + DV − DC − EF.</p>
+                <p class="mp-dc__sub" id="mp-d-valor-sub">Consumo = saída do almoxarifado com OS + avulsa, pelo custo da data; a saída por NF fica à parte. O valor em estoque é gravado desde 17/11/2026. CMV = EI + C + DV − DC − EF.</p>
                 <div style="display:flex;align-items:center;gap:10px;">
                     {% if can_access('MANAGE_LOGISTICA_ESTOQUE_VALOR') %}<button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-valor-open" type="button"><i class="fas fa-pen"></i> Informar valor</button>{% endif %}
                     <div class="mp-legenda" id="mp-leg-valor" style="justify-content:flex-end;margin-left:auto;"></div>
@@ -1935,11 +1935,14 @@
                 // Legenda em HTML: a do Chart.js só desenhava a 1ª série no primeiro render.
                 plugins: { legend: { display: false }, tooltip: { callbacks: {
                     label: (c) => `${c.dataset.label}: ${c.parsed.y == null ? 'sem registro' : brl(c.parsed.y, 0)}`,
-                    // As partes do CMV no mês, para conferir a conta.
+                    // As partes do consumo e do CMV no mês, para conferir a conta.
                     footer: (itensTip) => {
+                        const p = (d.consumo_partes || [])[itensTip[0].dataIndex];
+                        const consumo = p ? [`Consumo: com OS ${brl(p.os, 0)} + avulsa ${brl(p.avulsa, 0)}`, `Saída por NF (fora do consumo): ${brl(p.nf, 0)}`] : [];
+                        if (p && p.sem_custo) consumo.push(`${p.sem_custo} baixa(s) sem custo no GRV`);
                         const c = cmv[itensTip[0].dataIndex];
-                        if (!c) return '';
-                        const linhas = [`EI ${brl(c.ei, 0)} + C ${brl(c.compras, 0)} + DV ${brl(c.devolucao_vendas, 0)}`, `− DC ${brl(c.devolucao_compras, 0)} − EF ${brl(c.ef, 0)}`];
+                        if (!c) return consumo;
+                        const linhas = [...consumo, `CMV: EI ${brl(c.ei, 0)} + C ${brl(c.compras, 0)} + DV ${brl(c.devolucao_vendas, 0)}`, `− DC ${brl(c.devolucao_compras, 0)} − EF ${brl(c.ef, 0)}`];
                         if (c.sem_estoque.length) linhas.push(`Sem estoque informado: ${c.sem_estoque.map((v) => (d.cmv.visoes || {})[v] || v).join(', ')}`);
                         return linhas;
                     },
@@ -2158,6 +2161,7 @@
         renderDashboard(data);
         renderFotosPainel(data.fotos);
         atualizarCmv(data.cmv);
+        atualizarConsumo(data.consumo);
         if (painelAtualizando) return;
         // Visões sem foto ou velhas: atualiza uma de cada vez (no máximo 1
         // pedido automático a cada 2 min por visão, como na lista).
@@ -2182,6 +2186,19 @@
             if (resp.ok && visaoAtual === 'painel') carregarPainel(true);
         } catch (err) {
             // Fica o CMV que já havia; tenta de novo depois.
+        }
+    }
+
+    // Consumo do mês: mesmo esquema do CMV.
+    let ultimoPedidoConsumo = 0;
+    async function atualizarConsumo(consumo) {
+        if (!consumo || !consumo.desatualizado || consumo.em_andamento || Date.now() - ultimoPedidoConsumo < 600000) return;
+        ultimoPedidoConsumo = Date.now();
+        try {
+            const resp = await fetch('/api/logistica/estoque/consumo/atualizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            if (resp.ok && visaoAtual === 'painel') carregarPainel(true);
+        } catch (err) {
+            // Fica o consumo que já havia; tenta de novo depois.
         }
     }
 

@@ -5042,6 +5042,40 @@ class EstoqueCmvSync(db.Model):
     erro = db.Column(db.String(500))
 
 
+class EstoqueConsumoMes(db.Model):
+    """Consumo em R$ por mês, item e tipo (com OS, avulsa, NF), do kardex do
+    GRV pelo custo da data. Espelho regravado inteiro pela atualização
+    (services/estoque_consumo_service); o painel só lê daqui."""
+
+    __tablename__ = "estoque_consumo_mes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    competencia = db.Column(db.String(7), nullable=False, index=True)  # AAAA-MM
+    codigo = db.Column(db.String(60), nullable=False)
+    visao = db.Column(db.String(40), nullable=False)  # visao do Estoque ou "outras"
+    tipo = db.Column(db.String(10), nullable=False)  # os | avulsa | nf
+    valor = db.Column(db.Float, nullable=False, default=0)
+    sem_custo = db.Column(db.Integer, nullable=False, default=0)
+
+
+class EstoqueConsumoSync(db.Model):
+    """Cada atualização do EstoqueConsumoMes."""
+
+    __tablename__ = "estoque_consumo_sync"
+
+    STATUS_ANDAMENTO = "Em andamento"
+    STATUS_OK = "OK"
+    STATUS_ERRO = "Erro"
+
+    id = db.Column(db.Integer, primary_key=True)
+    status = db.Column(db.String(20), nullable=False, default=STATUS_ANDAMENTO, index=True)
+    iniciado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
+    concluido_em = db.Column(db.DateTime)
+    iniciado_por = db.Column(db.String(100))
+    linhas = db.Column(db.Integer)
+    erro = db.Column(db.String(500))
+
+
 class EstoqueAlertaEstado(db.Model):
     """O que o aviso de estoque por e-mail já comunicou: 1 linha por item em alerta.
 

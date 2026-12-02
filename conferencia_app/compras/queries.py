@@ -2412,9 +2412,24 @@ WHERE  nf.cod_empresa = %(cod_empresa)s
 # -------------------------------------------------------------------
 # Logistica > Estoque > Relatorio de baixas avulsas: saida concluida na tela
 # Saida do GRV (tsaida_e.estoque_baixado = 1, como no Enderecamento) cujo
-# item nao tem OS. Todos os depositos. Custo = cadastro do produto hoje.
+# item nao tem OS. Todos os depositos. Custo = o do kardex na saida; o do
+# cadastro de hoje so' sem registro no kardex (a energia eletrica entra em
+# unidades diferentes e o cadastro dava R$ 312 mil numa conta de R$ 6 mil).
 # -------------------------------------------------------------------
 SQL_ESTOQUE_BAIXAS_AVULSAS = """
+WITH kardex AS (
+    SELECT c.cod_produto, c.cod_deposito,
+           SUBSTRING(UPPER(COALESCE(c.obs, '')) FROM 'SA.DA C.D[.] ([0-9]+)') AS saida,
+           SUM(c.qtde_movimentada * c.vl_custo) / NULLIF(SUM(c.qtde_movimentada), 0) AS custo
+    FROM public.tproduto_cardex c
+    WHERE c.cod_empresa = %(cod_empresa)s
+      AND c.dt_hora_movimentacao >= %(desde)s::date
+      AND UPPER(COALESCE(c.tabela_link, '')) = 'TSAIDA_E'
+      AND c.tipo_movimento IN (1, 2)
+      AND c.qtde_movimentada < 0
+      AND COALESCE(c.vl_custo, 0) > 0
+    GROUP BY 1, 2, 3
+)
 SELECT h.codigo AS saida,
        COALESCE(h.dt_efetiva, h.data)::date AS data,
        COALESCE(NULLIF(TRIM(h.funcionario_retirou), ''), '') AS retirado_por,
@@ -2426,9 +2441,10 @@ SELECT h.codigo AS saida,
        COALESCE(NULLIF(TRIM(i.unidade), ''), NULLIF(TRIM(p.unidade), ''), 'UN') AS unidade,
        i.cod_deposito AS deposito,
        i.cod_deposito_destino AS deposito_destino,
-       p.preco_custo::double precision AS custo_unitario
+       COALESCE(k.custo, p.preco_custo)::double precision AS custo_unitario
 FROM public.tsaidaax i
 JOIN public.tsaida_e h ON h.cod_empresa = i.cod_empresa AND h.codigo = i.cod_rel
+LEFT JOIN kardex k ON k.saida = h.codigo::text AND k.cod_produto = i.cod_produto AND k.cod_deposito = i.cod_deposito
 JOIN public.tproduto p ON p.cod_empresa = i.cod_empresa AND p.codigo = i.cod_produto
 LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.cod_familia
 LEFT JOIN public.tfamgrp g
@@ -2440,4 +2456,61 @@ WHERE i.cod_empresa = %(cod_empresa)s
   AND COALESCE(TRIM(i.cod_os_completo), '') = ''
 ORDER BY COALESCE(h.dt_efetiva, h.data), h.codigo, i.guid_linha
 LIMIT 20000;
+"""
+
+# -------------------------------------------------------------------
+# Logistica > Estoque > painel: consumo do mes em R$ (estoque_consumo_service).
+# Saida do deposito 1 pelo kardex, no mes em que saiu do almoxarifado e pelo
+# custo da data; o estorno cita a saida original e abate dela. A saida
+# definitiva da OS (deposito 2) nao entra: e' o mesmo material, e o kardex a
+# registra duas vezes. Ajuste de inventario nao e' consumo.
+# -------------------------------------------------------------------
+SQL_ESTOQUE_CONSUMO_MES = """
+WITH mov AS (
+    SELECT c.cod_produto, c.dt_hora_movimentacao::date AS dia,
+           COALESCE(c.qtde_movimentada, 0)::double precision AS qtde,
+           COALESCE(NULLIF(c.vl_custo, 0), p.preco_custo, 0)::double precision AS custo,
+           UPPER(COALESCE(c.tabela_link, '')) AS origem,
+           SUBSTRING(UPPER(COALESCE(c.obs, '')) FROM 'SA.DA C.D[.] ([0-9]+)') AS saida,
+           COALESCE(SUBSTRING(UPPER(COALESCE(c.obs, '')) FROM 'SA.DA C.D[.] ([0-9]+)'),
+                    c.chave_primaria_link::text, c.id::text) AS documento
+    FROM public.tproduto_cardex c
+    JOIN public.tproduto p ON p.cod_empresa = c.cod_empresa AND p.codigo = c.cod_produto
+    WHERE c.cod_empresa = %(cod_empresa)s
+      AND c.cod_deposito = 1
+      AND c.tipo_movimento IN (1, 2)
+      AND c.dt_hora_movimentacao >= %(desde)s::date
+      AND (UPPER(COALESCE(c.tabela_link, '')) IN ('TSAIDA_E', 'TOS', 'TPRODUTO')
+           OR (UPPER(COALESCE(c.tabela_link, '')) = 'TNOTA_FISCAL'
+               AND POSITION('NF DE ENTRADA' IN UPPER(COALESCE(c.obs, ''))) = 0))
+),
+saida_os AS (
+    SELECT DISTINCT i.cod_rel::text AS saida, i.cod_produto
+    FROM public.tsaidaax i
+    WHERE i.cod_empresa = %(cod_empresa)s
+      AND COALESCE(TRIM(i.cod_os_completo::text), '') <> ''
+),
+doc AS (
+    SELECT m.cod_produto, m.documento, MIN(m.dia) FILTER (WHERE m.qtde < 0) AS dia,
+           -SUM(m.qtde) AS qtde, -SUM(m.qtde * m.custo) AS valor,
+           CASE WHEN BOOL_OR(m.origem = 'TOS' OR so.saida IS NOT NULL) THEN 'os'
+                WHEN BOOL_OR(m.origem = 'TNOTA_FISCAL') THEN 'nf'
+                ELSE 'avulsa' END AS tipo
+    FROM mov m
+    LEFT JOIN saida_os so ON so.saida = m.saida AND so.cod_produto = m.cod_produto
+    GROUP BY m.cod_produto, m.documento
+    HAVING SUM(m.qtde) < 0
+)
+SELECT TO_CHAR(d.dia, 'YYYY-MM') AS competencia,
+       TRIM(p.codigo_interno) AS codigo,
+       COALESCE(f.nome, '') AS familia,
+       COALESCE(p.cod_grupo::text, '') AS grupo,
+       d.tipo,
+       SUM(d.valor)::double precision AS valor,
+       COUNT(*) FILTER (WHERE d.valor <= 0)::int AS sem_custo
+FROM doc d
+JOIN public.tproduto p ON p.cod_empresa = %(cod_empresa)s AND p.codigo = d.cod_produto
+LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.cod_familia
+WHERE COALESCE(TRIM(p.codigo_interno), '') <> ''
+GROUP BY 1, 2, 3, 4, 5;
 """

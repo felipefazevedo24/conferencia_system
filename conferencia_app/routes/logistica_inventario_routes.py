@@ -58,6 +58,7 @@ from ..services import estoque_planejamento_service as planejamento_svc
 from ..services import estoque_foto_service as foto_svc
 from ..services import estoque_em_processo_service as em_processo_svc
 from ..services import estoque_cmv_service as cmv_svc
+from ..services import estoque_consumo_service as consumo_svc
 from ..services.estoque_analise_export import gerar_excel_analise
 from ..tempo import agora_br
 
@@ -940,6 +941,16 @@ def estoque_painel():
         movimentos = cmv_svc.movimentos_por_mes(visoes_cmv, meses + [mes_atual])
         serie_cmv = cmv_svc.calcular([abertura] + meses + [mes_atual], estoque_fim, movimentos, visoes_cmv)
 
+    # Consumo do mes: espelho do kardex (com OS, avulsa e NF). Antes da 1a
+    # carga (ou bridge sem a consulta), a soma antiga, das fotos.
+    consumo_partes = consumo_svc.por_mes(
+        meses + [mes_atual],
+        (set(visoes) & VISOES_PLANEJAMENTO) | ({consumo_svc.OUTRAS} if set(visoes) == set(ESTOQUE_VISOES) else set()),
+        {planejamento_svc.chave_codigo(i["row"]["codigo"]) for i in planos} if curvas else None,
+        {planejamento_svc.chave_codigo(c) for c, a in planejamento_svc.obter_ajustes().items() if a.get("fora_analise")},
+        planejamento_svc.chave_codigo,
+    )
+
     saude = {"saudavel": 0, "comprar": 0, "ruptura": 0, "excesso": 0}
     for item in planos:
         grupo = _situacao_painel(item["row"], item["plano"])
@@ -1022,7 +1033,10 @@ def estoque_painel():
         },
         "meses": meses + [mes_atual],
         "serie_valor": serie_valor,
-        "serie_consumo": [round(base["consumo_mes"][m], 2) for m in meses + [mes_atual]],
+        "serie_consumo": [p["total"] for p in consumo_partes] if consumo_partes is not None
+        else [round(base["consumo_mes"][m], 2) for m in meses + [mes_atual]],
+        "consumo_partes": consumo_partes,
+        "consumo": consumo_svc.status(),
         "serie_cmv": serie_cmv,
         "cmv": {**cmv_svc.status(), "visoes": {v: ESTOQUE_VISOES[v]["label"] for v in visoes_cmv}},
         "saude": saude,
@@ -1045,6 +1059,16 @@ def estoque_cmv_atualizar():
     except ValueError as exc:
         return jsonify({"error": str(exc), "cmv": cmv_svc.status()}), 400
     return jsonify({**res, "cmv": cmv_svc.status()})
+
+
+@logistica_inventario_bp.route("/api/logistica/estoque/consumo/atualizar", methods=["POST"])
+@permission_required_any(PERMISSION, PERMISSION_ESTOQUE)
+def estoque_consumo_atualizar():
+    try:
+        res = consumo_svc.atualizar(session.get("username") or "", visao_da_familia, VISOES_PLANEJAMENTO)
+    except ValueError as exc:
+        return jsonify({"error": str(exc), "consumo": consumo_svc.status()}), 400
+    return jsonify({**res, "consumo": consumo_svc.status()})
 
 
 @logistica_inventario_bp.route("/api/logistica/estoque/valor-mensal", methods=["GET"])
