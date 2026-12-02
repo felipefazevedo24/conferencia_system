@@ -40,6 +40,18 @@
     .vt-type.correios { background: #bae6fd; color: #075985; }
     .vt-header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .vt-header-actions .eui-btn { min-height: 40px; padding: 0 16px; text-decoration: none; }
+    /* Menu Ações do topo: o mesmo da Conferência de Expedição. */
+    .vt-acoes { position: relative; }
+    .vt-acoes-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; flex-direction: column; min-width: 230px; }
+    .vt-acoes-menu.open { display: flex; }
+    .vt-acoes-menu button, .vt-acoes-menu a { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; text-align: left; padding: 9px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--eui-text, #1f2937); cursor: pointer; white-space: nowrap; text-decoration: none; }
+    .vt-acoes-menu button i, .vt-acoes-menu a i { width: 16px; text-align: center; color: var(--eui-muted, #64748b); }
+    .vt-acoes-menu button:hover, .vt-acoes-menu a:hover { background: var(--eui-surface-2, #f3f4f6); }
+    /* Cabecalho empilhado (celular): o botao fica a esquerda, o menu abre para a direita. */
+    @media (max-width: 760px) { .vt-acoes-menu { right: auto; left: 0; } }
+    .vt-acoes-menu hr { border: none; border-top: 1px solid var(--eui-border, #eef0f3); margin: 4px 0; }
+    [data-theme="escuro"] .vt-acoes-menu { background: var(--eui-surface); border-color: var(--eui-border); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45); }
+    [data-theme="escuro"] .vt-acoes-menu button:hover, [data-theme="escuro"] .vt-acoes-menu a:hover { background: var(--eui-surface-3); }
     .vt-oc-body { gap: 16px; }
     .vt-oc-section { display: grid; gap: 10px; }
     .vt-oc-section + .vt-oc-section { border-top: 1px solid var(--eui-border); padding-top: 16px; }
@@ -128,18 +140,32 @@
             <h1 class="eui-page-header__title"><i class="fas fa-route"></i> Central de Viagens</h1>
             <p class="eui-page-header__sub">Coletas por Ordem de Compra e Entregas por Romaneio, geradas automaticamente.</p>
         </div>
-        <div class="vt-header-actions">
-          {% if can_access('PAGE_LOGISTICA_VIAGEM_RELATORIO') %}
-          <button class="eui-btn eui-btn--ghost" onclick="abrirRelatorio()"><i class="fas fa-file-excel"></i> Baixar relatório</button>
-          {% endif %}
-          <a href="/logistica/solicitar-transporte" class="eui-btn eui-btn--ghost"><i class="fas fa-file-circle-plus"></i> Solicitação avulsa</a>
-          <button class="eui-btn eui-btn--ghost" onclick="rtNova()"><i class="fas fa-file-signature"></i> Retirada de veículo</button>
-            {% if can_access('MANAGE_LOGISTICA_VIAGEM_CADASTROS') %}
-            <button id="btnCadastrosFrota" class="eui-btn eui-btn--ghost" onclick="abrirCadastros()"><i class="fas fa-id-card"></i> Veículos e motoristas</button>
-            {% endif %}
-            {% if user_role in ['Admin','Compras'] %}
-            <button id="btnImportarOc" class="eui-btn eui-btn--primary"><i class="fas fa-file-import"></i> Gerar Coleta por OC</button>
-            {% endif %}
+        <div class="vt-header-actions vt-acoes">
+            <button class="eui-btn eui-btn--ghost" type="button" id="vt-btn-acoes" aria-haspopup="true" aria-expanded="false">Ações <i class="fas fa-chevron-down" style="font-size:11px;"></i></button>
+            <div class="vt-acoes-menu" id="vt-acoes-menu" role="menu">
+                {% if user_role in ['Admin','Compras'] %}
+                <button type="button" id="btnImportarOc"><i class="fas fa-file-import"></i> Gerar Coleta por OC</button>
+                {% endif %}
+                <a href="/logistica/solicitar-transporte"><i class="fas fa-file-circle-plus"></i> Solicitação avulsa</a>
+                <button type="button" onclick="rtNova()"><i class="fas fa-file-signature"></i> Retirada de veículo</button>
+                {% if can_access('MANAGE_LOGISTICA_VIAGEM_CADASTROS') %}
+                <button type="button" id="btnCadastrosFrota" onclick="abrirCadastros()"><i class="fas fa-id-card"></i> Veículos e motoristas</button>
+                {% endif %}
+                {% if can_access('PAGE_LOGISTICA_VIAGEM_RELATORIO') %}
+                <hr>
+                <button type="button" onclick="abrirRelatorio()"><i class="fas fa-file-excel"></i> Baixar relatório</button>
+                {% endif %}
+            </div>
+            <script>
+                (() => {
+                    const btn = document.getElementById('vt-btn-acoes'), menu = document.getElementById('vt-acoes-menu');
+                    const abrir = (sim) => { menu.classList.toggle('open', sim); btn.setAttribute('aria-expanded', sim ? 'true' : 'false'); };
+                    btn.addEventListener('click', (e) => { e.stopPropagation(); abrir(!menu.classList.contains('open')); });
+                    menu.addEventListener('click', (e) => { if (e.target.closest('button, a')) abrir(false); });
+                    document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) abrir(false); });
+                    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrir(false); });
+                })();
+            </script>
         </div>
     </header>
 
