@@ -238,19 +238,27 @@
     .mp-tag.critico { background: var(--eui-danger-soft); color: var(--eui-danger-soft-text); }
     .mp-tag.atencao { background: var(--eui-warning-soft); color: var(--eui-warning-soft-text); }
 
-    /* Aba Mínimo e lote no GRV (04/12/2026). Menu Ações igual ao da Central de Viagens. */
-    #mp-ml[hidden], #mp-ml-tabela[hidden], #mp-ml-enviar[hidden] { display: none; }
+    /* Aba Mínimo e lote no GRV (04/12/2026): mesma tabela e cartões das visões. */
+    #mp-ml[hidden], #mp-ml-enviar[hidden] { display: none; }
     .mp-ml small { display: block; color: var(--eui-muted); font-size: 11px; font-weight: 400; }
-    .mp-ml .mp-ml-de { display: inline; text-decoration: line-through; margin-right: 4px; }
-    .mp-ml-in { width: 96px; text-align: right; padding: 4px 6px; font-size: 12.5px; }
-    .mp-ml-acoes { position: relative; }
-    .mp-ml-acoes-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; background: var(--eui-surface, #fff); border: 1px solid var(--eui-border, #e5e7eb); border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; flex-direction: column; min-width: 240px; }
-    .mp-ml-acoes-menu.open { display: flex; }
-    .mp-ml-acoes-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; text-align: left; padding: 9px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--eui-text, #1f2937); cursor: pointer; white-space: nowrap; }
-    .mp-ml-acoes-menu button i { width: 16px; text-align: center; color: var(--eui-muted, #64748b); }
-    .mp-ml-acoes-menu button:hover:not(:disabled) { background: var(--eui-surface-2, #f3f4f6); }
-    .mp-ml-acoes-menu button:disabled { opacity: .45; cursor: default; }
+    .mp-fbar .mp-ml-filtro { flex: 0 0 170px; width: 170px; height: 38px; padding: 0 10px; font-size: 13px; }
+    .mp-ml-par { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .mp-ml-par .de { color: var(--eui-muted); }
+    .mp-ml-par .seta { font-size: 10px; }
+    .mp-ml-par .seta.sobe { color: var(--eui-warning); }
+    .mp-ml-par .seta.desce { color: var(--eui-primary); }
+    .mp-ml-par .seta.zera { color: var(--eui-danger); }
+    .mp-ml-in { width: 78px; height: 26px; text-align: right; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--eui-text); background: transparent; border-color: transparent; border-bottom: 1px dashed var(--eui-border-strong, var(--eui-border)); border-radius: 4px; box-shadow: none; }
+    .mp-ml-in:hover, .mp-ml-in:focus { background: var(--eui-surface); border: 1px solid var(--eui-primary); }
+    .mp-ml-igual { color: var(--eui-muted); }
+    .mp-ml-pag { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 12.5px; color: var(--eui-muted); border-top: 1px solid var(--eui-border); }
+    .mp-ml-pag div { display: flex; gap: 6px; }
     .mp-ml-ok { color: var(--eui-success, #15803d); font-weight: 600; }
+    button.mp-dk.ativo { border-color: var(--mp-cor, var(--eui-primary)); box-shadow: 0 0 0 1px var(--mp-cor, var(--eui-primary)); }
+    /* Barra da seleção presa no rodapé: autoriza de qualquer ponto da lista. */
+    .mp-ml-barra { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%); z-index: 70; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 12px; background: var(--eui-surface); border: 1px solid var(--eui-primary); box-shadow: 0 16px 40px rgba(15,23,42,.28); font-size: 13px; transition: transform .18s ease; }
+    .mp-ml-barra.show { transform: translate(-50%, 0); }
+    .mp-ml-barra b { color: var(--eui-text); }
 
     @media (max-width: 820px) {
         .mp-search { width: 100%; }
@@ -288,7 +296,7 @@
         <button class="mp-view-btn" type="button" data-visao="uso_consumo"><i class="fas fa-helmet-safety"></i> EPI e uniformes</button>
         <button class="mp-view-btn" type="button" data-visao="embalagem"><i class="fas fa-box-open"></i> Embalagem</button>
         <button class="mp-view-btn" type="button" data-visao="em_processo"><i class="fas fa-industry"></i> Em processo</button>
-        {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}<button class="mp-view-btn" type="button" data-visao="minimo_lote"><i class="fas fa-arrows-rotate"></i> Mínimo e lote GRV</button>{% endif %}
+        {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}<button class="mp-view-btn" type="button" data-visao="minimo_lote"><i class="fas fa-arrows-rotate"></i> Mín. e lote</button>{% endif %}
         <span class="mp-tabs__sep" aria-hidden="true"></span>
         {# Controle de Chapas edita cálculo: só com a permissão de inventário, não com a de consulta. #}
         {% if can_access('PAGE_LOGISTICA_INVENTARIO') %}<a class="mp-view-btn mp-view-btn--fora" href="/logistica/estoque/chapas"><i class="fas fa-layer-group"></i> Chapas <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;"></i></a>{% endif %}
@@ -402,7 +410,14 @@
     </div>
 
     {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}
-    <section class="mp-ml" id="mp-ml" hidden aria-label="Mínimo e lote no GRV">
+    <section class="mp-ml mp-wrap" id="mp-ml" hidden aria-label="Mínimo e lote no GRV">
+        <div class="mp-dk-grid mp-dk-grid--4" id="mp-ml-cards">
+            <button type="button" class="mp-dk" data-tipo="" style="--mp-cor: var(--eui-text-soft);"><span class="mp-dk__label">Para revisar</span><span class="mp-dk__valor" id="mp-ml-k-total">—</span><span class="mp-dk__dica">sugerido diferente do GRV</span></button>
+            <button type="button" class="mp-dk" data-tipo="sobe" style="--mp-cor: var(--eui-warning);"><span class="mp-dk__label">Subir</span><span class="mp-dk__valor" id="mp-ml-k-sobe">—</span><span class="mp-dk__dica" id="mp-ml-k-sobe-dica">GRV abaixo do sugerido</span></button>
+            <button type="button" class="mp-dk" data-tipo="desce" style="--mp-cor: var(--eui-primary);"><span class="mp-dk__label">Baixar</span><span class="mp-dk__valor" id="mp-ml-k-desce">—</span><span class="mp-dk__dica">GRV acima do sugerido</span></button>
+            <button type="button" class="mp-dk" data-tipo="zera" style="--mp-cor: var(--eui-danger);"><span class="mp-dk__label">Zerar</span><span class="mp-dk__valor" id="mp-ml-k-zera">—</span><span class="mp-dk__dica">sem giro ou não comprar mais</span></button>
+        </div>
+
         <div class="eui-card">
             <div class="eui-card__head mp-head">
                 <div class="mp-fbar">
@@ -410,31 +425,36 @@
                         <i class="fas fa-magnifying-glass"></i>
                         <input class="eui-input" id="mp-ml-busca" type="search" placeholder="Buscar por código ou descrição...">
                     </div>
-                    <span class="mp-contagem" id="mp-ml-contagem"></span>
+                    <select class="eui-input mp-ml-filtro" id="mp-ml-visao" aria-label="Visão"><option value="">Todas as visões</option></select>
+                    <select class="eui-input mp-ml-filtro" id="mp-ml-curva" aria-label="Curva"><option value="">Todas as curvas</option><option value="A">Curva A</option><option value="B">Curva B</option><option value="C">Curva C</option></select>
+                    <span class="mp-contagem"><b id="mp-ml-qtd">0</b> itens</span>
                     <div class="mp-acoes">
                         <span class="mp-foto" id="mp-ml-foto"></span>
-                        <div class="mp-ml-acoes">
-                            <button class="eui-btn eui-btn--primary eui-btn--sm" type="button" id="mp-ml-btn-acoes" aria-haspopup="true" aria-expanded="false">Ações <i class="fas fa-chevron-down" style="font-size:11px;"></i></button>
-                            <div class="mp-ml-acoes-menu" id="mp-ml-acoes-menu" role="menu">
-                                <button type="button" id="mp-ml-autorizar"><i class="fas fa-check"></i> <span id="mp-ml-autorizar-txt">Autorizar selecionados</span></button>
-                                <button type="button" id="mp-ml-historico"><i class="fas fa-clock-rotate-left"></i> Histórico de autorizações</button>
-                                <button type="button" id="mp-ml-recarregar"><i class="fas fa-rotate"></i> Recarregar</button>
-                            </div>
-                        </div>
+                        <button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-historico" type="button"><i class="fas fa-clock-rotate-left"></i> Histórico</button>
+                        <button class="eui-btn eui-btn--primary eui-btn--sm" id="mp-ml-recarregar" type="button"><i class="fas fa-rotate"></i> Atualizar</button>
                     </div>
                 </div>
             </div>
             <div class="eui-card__body eui-card__body--tight">
                 <div class="mp-state" id="mp-ml-state">Carregando...</div>
                 <div class="mp-table-wrap">
-                    <table class="mp-acao-tab" id="mp-ml-tabela" hidden>
-                        <thead><tr><th><input type="checkbox" id="mp-ml-todos" aria-label="Selecionar todos"></th><th>Item</th><th>Visão</th><th>Curva</th><th class="num">Consumo/mês</th><th class="num">Mínimo</th><th class="num">Lote</th><th>Situação</th></tr></thead>
+                    <table class="mp-grid" id="mp-ml-tabela" style="display:none;">
+                        <thead><tr><th class="c-sel"><input type="checkbox" id="mp-ml-todos" aria-label="Selecionar a página"></th><th>Código</th><th>Descrição</th><th>Curva</th><th class="num">Consumo/mês</th><th class="num">Mínimo (GRV → novo)</th><th class="num">Lote (GRV → novo)</th><th>Status</th></tr></thead>
                         <tbody id="mp-ml-body"></tbody>
                     </table>
+                </div>
+                <div class="mp-ml-pag" id="mp-ml-pag" style="display:none;">
+                    <span id="mp-ml-pag-txt"></span>
+                    <div><button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-ant" type="button" aria-label="Página anterior"><i class="fas fa-chevron-left"></i></button><button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-prox" type="button" aria-label="Próxima página"><i class="fas fa-chevron-right"></i></button></div>
                 </div>
             </div>
         </div>
     </section>
+    <div class="mp-ml-barra" id="mp-ml-barra" role="region" aria-label="Itens selecionados">
+        <span><b id="mp-ml-sel-qtd">0</b> selecionados</span>
+        <button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-limpar" type="button">Limpar</button>
+        <button class="eui-btn eui-btn--primary eui-btn--sm" id="mp-ml-autorizar" type="button"><i class="fas fa-check"></i> Autorizar</button>
+    </div>
     {% endif %}
 </div>
 
@@ -2330,95 +2350,154 @@
     // ------------------------------------------- mínimo e lote no GRV
     // Nada vai ao GRV sem passar pelo diálogo de autorização; o servidor
     // confere de novo a lista e registra quem autorizou.
+    const ML_POR_PAGINA = 50;
     let mlItens = [];
     let mlPedido = [];
+    let mlPagina = 0;
+    let mlTipo = '';
     const mlSel = new Set();
     const mlEditado = {};   // código -> {estoque_minimo, lote_economico} digitado
     const numBr = (v) => (v == null ? '' : String(v).replace('.', ','));
 
+    // Subir/baixar pelo mínimo (o que faz faltar material); só o lote mudando, pelo lote.
+    function mlTipoDe(i) {
+        const nome = i.muda_minimo ? 'minimo' : 'lote';
+        const sug = i[`${nome}_sugerido`], grv = i[`${nome}_grv`];
+        if ((!i.muda_minimo || !i.minimo_sugerido) && (!i.muda_lote || !i.lote_sugerido)) return 'zera';
+        return sug > grv ? 'sobe' : 'desce';
+    }
     function mlValor(item, campo, nome) {
         const digitado = (mlEditado[item.codigo] || {})[campo];
         return digitado != null ? digitado : numBr(item[`${nome}_sugerido`]);
     }
-    function mlFiltrados() {
+    function mlFiltrados(semTipo = false) {
         const termo = $('mp-ml-busca').value.trim().toUpperCase();
-        return termo ? mlItens.filter((i) => `${i.codigo} ${i.descricao}`.toUpperCase().includes(termo)) : mlItens;
+        const visao = $('mp-ml-visao').value, curva = $('mp-ml-curva').value;
+        return mlItens.filter((i) => (!termo || `${i.codigo} ${i.descricao}`.toUpperCase().includes(termo))
+            && (!visao || i.visao === visao) && (!curva || i.classe_abc === curva)
+            && (semTipo || !mlTipo || i.tipo === mlTipo));
     }
     function mlCelula(item, campo, nome) {
         const grv = item[`${nome}_grv`];
-        if (!item[`muda_${nome}`]) return `<td class="num">${fmt(grv, 3)}</td>`;
-        return `<td class="num"><small class="mp-ml-de">${fmt(grv, 3)}</small><input class="eui-input mp-ml-in" inputmode="decimal" data-codigo="${esc(item.codigo)}" data-campo="${campo}" value="${esc(mlValor(item, campo, nome))}" aria-label="${nome === 'minimo' ? 'Mínimo' : 'Lote'} de ${esc(item.codigo)}"></td>`;
+        if (!item[`muda_${nome}`]) return `<td class="num"><span class="mp-ml-igual">${fmt(grv, 3)}</span></td>`;
+        const sug = item[`${nome}_sugerido`];
+        const seta = !sug ? 'zera' : sug > grv ? 'sobe' : 'desce';
+        return `<td class="num"><span class="mp-ml-par"><span class="de">${fmt(grv, 3)}</span><i class="fas fa-arrow-right seta ${seta}"></i><input class="eui-input mp-ml-in" inputmode="decimal" data-codigo="${esc(item.codigo)}" data-campo="${campo}" value="${esc(mlValor(item, campo, nome))}" aria-label="${nome === 'minimo' ? 'Mínimo' : 'Lote'} de ${esc(item.codigo)}"></span></td>`;
     }
-    function mlAcoes() {
-        $('mp-ml-autorizar').disabled = !mlSel.size;
-        $('mp-ml-autorizar-txt').textContent = mlSel.size ? `Autorizar selecionados (${mlSel.size})` : 'Autorizar selecionados';
+    function mlBarra() {
+        $('mp-ml-sel-qtd').textContent = mlSel.size;
+        $('mp-ml-barra').classList.toggle('show', mlSel.size > 0 && visaoAtual === 'minimo_lote');
+    }
+    function mlCards() {
+        const base = mlFiltrados(true);
+        const conta = (t) => base.filter((i) => i.tipo === t).length;
+        $('mp-ml-k-total').textContent = base.length.toLocaleString('pt-BR');
+        $('mp-ml-k-sobe').textContent = conta('sobe').toLocaleString('pt-BR');
+        $('mp-ml-k-desce').textContent = conta('desce').toLocaleString('pt-BR');
+        $('mp-ml-k-zera').textContent = conta('zera').toLocaleString('pt-BR');
+        const semCadastro = base.filter((i) => i.tipo === 'sobe' && !i.minimo_grv && !i.lote_grv).length;
+        $('mp-ml-k-sobe-dica').innerHTML = semCadastro ? `<b>${semCadastro.toLocaleString('pt-BR')}</b> sem nada no GRV` : 'GRV abaixo do sugerido';
+        document.querySelectorAll('#mp-ml-cards [data-tipo]').forEach((c) => c.classList.toggle('ativo', c.dataset.tipo === mlTipo && mlTipo !== ''));
     }
     function mlRender() {
+        mlCards();
         const lista = mlFiltrados();
-        $('mp-ml-contagem').innerHTML = `<b>${lista.length}</b> ${lista.length === 1 ? 'item' : 'itens'} com diferença`;
-        $('mp-ml-body').innerHTML = lista.map((i) => `<tr>
-            <td><input type="checkbox" data-sel="${esc(i.codigo)}" ${mlSel.has(i.codigo) ? 'checked' : ''} aria-label="Selecionar ${esc(i.codigo)}"></td>
-            <td class="c-desc"><b>${esc(i.codigo)}</b><small>${esc(i.descricao)}</small></td>
-            <td>${esc(i.visao_label)}</td>
-            <td>${esc(i.classe_abc || '—')}</td>
-            <td class="num">${fmt(i.consumo_mensal, 3)} ${esc(i.unidade)}</td>
+        const paginas = Math.max(1, Math.ceil(lista.length / ML_POR_PAGINA));
+        mlPagina = Math.min(mlPagina, paginas - 1);
+        const pagina = lista.slice(mlPagina * ML_POR_PAGINA, (mlPagina + 1) * ML_POR_PAGINA);
+        $('mp-ml-qtd').textContent = lista.length.toLocaleString('pt-BR');
+        $('mp-ml-body').innerHTML = pagina.map((i) => `<tr class="${mlSel.has(i.codigo) ? 'selecionado' : ''}">
+            <td class="c-sel"><input type="checkbox" data-sel="${esc(i.codigo)}" ${mlSel.has(i.codigo) ? 'checked' : ''} aria-label="Selecionar ${esc(i.codigo)}"></td>
+            <td class="c-cod">${esc(i.codigo)}</td>
+            <td class="c-desc" title="${esc(i.descricao)}">${esc(i.descricao)}</td>
+            <td>${i.classe_abc ? `<span class="mp-curva ${esc(i.classe_abc.toLowerCase())}">${esc(i.classe_abc)}</span>` : '—'}</td>
+            <td class="num">${fmt(i.consumo_mensal, 2)} <span class="c-un">${esc(i.unidade)}</span></td>
             ${mlCelula(i, 'estoque_minimo', 'minimo')}
             ${mlCelula(i, 'lote_economico', 'lote')}
-            <td>${esc(i.nivel_label || i.tipo_demanda_label || '')}</td>
+            <td><span class="mp-status"><span class="mp-bola ${esc(i.nivel || '')}"></span>${esc(i.nivel_label || i.tipo_demanda_label || '')}</span></td>
         </tr>`).join('');
-        $('mp-ml-tabela').hidden = !lista.length;
-        $('mp-ml-state').style.display = lista.length ? 'none' : 'block';
-        if (!lista.length) $('mp-ml-state').textContent = mlItens.length ? 'Nenhum item na busca.' : 'Mínimo e lote do GRV iguais ao sugerido.';
-        $('mp-ml-todos').checked = lista.length > 0 && lista.every((i) => mlSel.has(i.codigo));
-        mlAcoes();
+        $('mp-ml-tabela').style.display = pagina.length ? '' : 'none';
+        $('mp-ml-state').style.display = pagina.length ? 'none' : 'block';
+        if (!pagina.length) $('mp-ml-state').textContent = mlItens.length ? 'Nenhum item neste filtro.' : 'Mínimo e lote do GRV iguais ao sugerido.';
+        $('mp-ml-pag').style.display = lista.length > ML_POR_PAGINA ? '' : 'none';
+        $('mp-ml-pag-txt').textContent = `${(mlPagina * ML_POR_PAGINA + 1).toLocaleString('pt-BR')}–${Math.min(lista.length, (mlPagina + 1) * ML_POR_PAGINA).toLocaleString('pt-BR')} de ${lista.length.toLocaleString('pt-BR')}`;
+        $('mp-ml-ant').disabled = mlPagina === 0;
+        $('mp-ml-prox').disabled = mlPagina >= paginas - 1;
+        $('mp-ml-todos').checked = pagina.length > 0 && pagina.every((i) => mlSel.has(i.codigo));
+        mlBarra();
     }
     async function carregarMinimoLote() {
-        $('mp-ml-state').style.display = 'block';
-        $('mp-ml-state').textContent = 'Carregando...';
-        $('mp-ml-tabela').hidden = true;
+        if (!mlItens.length) {
+            $('mp-ml-state').style.display = 'block';
+            $('mp-ml-state').textContent = 'Carregando...';
+        }
+        mlBarra();
         try {
             const resp = await fetch('/api/logistica/estoque/minimo-lote');
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || 'Falha ao carregar.');
-            mlItens = data.itens || [];
+            mlItens = (data.itens || []).map((i) => ({ ...i, tipo: mlTipoDe(i) }));
             const existentes = new Set(mlItens.map((i) => i.codigo));
             [...mlSel].forEach((c) => { if (!existentes.has(c)) mlSel.delete(c); });
-            const fotos = (data.fotos || []).map((f) => `${f.label} ${f.atualizado_em}`);
-            $('mp-ml-foto').textContent = (fotos.length ? `GRV em: ${fotos.join(' · ')}` : '')
-                + ((data.sem_dado || []).length ? ` · Sem dados: ${data.sem_dado.join(', ')}` : '');
+            const visoes = [...new Map(mlItens.map((i) => [i.visao, i.visao_label])).entries()];
+            const escolhida = $('mp-ml-visao').value;
+            $('mp-ml-visao').innerHTML = '<option value="">Todas as visões</option>' + visoes.map(([v, l]) => `<option value="${esc(v)}"${v === escolhida ? ' selected' : ''}>${esc(l)}</option>`).join('');
+            const fotos = data.fotos || [];
+            $('mp-ml-foto').textContent = fotos.length ? `GRV de ${fotos.map((f) => f.atualizado_em).sort()[0]}` : '';
+            $('mp-ml-foto').title = fotos.map((f) => `${f.label}: ${f.atualizado_em}`).join('\n')
+                + ((data.sem_dado || []).length ? `\nSem dados: ${data.sem_dado.join(', ')}` : '');
             mlRender();
         } catch (err) {
+            $('mp-ml-tabela').style.display = 'none';
+            $('mp-ml-state').style.display = 'block';
             $('mp-ml-state').textContent = err.message;
         }
     }
 
-    $('mp-ml-busca').addEventListener('input', mlRender);
+    const mlRefiltrar = () => { mlPagina = 0; mlRender(); };
+    $('mp-ml-busca').addEventListener('input', mlRefiltrar);
+    $('mp-ml-visao').addEventListener('change', mlRefiltrar);
+    $('mp-ml-curva').addEventListener('change', mlRefiltrar);
+    $('mp-ml-cards').addEventListener('click', (event) => {
+        const card = event.target.closest('[data-tipo]');
+        if (!card) return;
+        mlTipo = mlTipo === card.dataset.tipo ? '' : card.dataset.tipo;
+        mlRefiltrar();
+    });
+    $('mp-ml-ant').addEventListener('click', () => { mlPagina -= 1; mlRender(); window.scrollTo({ top: $('mp-ml-busca').getBoundingClientRect().top + window.scrollY - 120 }); });
+    $('mp-ml-prox').addEventListener('click', () => { mlPagina += 1; mlRender(); window.scrollTo({ top: $('mp-ml-busca').getBoundingClientRect().top + window.scrollY - 120 }); });
     $('mp-ml-body').addEventListener('change', (event) => {
         const caixa = event.target.closest('[data-sel]');
         if (!caixa) return;
         if (caixa.checked) mlSel.add(caixa.dataset.sel); else mlSel.delete(caixa.dataset.sel);
-        $('mp-ml-todos').checked = mlFiltrados().every((i) => mlSel.has(i.codigo));
-        mlAcoes();
+        caixa.closest('tr').classList.toggle('selecionado', caixa.checked);
+        const pagina = [...$('mp-ml-body').querySelectorAll('[data-sel]')];
+        $('mp-ml-todos').checked = pagina.every((c) => c.checked);
+        mlBarra();
     });
     $('mp-ml-body').addEventListener('input', (event) => {
         const campo = event.target.closest('.mp-ml-in');
         if (!campo) return;
         (mlEditado[campo.dataset.codigo] = mlEditado[campo.dataset.codigo] || {})[campo.dataset.campo] = campo.value;
     });
+    // Clicar na linha marca o item (menos no campo de valor).
+    $('mp-ml-body').addEventListener('click', (event) => {
+        if (event.target.closest('input')) return;
+        const caixa = event.target.closest('tr') && event.target.closest('tr').querySelector('[data-sel]');
+        if (!caixa) return;
+        caixa.checked = !caixa.checked;
+        caixa.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     $('mp-ml-todos').addEventListener('change', (event) => {
-        mlFiltrados().forEach((i) => { if (event.target.checked) mlSel.add(i.codigo); else mlSel.delete(i.codigo); });
+        $('mp-ml-body').querySelectorAll('[data-sel]').forEach((c) => { if (event.target.checked) mlSel.add(c.dataset.sel); else mlSel.delete(c.dataset.sel); });
         mlRender();
     });
-
-    const mlBtnAcoes = $('mp-ml-btn-acoes'), mlMenu = $('mp-ml-acoes-menu');
-    const mlAbrirMenu = (sim) => { mlMenu.classList.toggle('open', sim); mlBtnAcoes.setAttribute('aria-expanded', sim ? 'true' : 'false'); };
-    mlBtnAcoes.addEventListener('click', (e) => { e.stopPropagation(); mlAbrirMenu(!mlMenu.classList.contains('open')); });
-    mlMenu.addEventListener('click', (e) => { if (e.target.closest('button:not(:disabled)')) mlAbrirMenu(false); });
-    document.addEventListener('click', (e) => { if (!mlMenu.contains(e.target) && !mlBtnAcoes.contains(e.target)) mlAbrirMenu(false); });
+    $('mp-ml-limpar').addEventListener('click', () => { mlSel.clear(); mlRender(); });
     $('mp-ml-recarregar').addEventListener('click', carregarMinimoLote);
+    document.querySelectorAll('.mp-view-btn[data-visao]').forEach((btn) => btn.addEventListener('click', mlBarra));
 
     function mlDePara(grv, novo, muda, un) {
-        return muda ? `<small class="mp-ml-de">${fmt(grv, 3)}</small> <b>${esc(novo)}</b> ${esc(un)}` : '<span class="mp-muted">não muda</span>';
+        return muda ? `<span class="mp-ml-par"><span class="de">${fmt(grv, 3)}</span><i class="fas fa-arrow-right seta"></i><b>${esc(novo)}</b> <span class="c-un">${esc(un)}</span></span>` : '<span class="mp-muted">não muda</span>';
     }
     $('mp-ml-autorizar').addEventListener('click', () => {
         const itensSel = mlItens.filter((i) => mlSel.has(i.codigo));
@@ -2476,7 +2555,7 @@
     function mlHistCampo(anterior, enviado, sugerido) {
         if (enviado == null) return '<span class="mp-muted">—</span>';
         const editado = sugerido != null && Math.abs(enviado - sugerido) > 0.0005 ? `<small>sugerido ${fmt(sugerido, 3)}</small>` : '';
-        return `<small class="mp-ml-de">${fmt(anterior, 3)}</small> <b>${fmt(enviado, 3)}</b>${editado}`;
+        return `<span class="mp-ml-par"><span class="de">${fmt(anterior, 3)}</span><i class="fas fa-arrow-right seta"></i><b>${fmt(enviado, 3)}</b></span>${editado}`;
     }
     $('mp-ml-historico').addEventListener('click', async () => {
         $('mp-ml-hist-itens').innerHTML = '<tr><td colspan="6" class="mp-muted">Carregando...</td></tr>';

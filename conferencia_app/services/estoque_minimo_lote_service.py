@@ -123,6 +123,7 @@ def pendencias(blocos: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "visao_label": bloco["label"],
                 "classe_abc": plano.get("classe_abc"),
                 "tipo_demanda_label": plano.get("tipo_demanda_label"),
+                "nivel": row.get("nivel"),
                 "nivel_label": row.get("nivel_label"),
                 "consumo_mensal": plano.get("consumo_mensal"),
                 "minimo_grv": round(minimo_grv, 3),
@@ -132,7 +133,8 @@ def pendencias(blocos: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "muda_minimo": muda_minimo,
                 "muda_lote": muda_lote,
             })
-    saida.sort(key=lambda p: (p["visao_label"], p["codigo"]))
+    # Curva A primeiro: é onde mínimo errado faz faltar material.
+    saida.sort(key=lambda p: (p["classe_abc"] or "Z", p["visao_label"], p["codigo"]))
     return saida
 
 
