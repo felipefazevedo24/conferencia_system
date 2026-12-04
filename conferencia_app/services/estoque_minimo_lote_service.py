@@ -25,7 +25,9 @@ o lote do cálculo - senão a compra fica abaixo ou acima do máximo. A posiçã
 voltou, o lote volta ao do cálculo.
 
 A Bia avisa quem tem a permissão (e o Admin): um resumo por dia (com o que
-a rotina gravou sozinha) e, no mesmo dia, item que ficou fora do comum. O que já foi avisado a cada pessoa
+a rotina gravou sozinha), no mesmo dia item que ficou fora do comum e, todo
+dia, item de curva A perto do mínimo com mínimo/lote ainda desatualizado no
+GRV - é o que vai comprar errado, e na curva A errar custa caro. O que já foi avisado a cada pessoa
 fica em EstoqueMinimoLoteAviso.
 
 O valor atual do GRV vem da foto do Estoque. Duas correções:
@@ -64,6 +66,9 @@ CAMPOS = {"estoque_minimo": "minimo", "lote_economico": "lote"}
 # está puxando a conta (a mesma régua do aviso da tela, 25/09/2026).
 FORA_MAX_MESES_COM_SAIDA = 2
 FORA_PICO_FRACAO = 0.5
+# Perto do mínimo (04/12/2026, escolha da logística): posição até 20% acima
+# do mínimo - o maior entre o do GRV (que dispara a compra) e o sugerido.
+PERTO_MINIMO_FRACAO = 0.2
 LINK_ABA = "/logistica/estoque?visao=minimo_lote"
 # Prefixo do autorizado_por do que a rotina diária gravou sozinha.
 AUTOMATICO = "Automático"
@@ -172,6 +177,11 @@ def lote_para_grv(row: dict[str, Any], plano: dict[str, Any]) -> tuple[float, st
     )
 
 
+def _perto_do_minimo(posicao: float, minimo_grv: float, minimo_sug: float) -> bool:
+    minimo = max(minimo_grv, minimo_sug)
+    return minimo > 0 and posicao <= minimo * (1 + PERTO_MINIMO_FRACAO) + TOLERANCIA
+
+
 def pendencias(blocos: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """`blocos`: por visão, {visao, label, foto_em, itens} com os itens da
     tela de Estoque (com "planejamento"). Devolve os itens em que o sugerido
@@ -197,6 +207,7 @@ def pendencias(blocos: list[dict[str, Any]]) -> list[dict[str, Any]]:
             muda_lote = _pendente(lote_sug, lote_grv, enviados.get("lote"))
             if not muda_minimo and not muda_lote:
                 continue
+            posicao = float(row.get("saldo_disponivel") or 0) + float(row.get("quantidade_pendente_oc") or 0)
             saida.append({
                 "codigo": codigo,
                 "descricao": str(row.get("descricao") or "").strip(),
@@ -218,6 +229,8 @@ def pendencias(blocos: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "muda_lote": muda_lote,
                 "fora_do_comum": motivos_fora_do_comum(row, plano),
                 "automatico": _chave(codigo) in auto,
+                "posicao": round(posicao, 3),
+                "perto_minimo": _perto_do_minimo(posicao, minimo_grv, minimo_sug),
                 # Linha inteira da tela de Estoque: o painel do item (resumo,
                 # cálculo, fornecimentos) é o mesmo das visões.
                 "item": {**row, "visao": bloco["visao"]},
@@ -507,7 +520,13 @@ def resumo_texto(itens: list[dict[str, Any]]) -> str:
     partes = [f"{conta['sobe']} para subir", f"{conta['desce']} para baixar", f"{conta['zera']} para zerar"]
     if conta["fora"]:
         partes.append(f"{conta['fora']} fora do comum")
-    return f"{len(itens)} {'item' if len(itens) == 1 else 'itens'} com mínimo/lote diferente do GRV: " + ", ".join(partes) + "."
+    texto = f"{len(itens)} {'item' if len(itens) == 1 else 'itens'} com mínimo/lote diferente do GRV: " + ", ".join(partes) + "."
+    perto = [p for p in itens if p["perto_minimo"]]
+    if perto:
+        a = sum(1 for p in perto if p["classe_abc"] == "A")
+        texto += (f"\n{len(perto)} {'está' if len(perto) == 1 else 'estão'} perto do mínimo"
+                  + (f" ({a} de curva A)" if a else "") + ": o GRV vai comprar com o lote desatualizado.")
+    return texto
 
 
 def avisos_bia(username: str) -> list[dict[str, Any]]:
@@ -523,7 +542,10 @@ def avisos_bia(username: str) -> list[dict[str, Any]]:
         return []
     chave_dia = f"dia:{agora_br().date().isoformat()}"
     chaves_fora = {_chave_fora(p): p for p in itens if p["fora_do_comum"]}
-    avisados = _ja_avisado(username, [chave_dia, *chaves_fora])
+    # Curva A perto do mínimo: lembra todo dia enquanto não for resolvido.
+    hoje = agora_br().date().isoformat()
+    chaves_perto = {f"perto:{hoje}:{p['codigo']}": p for p in itens if p["perto_minimo"] and p["classe_abc"] == "A"}
+    avisados = _ja_avisado(username, [chave_dia, *chaves_fora, *chaves_perto])
 
     mensagens, novas = [], []
     if chave_dia not in avisados:
@@ -546,5 +568,21 @@ def avisos_bia(username: str) -> list[dict[str, Any]]:
                      "meses com saída). Vale olhar um a um antes de autorizar.")
         mensagens.append({"texto": texto, "link": LINK_ABA})
         novas.extend(_chave_fora(p) for p in fora_novos)
+    perto_novos = [p for chave, p in chaves_perto.items() if chave not in avisados]
+    if perto_novos:
+        linhas = [
+            f"• {p['codigo']} {p['descricao'][:40]}: posição {_fmt(p['posicao'])} {p['unidade']}, mínimo no GRV "
+            f"{_fmt(p['minimo_grv'])} (sugerido {_fmt(p['minimo_sugerido'])}), lote no GRV {_fmt(p['lote_grv'])} "
+            f"(sugerido {_fmt(p['lote_sugerido'])})."
+            for p in perto_novos[:5]
+        ]
+        if len(perto_novos) > 5:
+            linhas.append(f"• e mais {len(perto_novos) - 5}.")
+        mensagens.append({
+            "texto": f"🔴 Curva A perto do mínimo com mínimo/lote desatualizado no GRV ({len(perto_novos)}). "
+                     "Autorize antes que o GRV compre errado:\n" + "\n".join(linhas),
+            "link": LINK_ABA,
+        })
+        novas.extend(f"perto:{hoje}:{p['codigo']}" for p in perto_novos)
     _registrar(username, novas)
     return mensagens

@@ -5005,7 +5005,8 @@ class EstoqueMinimoLoteAviso(db.Model):
 
     `chave`: "dia:<aaaa-mm-dd>" para o resumo do dia e
     "fora:<código>:<mínimo>:<lote>" para item fora do comum - se o sugerido
-    mudar, a chave muda e ela avisa de novo. Uma linha por pessoa: quem
+    mudar, a chave muda e ela avisa de novo - e "perto:<aaaa-mm-dd>:<código>"
+    para curva A perto do mínimo, lembrado todo dia. Uma linha por pessoa: quem
     autoriza são poucos e cada um precisa receber o aviso uma vez.
     """
 

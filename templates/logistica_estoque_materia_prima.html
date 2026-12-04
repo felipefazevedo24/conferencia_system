@@ -158,6 +158,7 @@
     .mp-dash[hidden], #mp-area-visao[hidden] { display: none; }
     .mp-dash__topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .mp-dk-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    #mp-ml-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .mp-dk-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     button.mp-dk { text-align: left; font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
     button.mp-dk:hover { border-color: var(--mp-cor, var(--eui-primary)); transform: translateY(-1px); }
@@ -260,6 +261,7 @@
     .mp-ml-grv { border: 1px solid var(--eui-primary); background: var(--eui-primary-soft); border-radius: 10px; padding: 12px 14px 14px; }
     .mp-ml-grv .mp-kv dt, .mp-ml-grv .mp-kv dd { border-bottom-color: rgba(15,23,42,.08); }
     .mp-ml-grv .eui-btn { margin-top: 10px; }
+    .mp-ml-perto { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; background: rgba(220,38,38,.12); color: var(--eui-danger, #dc2626); vertical-align: middle; }
     .mp-ml-auto { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; background: rgba(22,163,74,.12); color: var(--eui-success, #15803d); vertical-align: middle; }
     .mp-dialog .mp-ml-auto-opt { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; font-size: 13px; font-weight: 400; color: var(--eui-text); text-transform: none; letter-spacing: 0; cursor: pointer; }
     .mp-dialog .mp-ml-auto-opt input { width: auto; flex: none; margin-top: 3px; }
@@ -430,6 +432,7 @@
             <button type="button" class="mp-dk" data-tipo="desce" style="--mp-cor: var(--eui-primary);"><span class="mp-dk__label">Baixar</span><span class="mp-dk__valor" id="mp-ml-k-desce">—</span><span class="mp-dk__dica">GRV acima do sugerido</span></button>
             <button type="button" class="mp-dk" data-tipo="zera" style="--mp-cor: var(--eui-danger);"><span class="mp-dk__label">Zerar</span><span class="mp-dk__valor" id="mp-ml-k-zera">—</span><span class="mp-dk__dica">sem giro ou não comprar mais</span></button>
             <button type="button" class="mp-dk" data-tipo="fora" style="--mp-cor: var(--eui-violet, #7c3aed);"><span class="mp-dk__label">Fora do comum</span><span class="mp-dk__valor" id="mp-ml-k-fora">—</span><span class="mp-dk__dica">analisar item a item</span></button>
+            <button type="button" class="mp-dk" data-tipo="perto" style="--mp-cor: var(--eui-danger);"><span class="mp-dk__label">Perto do mínimo</span><span class="mp-dk__valor" id="mp-ml-k-perto">—</span><span class="mp-dk__dica" id="mp-ml-k-perto-dica">vai comprar com o GRV errado</span></button>
         </div>
 
         <div class="eui-card">
@@ -2418,7 +2421,7 @@
         const visao = $('mp-ml-visao').value, curva = $('mp-ml-curva').value;
         return mlItens.filter((i) => (!termo || `${i.codigo} ${i.descricao}`.toUpperCase().includes(termo))
             && (!visao || i.visao === visao) && (!curva || i.classe_abc === curva)
-            && (semTipo || !mlTipo || i.tipo === mlTipo));
+            && (semTipo || !mlTipo || (mlTipo === 'perto' ? i.perto_minimo : i.tipo === mlTipo)));
     }
     function mlCelula(item, campo, nome) {
         const grv = item[`${nome}_grv`];
@@ -2440,6 +2443,10 @@
         $('mp-ml-k-desce').textContent = conta('desce').toLocaleString('pt-BR');
         $('mp-ml-k-zera').textContent = conta('zera').toLocaleString('pt-BR');
         $('mp-ml-k-fora').textContent = conta('fora').toLocaleString('pt-BR');
+        const perto = base.filter((i) => i.perto_minimo);
+        const pertoA = perto.filter((i) => i.classe_abc === 'A').length;
+        $('mp-ml-k-perto').textContent = perto.length.toLocaleString('pt-BR');
+        $('mp-ml-k-perto-dica').innerHTML = pertoA ? `<b>${pertoA.toLocaleString('pt-BR')}</b> de curva A` : 'vai comprar com o GRV errado';
         const semCadastro = base.filter((i) => i.tipo === 'sobe' && !i.minimo_grv && !i.lote_grv).length;
         $('mp-ml-k-sobe-dica').innerHTML = semCadastro ? `<b>${semCadastro.toLocaleString('pt-BR')}</b> sem nada no GRV` : 'GRV abaixo do sugerido';
         document.querySelectorAll('#mp-ml-cards [data-tipo]').forEach((c) => c.classList.toggle('ativo', c.dataset.tipo === mlTipo && mlTipo !== ''));
@@ -2453,7 +2460,7 @@
         $('mp-ml-qtd').textContent = lista.length.toLocaleString('pt-BR');
         $('mp-ml-body').innerHTML = pagina.map((i) => `<tr data-codigo="${esc(i.codigo)}" class="${mlSel.has(i.codigo) || selecionado === i.codigo ? 'selecionado' : ''}">
             <td class="c-sel">${i.tipo === 'fora' ? '<i class="fas fa-triangle-exclamation mp-ml-alerta" title="Fora do comum: autorize abrindo o item"></i>' : `<input type="checkbox" data-sel="${esc(i.codigo)}" ${mlSel.has(i.codigo) ? 'checked' : ''} aria-label="Selecionar ${esc(i.codigo)}">`}</td>
-            <td class="c-cod">${esc(i.codigo)}${i.automatico ? '<span class="mp-ml-auto" title="Automático: o Sync grava sozinho na rotina diária">AUTO</span>' : ''}</td>
+            <td class="c-cod">${esc(i.codigo)}${i.perto_minimo ? `<span class="mp-ml-perto" title="Posição ${fmt(i.posicao, 3)} ${esc(i.unidade)}: perto do mínimo, o GRV vai comprar com o valor de hoje">MÍN</span>` : ''}${i.automatico ? '<span class="mp-ml-auto" title="Automático: o Sync grava sozinho na rotina diária">AUTO</span>' : ''}</td>
             <td class="c-desc" title="${esc(i.descricao)}">${esc(i.descricao)}</td>
             <td>${i.classe_abc ? `<span class="mp-curva ${esc(i.classe_abc.toLowerCase())}">${esc(i.classe_abc)}</span>` : '—'}</td>
             <td class="num">${fmt(i.item.saldo_disponivel, 2)} <span class="c-un">${esc(i.unidade)}</span></td>

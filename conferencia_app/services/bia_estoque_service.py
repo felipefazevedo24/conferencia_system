@@ -53,6 +53,12 @@ def resumo() -> str:
     if not itens:
         return "Nada para revisar: o mínimo e o lote do GRV estão iguais ao sugerido em todos os itens."
     texto = ml_svc.resumo_texto(itens)
+    perto_a = [p for p in itens if p["perto_minimo"] and p["classe_abc"] == "A"][:5]
+    if perto_a:
+        texto += "\n\nCurva A perto do mínimo, autorize primeiro:\n" + "\n".join(
+            f"• {p['codigo']} {p['descricao'][:40]}: posição {ml_svc._fmt(p['posicao'])} {p['unidade']}, "
+            f"mínimo no GRV {ml_svc._fmt(p['minimo_grv'])}" for p in perto_a
+        )
     fora = [p for p in itens if p["fora_do_comum"]][:5]
     if fora:
         texto += "\n\nFora do comum, vale olhar primeiro:\n" + "\n".join(
@@ -141,6 +147,8 @@ def explicar_item(codigo: str) -> str:
     if automatico:
         corpo += ["", f"Está no automático (ligado por {automatico['ligado_por']}): o Sync grava sozinho na rotina diária"
                   + (", menos enquanto estiver fora do comum." if motivos else ".")]
+    if pendente and pendente["perto_minimo"]:
+        corpo += ["", f"🔴 Perto do mínimo (posição {f(pendente['posicao'])} {un}): o GRV vai comprar com o mínimo/lote que está lá hoje."]
     if pendente:
         corpo += ["", "Está na lista para revisar: Estoque › Mín. e lote."]
     else:
