@@ -4979,6 +4979,45 @@ class EstoqueMinimoLoteGrvEnvio(db.Model):
     erro = db.Column(db.String(500))
 
 
+class EstoqueMinimoLoteAutomatico(db.Model):
+    """Item cujo mínimo/lote o Sync grava no GRV sozinho, todo dia (04/12/2026).
+
+    Quem tem a permissão de autorizar escolhe os itens em que confia no
+    cálculo. A rotina diária (scripts/minimo_lote_diario.py) grava o sugerido
+    sem pedir autorização e registra em EstoqueMinimoLoteGrvEnvio em nome de
+    quem ligou. Item que fica fora do comum não vai sozinho: espera alguém.
+    Desligar não apaga a linha (ativo=False): fica quem ligou e quem desligou.
+    """
+
+    __tablename__ = "estoque_minimo_lote_automatico"
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(60), nullable=False, unique=True)  # como no GRV
+    ativo = db.Column(db.Boolean, nullable=False, default=True)
+    ligado_por = db.Column(db.String(100))
+    ligado_em = db.Column(db.DateTime)
+    desligado_por = db.Column(db.String(100))
+    desligado_em = db.Column(db.DateTime)
+
+
+class EstoqueMinimoLoteAviso(db.Model):
+    """O que a Bia já avisou a cada pessoa sobre mínimo/lote (04/12/2026).
+
+    `chave`: "dia:<aaaa-mm-dd>" para o resumo do dia e
+    "fora:<código>:<mínimo>:<lote>" para item fora do comum - se o sugerido
+    mudar, a chave muda e ela avisa de novo. Uma linha por pessoa: quem
+    autoriza são poucos e cada um precisa receber o aviso uma vez.
+    """
+
+    __tablename__ = "estoque_minimo_lote_aviso"
+    __table_args__ = (db.UniqueConstraint("username", "chave", name="ux_estoque_minimo_lote_aviso"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(100), nullable=False, index=True)
+    chave = db.Column(db.String(150), nullable=False)
+    avisado_em = db.Column(db.DateTime, nullable=False, default=agora_br)
+
+
 class EstoqueTelaFoto(db.Model):
     """Foto do que a tela de Estoque busca no GRV, uma linha por visão.
 

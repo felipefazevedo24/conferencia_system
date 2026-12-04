@@ -254,6 +254,19 @@
     .mp-ml-pag { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 12.5px; color: var(--eui-muted); border-top: 1px solid var(--eui-border); }
     .mp-ml-pag div { display: flex; gap: 6px; }
     .mp-ml-ok { color: var(--eui-success, #15803d); font-weight: 600; }
+    #mp-ml-body tr { cursor: pointer; }
+    .mp-ml-alerta { color: var(--eui-violet, #7c3aed); font-size: 13px; }
+    .mp-ml-fora { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(124,58,237,.12); color: var(--eui-violet, #7c3aed); }
+    .mp-ml-grv { border: 1px solid var(--eui-primary); background: var(--eui-primary-soft); border-radius: 10px; padding: 12px 14px 14px; }
+    .mp-ml-grv .mp-kv dt, .mp-ml-grv .mp-kv dd { border-bottom-color: rgba(15,23,42,.08); }
+    .mp-ml-grv .eui-btn { margin-top: 10px; }
+    .mp-ml-auto { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; background: rgba(22,163,74,.12); color: var(--eui-success, #15803d); vertical-align: middle; }
+    .mp-dialog .mp-ml-auto-opt { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; font-size: 13px; font-weight: 400; color: var(--eui-text); text-transform: none; letter-spacing: 0; cursor: pointer; }
+    .mp-dialog .mp-ml-auto-opt input { width: auto; flex: none; margin-top: 3px; }
+    .mp-ml-auto-opt small { display: block; font-size: 12px; }
+    #mp-ml-auto-wrap[hidden] { display: none; }
+    .mp-ml-grv .mp-ml-auto-info { margin-top: 10px; font-size: 12.5px; color: var(--eui-text-soft); }
+    .mp-ml-link { background: none; border: 0; padding: 0; color: var(--eui-primary); font: inherit; font-weight: 600; cursor: pointer; }
     button.mp-dk.ativo { border-color: var(--mp-cor, var(--eui-primary)); box-shadow: 0 0 0 1px var(--mp-cor, var(--eui-primary)); }
     /* Barra da seleção presa no rodapé: autoriza de qualquer ponto da lista. */
     .mp-ml-barra { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%); z-index: 70; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 12px; background: var(--eui-surface); border: 1px solid var(--eui-primary); box-shadow: 0 16px 40px rgba(15,23,42,.28); font-size: 13px; transition: transform .18s ease; }
@@ -411,11 +424,12 @@
 
     {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}
     <section class="mp-ml mp-wrap" id="mp-ml" hidden aria-label="Mínimo e lote no GRV">
-        <div class="mp-dk-grid mp-dk-grid--4" id="mp-ml-cards">
+        <div class="mp-dk-grid" id="mp-ml-cards">
             <button type="button" class="mp-dk" data-tipo="" style="--mp-cor: var(--eui-text-soft);"><span class="mp-dk__label">Para revisar</span><span class="mp-dk__valor" id="mp-ml-k-total">—</span><span class="mp-dk__dica">sugerido diferente do GRV</span></button>
             <button type="button" class="mp-dk" data-tipo="sobe" style="--mp-cor: var(--eui-warning);"><span class="mp-dk__label">Subir</span><span class="mp-dk__valor" id="mp-ml-k-sobe">—</span><span class="mp-dk__dica" id="mp-ml-k-sobe-dica">GRV abaixo do sugerido</span></button>
             <button type="button" class="mp-dk" data-tipo="desce" style="--mp-cor: var(--eui-primary);"><span class="mp-dk__label">Baixar</span><span class="mp-dk__valor" id="mp-ml-k-desce">—</span><span class="mp-dk__dica">GRV acima do sugerido</span></button>
             <button type="button" class="mp-dk" data-tipo="zera" style="--mp-cor: var(--eui-danger);"><span class="mp-dk__label">Zerar</span><span class="mp-dk__valor" id="mp-ml-k-zera">—</span><span class="mp-dk__dica">sem giro ou não comprar mais</span></button>
+            <button type="button" class="mp-dk" data-tipo="fora" style="--mp-cor: var(--eui-violet, #7c3aed);"><span class="mp-dk__label">Fora do comum</span><span class="mp-dk__valor" id="mp-ml-k-fora">—</span><span class="mp-dk__dica">analisar item a item</span></button>
         </div>
 
         <div class="eui-card">
@@ -430,6 +444,7 @@
                     <span class="mp-contagem"><b id="mp-ml-qtd">0</b> itens</span>
                     <div class="mp-acoes">
                         <span class="mp-foto" id="mp-ml-foto"></span>
+                        <button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-automaticos" type="button"><i class="fas fa-robot"></i> Automáticos <b id="mp-ml-auto-qtd"></b></button>
                         <button class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-ml-historico" type="button"><i class="fas fa-clock-rotate-left"></i> Histórico</button>
                         <button class="eui-btn eui-btn--primary eui-btn--sm" id="mp-ml-recarregar" type="button"><i class="fas fa-rotate"></i> Atualizar</button>
                     </div>
@@ -439,7 +454,7 @@
                 <div class="mp-state" id="mp-ml-state">Carregando...</div>
                 <div class="mp-table-wrap">
                     <table class="mp-grid" id="mp-ml-tabela" style="display:none;">
-                        <thead><tr><th class="c-sel"><input type="checkbox" id="mp-ml-todos" aria-label="Selecionar a página"></th><th>Código</th><th>Descrição</th><th>Curva</th><th class="num">Consumo/mês</th><th class="num">Mínimo (GRV → novo)</th><th class="num">Lote (GRV → novo)</th><th>Status</th></tr></thead>
+                        <thead><tr><th class="c-sel"><input type="checkbox" id="mp-ml-todos" aria-label="Selecionar a página"></th><th>Código</th><th>Descrição</th><th>Curva</th><th class="num">Disponível</th><th class="num">Consumo/mês</th><th class="num">Cobertura</th><th class="num">Mínimo (GRV → novo)</th><th class="num">Lote (GRV → novo)</th><th>Status</th></tr></thead>
                         <tbody id="mp-ml-body"></tbody>
                     </table>
                 </div>
@@ -599,6 +614,7 @@
                     <tbody id="mp-ml-dialog-itens"></tbody>
                 </table>
             </div>
+            <label class="mp-ml-auto-opt" id="mp-ml-auto-wrap"><input type="checkbox" id="mp-ml-auto"><span><b>Deixar automático</b><small class="mp-muted">Daqui pra frente o Sync grava o sugerido sozinho, todo dia. Se ficar fora do comum, espera você.</small></span></label>
             <p class="mp-erro" id="mp-ml-erro" role="alert" style="margin:0;"></p>
         </div>
         <div class="mp-dialog__foot"><button type="button" class="eui-btn eui-btn--ghost" id="mp-ml-cancelar">Cancelar</button><button type="submit" class="eui-btn eui-btn--primary" id="mp-ml-enviar"><i class="fas fa-check"></i> Autorizar e gravar no GRV</button></div>
@@ -613,6 +629,21 @@
                 <table class="mp-acao-tab">
                     <thead><tr><th>Quando</th><th>Autorizado por</th><th>Item</th><th class="num">Mínimo</th><th class="num">Lote</th><th>Resultado</th></tr></thead>
                     <tbody id="mp-ml-hist-itens"></tbody>
+                </table>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="mp-ml-auto-dialog" class="mp-dialog mp-dialog--lista" aria-labelledby="mp-ml-auto-titulo">
+    <form method="dialog">
+        <div class="mp-dialog__head"><span id="mp-ml-auto-titulo"><i class="fas fa-robot"></i> Itens automáticos</span><button type="submit" class="eui-btn eui-btn--ghost eui-btn--sm" aria-label="Fechar">&times;</button></div>
+        <div class="mp-dialog__body mp-ml">
+            <p class="mp-muted" style="margin:0 0 10px;font-size:13px;">O Sync grava o mínimo e o lote destes itens no GRV todo dia, sem pedir autorização. Item fora do comum espera alguém.</p>
+            <div class="mp-table-wrap">
+                <table class="mp-acao-tab">
+                    <thead><tr><th>Item</th><th>Ligado por</th><th>Desde</th><th></th></tr></thead>
+                    <tbody id="mp-ml-auto-itens"></tbody>
                 </table>
             </div>
         </div>
@@ -1133,7 +1164,7 @@
     }
 
     function ocHtml(item) {
-        if (!VISOES_COMPRA.includes(visaoAtual)) return '';
+        if (!VISOES_COMPRA.includes(item.visao || visaoAtual)) return '';
         const ordens = item.ordens_compra_abertas || [];
         const un = esc(item.unidade || '');
         if (!ordens.length) {
@@ -1149,7 +1180,7 @@
             </tr>`).join('')}</tbody></table></div>`;
     }
 
-    const LOTE_ORIGEM = { economico: 'lote econômico', limitado: 'limitado à cobertura', cobertura: 'pela cobertura (sem custo)' };
+    const LOTE_ORIGEM = { economico: 'lote econômico', limitado: 'limitado à cobertura', cobertura: 'pela cobertura (sem custo)', minimo: 'igual ao mínimo' };
 
     // Ajuste do item por cima do geral: só Admin vê (a rota confere de novo).
     function ajusteHtml(item) {
@@ -1286,11 +1317,11 @@
             ? `arredondado para múltiplo de ${fmt(p.multiplo_compra)} ${un} (${p.multiplo_origem === 'ajuste' ? 'ajuste do item' : 'lido da descrição'}): só compra inteiro<br>`
             : '';
         const lote = p.lote_economico == null
-            ? `<p class="mp-nota">Sem custo no GRV: sem lote econômico. Lote = cobertura máxima, ${teto}${p.multiplo_compra ? `, ${multiplo.replace('<br>', '')}` : ''}.</p>`
+            ? `<p class="mp-nota">Sem custo no GRV: sem lote econômico. Lote = cobertura máxima, ${teto}${p.multiplo_compra ? `, ${multiplo.replace('<br>', '')}` : ''}${p.lote_origem === 'minimo' ? `; nunca menor que o mínimo: <b>${fmt(p.lote_economico_sugerido)} ${un}</b>` : ''}.</p>`
             : `<div class="mp-conta">√(2 × ${fmt(p.consumo_mensal * 12)} ${un}/ano × R$ ${fmt(pr.custo_pedido)} ÷ (R$ ${fmt(p.custo_unitario, 4)} × ${fmt(pr.taxa_manutencao_pct, 1)}%))<br>
                 = lote econômico ${fmt(p.lote_economico)} ${un}${esporadico ? ' (nunca menor que 1 retirada comum)' : ''}<br>
                 limite: ${teto}<br>
-                ${multiplo}Lote sugerido = <b>${fmt(p.lote_economico_sugerido)} ${un}</b></div>`;
+                ${multiplo}${p.lote_origem === 'minimo' ? `nunca menor que o mínimo (${fmt(p.estoque_minimo_sugerido)} ${un}): o GRV compra o lote, e com o saldo zerado um lote menor não volta ao mínimo<br>` : ''}Lote sugerido = <b>${fmt(p.lote_economico_sugerido)} ${un}</b></div>`;
         const maximo = `<div class="mp-conta">Mínimo ${fmt(p.estoque_minimo_sugerido)} + lote ${fmt(p.lote_economico_sugerido)} = máximo <b>${fmt(p.estoque_maximo)} ${un}</b></div>
             <p class="mp-nota" style="margin-top:6px">Quem compra o lote quando o saldo chega no mínimo nunca passa disso.</p>`;
         const excedente = p.fora_analise
@@ -1390,9 +1421,13 @@
     function abasDoItem(item) {
         const abas = [['resumo', 'Resumo']];
         if (item.planejamento && item.planejamento.tipo_demanda && item.planejamento.tipo_demanda !== 'novo') abas.push(['calculo', 'Cálculo']);
-        if (VISOES_COMPRA.includes(visaoAtual)) abas.push(['fornecimentos', 'Fornecimentos']);
+        if (VISOES_COMPRA.includes(item.visao || visaoAtual)) abas.push(['fornecimentos', 'Fornecimentos']);
         if (visaoAtual === 'produto_acabado' || Number(item.saldo_reservado || 0) > 0) abas.push(['reservas', 'Reservas']);
         return abas;
+    }
+
+    function mlBlocoGrv(item) {
+        return visaoAtual === 'minimo_lote' ? mlPainelGrv(item) : '';
     }
 
     function renderPainel(item, rolarTopo = true) {
@@ -1404,14 +1439,19 @@
         $('mp-abas').innerHTML = abas.map(([id, rotulo]) => `<button type="button" class="mp-aba${id === abaAtual ? ' ativa' : ''}" role="tab" aria-selected="${id === abaAtual}" data-aba="${id}">${rotulo}</button>`).join('');
         const corpo = $('mp-painel-corpo');
         if (abaAtual === 'fornecimentos') abrirFornecimentos(item);
-        else if (abaAtual === 'calculo') corpo.innerHTML = abaCalculo(item);
+        else if (abaAtual === 'calculo') corpo.innerHTML = mlBlocoGrv(item) + abaCalculo(item);
         else if (abaAtual === 'reservas') corpo.innerHTML = abaReservas(item);
-        else corpo.innerHTML = abaResumo(item);
+        else corpo.innerHTML = mlBlocoGrv(item) + abaResumo(item);
         if (rolarTopo) corpo.scrollTop = 0;
     }
 
+    // Na aba Mín. e lote o item vem da lista dela, com a visão de origem.
+    function itemDoPainel(codigo) {
+        return visaoAtual === 'minimo_lote' ? mlItemCompleto(codigo) : itens.find((i) => i.codigo === codigo);
+    }
+
     function abrirPainel(codigo) {
-        const item = itens.find((i) => i.codigo === codigo);
+        const item = itemDoPainel(codigo);
         if (!item) return;
         selecionado = codigo;
         document.querySelectorAll('#mp-body tr').forEach((tr) => tr.classList.toggle('selecionado', tr.dataset.codigo === codigo));
@@ -1446,7 +1486,7 @@
         const btn = event.target.closest('[data-aba]');
         if (!btn || !selecionado) return;
         abaAtual = btn.dataset.aba;
-        const item = itens.find((i) => i.codigo === selecionado);
+        const item = itemDoPainel(selecionado);
         if (item) renderPainel(item);
     });
     $('mp-painel-fechar').addEventListener('click', fecharPainel);
@@ -1754,7 +1794,7 @@
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || 'Não foi possível salvar.');
-            carregar(true);
+            if (visaoAtual === 'minimo_lote') carregarMinimoLote(); else carregar(true);
         } catch (err) {
             $('mp-aj-erro').textContent = err.message;
             $('mp-aj-salvar').disabled = false;
@@ -2357,10 +2397,13 @@
     let mlTipo = '';
     const mlSel = new Set();
     const mlEditado = {};   // código -> {estoque_minimo, lote_economico} digitado
+    let mlAuto = {};        // código -> {ligado_por, ligado_em}
     const numBr = (v) => (v == null ? '' : String(v).replace('.', ','));
 
     // Subir/baixar pelo mínimo (o que faz faltar material); só o lote mudando, pelo lote.
     function mlTipoDe(i) {
+        // Retirada atípica ou poucos meses com saída: só se autoriza abrindo o item.
+        if ((i.fora_do_comum || []).length) return 'fora';
         const nome = i.muda_minimo ? 'minimo' : 'lote';
         const sug = i[`${nome}_sugerido`], grv = i[`${nome}_grv`];
         if ((!i.muda_minimo || !i.minimo_sugerido) && (!i.muda_lote || !i.lote_sugerido)) return 'zera';
@@ -2382,7 +2425,8 @@
         if (!item[`muda_${nome}`]) return `<td class="num"><span class="mp-ml-igual">${fmt(grv, 3)}</span></td>`;
         const sug = item[`${nome}_sugerido`];
         const seta = !sug ? 'zera' : sug > grv ? 'sobe' : 'desce';
-        return `<td class="num"><span class="mp-ml-par"><span class="de">${fmt(grv, 3)}</span><i class="fas fa-arrow-right seta ${seta}"></i><input class="eui-input mp-ml-in" inputmode="decimal" data-codigo="${esc(item.codigo)}" data-campo="${campo}" value="${esc(mlValor(item, campo, nome))}" aria-label="${nome === 'minimo' ? 'Mínimo' : 'Lote'} de ${esc(item.codigo)}"></span></td>`;
+        const dica = nome === 'lote' && item.lote_motivo ? ` title="${esc(item.lote_motivo)}"` : '';
+        return `<td class="num"${dica}><span class="mp-ml-par"><span class="de">${fmt(grv, 3)}</span><i class="fas fa-arrow-right seta ${seta}"></i><input class="eui-input mp-ml-in" inputmode="decimal" data-codigo="${esc(item.codigo)}" data-campo="${campo}" value="${esc(mlValor(item, campo, nome))}" aria-label="${nome === 'minimo' ? 'Mínimo' : 'Lote'} de ${esc(item.codigo)}"></span></td>`;
     }
     function mlBarra() {
         $('mp-ml-sel-qtd').textContent = mlSel.size;
@@ -2395,6 +2439,7 @@
         $('mp-ml-k-sobe').textContent = conta('sobe').toLocaleString('pt-BR');
         $('mp-ml-k-desce').textContent = conta('desce').toLocaleString('pt-BR');
         $('mp-ml-k-zera').textContent = conta('zera').toLocaleString('pt-BR');
+        $('mp-ml-k-fora').textContent = conta('fora').toLocaleString('pt-BR');
         const semCadastro = base.filter((i) => i.tipo === 'sobe' && !i.minimo_grv && !i.lote_grv).length;
         $('mp-ml-k-sobe-dica').innerHTML = semCadastro ? `<b>${semCadastro.toLocaleString('pt-BR')}</b> sem nada no GRV` : 'GRV abaixo do sugerido';
         document.querySelectorAll('#mp-ml-cards [data-tipo]').forEach((c) => c.classList.toggle('ativo', c.dataset.tipo === mlTipo && mlTipo !== ''));
@@ -2406,15 +2451,17 @@
         mlPagina = Math.min(mlPagina, paginas - 1);
         const pagina = lista.slice(mlPagina * ML_POR_PAGINA, (mlPagina + 1) * ML_POR_PAGINA);
         $('mp-ml-qtd').textContent = lista.length.toLocaleString('pt-BR');
-        $('mp-ml-body').innerHTML = pagina.map((i) => `<tr class="${mlSel.has(i.codigo) ? 'selecionado' : ''}">
-            <td class="c-sel"><input type="checkbox" data-sel="${esc(i.codigo)}" ${mlSel.has(i.codigo) ? 'checked' : ''} aria-label="Selecionar ${esc(i.codigo)}"></td>
-            <td class="c-cod">${esc(i.codigo)}</td>
+        $('mp-ml-body').innerHTML = pagina.map((i) => `<tr data-codigo="${esc(i.codigo)}" class="${mlSel.has(i.codigo) || selecionado === i.codigo ? 'selecionado' : ''}">
+            <td class="c-sel">${i.tipo === 'fora' ? '<i class="fas fa-triangle-exclamation mp-ml-alerta" title="Fora do comum: autorize abrindo o item"></i>' : `<input type="checkbox" data-sel="${esc(i.codigo)}" ${mlSel.has(i.codigo) ? 'checked' : ''} aria-label="Selecionar ${esc(i.codigo)}">`}</td>
+            <td class="c-cod">${esc(i.codigo)}${i.automatico ? '<span class="mp-ml-auto" title="Automático: o Sync grava sozinho na rotina diária">AUTO</span>' : ''}</td>
             <td class="c-desc" title="${esc(i.descricao)}">${esc(i.descricao)}</td>
             <td>${i.classe_abc ? `<span class="mp-curva ${esc(i.classe_abc.toLowerCase())}">${esc(i.classe_abc)}</span>` : '—'}</td>
+            <td class="num">${fmt(i.item.saldo_disponivel, 2)} <span class="c-un">${esc(i.unidade)}</span></td>
             <td class="num">${fmt(i.consumo_mensal, 2)} <span class="c-un">${esc(i.unidade)}</span></td>
+            <td class="num">${mlCobertura(i.item)}</td>
             ${mlCelula(i, 'estoque_minimo', 'minimo')}
             ${mlCelula(i, 'lote_economico', 'lote')}
-            <td><span class="mp-status"><span class="mp-bola ${esc(i.nivel || '')}"></span>${esc(i.nivel_label || i.tipo_demanda_label || '')}</span></td>
+            <td>${i.tipo === 'fora' ? `<span class="mp-ml-fora" title="${esc(i.fora_do_comum.join('; '))}">Fora do comum</span>` : `<span class="mp-status"><span class="mp-bola ${esc(i.nivel || '')}"></span>${esc(i.nivel_label || i.tipo_demanda_label || '')}</span>`}</td>
         </tr>`).join('');
         $('mp-ml-tabela').style.display = pagina.length ? '' : 'none';
         $('mp-ml-state').style.display = pagina.length ? 'none' : 'block';
@@ -2423,7 +2470,8 @@
         $('mp-ml-pag-txt').textContent = `${(mlPagina * ML_POR_PAGINA + 1).toLocaleString('pt-BR')}–${Math.min(lista.length, (mlPagina + 1) * ML_POR_PAGINA).toLocaleString('pt-BR')} de ${lista.length.toLocaleString('pt-BR')}`;
         $('mp-ml-ant').disabled = mlPagina === 0;
         $('mp-ml-prox').disabled = mlPagina >= paginas - 1;
-        $('mp-ml-todos').checked = pagina.length > 0 && pagina.every((i) => mlSel.has(i.codigo));
+        const marcaveis = pagina.filter((i) => i.tipo !== 'fora');
+        $('mp-ml-todos').checked = marcaveis.length > 0 && marcaveis.every((i) => mlSel.has(i.codigo));
         mlBarra();
     }
     async function carregarMinimoLote() {
@@ -2437,6 +2485,9 @@
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || 'Falha ao carregar.');
             mlItens = (data.itens || []).map((i) => ({ ...i, tipo: mlTipoDe(i) }));
+            await mlCarregarAuto();
+            parametros = data.parametros || parametros;
+            podeEditar = !!data.pode_editar;
             const existentes = new Set(mlItens.map((i) => i.codigo));
             [...mlSel].forEach((c) => { if (!existentes.has(c)) mlSel.delete(c); });
             const visoes = [...new Map(mlItens.map((i) => [i.visao, i.visao_label])).entries()];
@@ -2447,6 +2498,10 @@
             $('mp-ml-foto').title = fotos.map((f) => `${f.label}: ${f.atualizado_em}`).join('\n')
                 + ((data.sem_dado || []).length ? `\nSem dados: ${data.sem_dado.join(', ')}` : '');
             mlRender();
+            if (selecionado && visaoAtual === 'minimo_lote') {
+                const atual = mlItemCompleto(selecionado);
+                if (atual) renderPainel(atual, false); else fecharPainel();
+            }
         } catch (err) {
             $('mp-ml-tabela').style.display = 'none';
             $('mp-ml-state').style.display = 'block';
@@ -2480,13 +2535,24 @@
         if (!campo) return;
         (mlEditado[campo.dataset.codigo] = mlEditado[campo.dataset.codigo] || {})[campo.dataset.campo] = campo.value;
     });
-    // Clicar na linha marca o item (menos no campo de valor).
+    // Como nas visões: a célula da caixa marca o item, o resto da linha abre o cálculo.
     $('mp-ml-body').addEventListener('click', (event) => {
-        if (event.target.closest('input')) return;
-        const caixa = event.target.closest('tr') && event.target.closest('tr').querySelector('[data-sel]');
-        if (!caixa) return;
-        caixa.checked = !caixa.checked;
-        caixa.dispatchEvent(new Event('change', { bubbles: true }));
+        if (event.target.closest('.mp-ml-in')) return;
+        const celula = event.target.closest('.c-sel');
+        if (celula) {
+            const caixa = celula.querySelector('input');
+            if (caixa && event.target !== caixa) {
+                caixa.checked = !caixa.checked;
+                caixa.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            return;
+        }
+        const tr = event.target.closest('tr[data-codigo]');
+        if (!tr) return;
+        if (tr.dataset.codigo === selecionado) { fecharPainel(); mlRender(); return; }
+        abaAtual = 'calculo';
+        abrirPainel(tr.dataset.codigo);
+        document.querySelectorAll('#mp-ml-body tr').forEach((l) => l.classList.toggle('selecionado', l.dataset.codigo === selecionado || mlSel.has(l.dataset.codigo)));
     });
     $('mp-ml-todos').addEventListener('change', (event) => {
         $('mp-ml-body').querySelectorAll('[data-sel]').forEach((c) => { if (event.target.checked) mlSel.add(c.dataset.sel); else mlSel.delete(c.dataset.sel); });
@@ -2499,8 +2565,44 @@
     function mlDePara(grv, novo, muda, un) {
         return muda ? `<span class="mp-ml-par"><span class="de">${fmt(grv, 3)}</span><i class="fas fa-arrow-right seta"></i><b>${esc(novo)}</b> <span class="c-un">${esc(un)}</span></span>` : '<span class="mp-muted">não muda</span>';
     }
-    $('mp-ml-autorizar').addEventListener('click', () => {
-        const itensSel = mlItens.filter((i) => mlSel.has(i.codigo));
+    function mlItemCompleto(codigo) {
+        const p = mlItens.find((i) => i.codigo === codigo);
+        return p ? p.item : null;
+    }
+    function mlCobertura(item) {
+        const p = item.planejamento || {};
+        if (p.cobertura_dias != null) return `${p.cobertura_dias} d`;
+        if (p.cobre_retirada_pct != null) return `<span title="% de 1 retirada típica">${fmt(p.cobre_retirada_pct, 0)}% ret.</span>`;
+        return '—';
+    }
+    // Bloco do topo do painel: o que vai para o GRV e o botão para este item.
+    function mlPainelGrv(item) {
+        const pend = mlItens.find((i) => i.codigo === item.codigo);
+        if (!pend) return '';
+        const un = esc(pend.unidade || '');
+        const linha = (rotulo, campo, nome) => [rotulo, pend[`muda_${nome}`]
+            ? `<span class="mp-ml-par"><span class="de">${fmt(pend[`${nome}_grv`], 3)}</span><i class="fas fa-arrow-right seta"></i>${esc(mlValor(pend, campo, nome))} ${un}</span><small>GRV → ${mlEditado[pend.codigo] && mlEditado[pend.codigo][campo] != null ? 'valor digitado' : 'sugerido'}</small>`
+            : `${fmt(pend[`${nome}_grv`], 3)} ${un}<small>igual ao sugerido</small>`];
+        const fora = (pend.fora_do_comum || []).length
+            ? `<div class="mp-caixa mp-caixa--alerta" style="margin-bottom:10px"><b>Fora do comum:</b> ${esc(pend.fora_do_comum.join('; '))}. Confira o cálculo antes de autorizar; dá para digitar outro valor na lista.</div>` : '';
+        const lote = linha('Lote econômico', 'lote_economico', 'lote');
+        if (pend.muda_lote && pend.lote_motivo) lote[1] += `<small>${esc(pend.lote_motivo)}</small>`;
+        const auto = mlAuto[pend.codigo];
+        const infoAuto = auto
+            ? `<div class="mp-ml-auto-info"><span class="mp-ml-auto">AUTO</span> desde ${auto.ligado_em ? new Date(auto.ligado_em).toLocaleDateString('pt-BR') : '—'}, por ${esc(auto.ligado_por)}. ${(pend.fora_do_comum || []).length ? 'Fora do comum: a rotina segurou.' : 'Grava na próxima rotina diária.'} <button type="button" class="mp-ml-link" data-ml-desligar="${esc(pend.codigo)}">Desligar</button></div>` : '';
+        return `<div class="mp-secao mp-ml-grv"><p class="mp-secao__titulo">Atualizar no GRV</p>${fora}
+            ${kv([linha('Estoque mínimo', 'estoque_minimo', 'minimo'), lote])}
+            <button type="button" class="eui-btn eui-btn--primary eui-btn--sm" data-ml-autorizar="${esc(pend.codigo)}"><i class="fas fa-check"></i> Autorizar este item</button>${infoAuto}</div>`;
+    }
+    $('mp-painel-corpo').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-ml-autorizar]');
+        if (btn) mlConfirmar([btn.dataset.mlAutorizar]);
+        const desligar = event.target.closest('[data-ml-desligar]');
+        if (desligar) mlDefinirAuto([desligar.dataset.mlDesligar], false).then(carregarMinimoLote);
+    });
+    $('mp-ml-autorizar').addEventListener('click', () => mlConfirmar([...mlSel]));
+    function mlConfirmar(codigos) {
+        const itensSel = mlItens.filter((i) => codigos.includes(i.codigo));
         if (!itensSel.length) return;
         mlPedido = itensSel.map((i) => {
             const pedido = { codigo: i.codigo };
@@ -2516,11 +2618,14 @@
             <td class="num">${mlDePara(i.lote_grv, mlPedido[n].lote_economico, i.muda_lote, i.unidade)}</td>
             <td data-res="${esc(i.codigo)}"></td></tr>`).join('');
         $('mp-ml-erro').textContent = '';
+        const todosAuto = itensSel.every((i) => mlAuto[i.codigo]);
+        $('mp-ml-auto-wrap').hidden = todosAuto;
+        $('mp-ml-auto').checked = false;
         $('mp-ml-enviar').hidden = false;
         $('mp-ml-enviar').disabled = false;
         $('mp-ml-cancelar').textContent = 'Cancelar';
         $('mp-ml-dialog').showModal();
-    });
+    }
     const mlFechar = () => $('mp-ml-dialog').close();
     $('mp-ml-cancelar').addEventListener('click', mlFechar);
     $('mp-ml-dialog-fechar').addEventListener('click', mlFechar);
@@ -2536,6 +2641,11 @@
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || 'Não foi possível gravar.');
             $('mp-ml-col-res').textContent = 'Resultado';
+            if ($('mp-ml-auto').checked && !$('mp-ml-auto-wrap').hidden) {
+                const ok = (data.resultados || []).filter((r) => r.sucesso).map((r) => r.codigo);
+                if (ok.length) await mlDefinirAuto(ok, true).catch((err) => { $('mp-ml-erro').textContent = err.message; });
+            }
+            $('mp-ml-auto-wrap').hidden = true;
             (data.resultados || []).forEach((r) => {
                 const celula = document.querySelector(`[data-res="${CSS.escape(r.codigo)}"]`);
                 if (celula) celula.innerHTML = r.sucesso ? `<span class="mp-ml-ok">${esc(r.mensagem)}</span>` : `<span class="mp-erro">${esc(r.mensagem)}</span>`;
@@ -2550,6 +2660,43 @@
         } finally {
             $('mp-ml-cancelar').disabled = false;
         }
+    });
+
+    async function mlCarregarAuto() {
+        try {
+            const resp = await fetch('/api/logistica/estoque/minimo-lote/automatico');
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) return;
+            mlAuto = Object.fromEntries((data.automaticos || []).map((a) => [a.codigo, a]));
+            const n = Object.keys(mlAuto).length;
+            $('mp-ml-auto-qtd').textContent = n ? `(${n})` : '';
+            if ($('mp-ml-auto-dialog').open) mlRenderAuto();
+        } catch (err) { /* sem a lista, a aba segue */ }
+    }
+    async function mlDefinirAuto(codigos, ativo) {
+        const resp = await fetch('/api/logistica/estoque/minimo-lote/automatico', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigos, ativo }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || 'Não foi possível mudar o automático.');
+        await mlCarregarAuto();
+    }
+    function mlRenderAuto() {
+        const lista = Object.values(mlAuto);
+        const desc = Object.fromEntries(mlItens.map((i) => [i.codigo, i.descricao]));
+        $('mp-ml-auto-itens').innerHTML = lista.length ? lista.map((a) => `<tr>
+            <td class="c-desc"><b>${esc(a.codigo)}</b>${desc[a.codigo] ? `<small>${esc(desc[a.codigo])}</small>` : ''}</td>
+            <td>${esc(a.ligado_por)}</td>
+            <td>${a.ligado_em ? new Date(a.ligado_em).toLocaleDateString('pt-BR') : '—'}</td>
+            <td class="num"><button type="button" class="mp-ml-link" data-ml-auto-off="${esc(a.codigo)}">Desligar</button></td>
+        </tr>`).join('') : '<tr><td colspan="4" class="mp-muted">Nenhum item automático. Para ligar, autorize um item e marque "Deixar automático".</td></tr>';
+    }
+    $('mp-ml-automaticos').addEventListener('click', () => { mlRenderAuto(); $('mp-ml-auto-dialog').showModal(); mlCarregarAuto(); });
+    $('mp-ml-auto-itens').addEventListener('click', async (event) => {
+        const btn = event.target.closest('[data-ml-auto-off]');
+        if (!btn) return;
+        btn.disabled = true;
+        try { await mlDefinirAuto([btn.dataset.mlAutoOff], false); carregarMinimoLote(); } catch (err) { btn.disabled = false; btn.textContent = err.message; }
     });
 
     function mlHistCampo(anterior, enviado, sugerido) {
@@ -2580,7 +2727,8 @@
     {% endif %}
 
     renderChips();
-    abrirVisao('painel');
+    // ?visao=minimo_lote: link dos avisos da Bia.
+    abrirVisao(new URLSearchParams(location.search).get('visao') === 'minimo_lote' && $('mp-ml') ? 'minimo_lote' : 'painel');
 })();
 </script>
 {% endblock %}

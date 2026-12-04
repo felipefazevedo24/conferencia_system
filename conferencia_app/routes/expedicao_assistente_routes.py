@@ -3,7 +3,7 @@
 Expõe o serviço expedicao_assistente_service para a página de Conferência de
 Expedição: panorama de pendências priorizadas e chat por intenção (offline).
 """
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 
 from datetime import datetime
 
@@ -13,6 +13,8 @@ from ..services import expedicao_cobranca_service as cobranca_svc
 from ..services import expedicao_romaneio_bia_service as romaneio_bia_svc
 from ..services import bia_mensagem_service as bia_mensagem_svc
 from ..services import bia_cadastro_service as bia_cadastro_svc
+from ..services import bia_estoque_service as bia_estoque_svc
+from ..services.estoque_minimo_lote_service import PERMISSION as PERMISSION_MINIMO_LOTE
 
 
 expedicao_assistente_bp = Blueprint("expedicao_assistente", __name__)
@@ -79,6 +81,15 @@ def perguntar():
         envio = None
     if envio is not None:
         return jsonify(envio)
+    # Mínimo/lote do Estoque: só quem autoriza a gravação no GRV (e Admin).
+    if is_admin_session() or has_permission(PERMISSION_MINIMO_LOTE):
+        try:
+            estoque = bia_estoque_svc.interpretar(pergunta)
+        except Exception:
+            current_app.logger.warning("Bia estoque: falha ao responder.", exc_info=True)
+            estoque = None
+        if estoque is not None:
+            return jsonify(estoque)
     # Ações de escrita no recebimento (estorno/avanço) para quem tem acesso ao
     # módulo ou é Admin; isso permite a Bia operar sem burlar a conferência.
     try:

@@ -1236,6 +1236,16 @@ if ("serviceWorker" in navigator) {
         return row;
     }
 
+    // Botão "abrir a tela" sob a resposta (só caminho do próprio Sync).
+    function addLink(href, rotulo) {
+        if (!href || !String(href).startsWith("/")) return;
+        const row = document.createElement("div");
+        row.className = "bia-row bot";
+        row.innerHTML = `<span style="width:28px;flex:0 0 auto"></span><a class="bia-card-link" href="${escapeHtml(href)}"><i class="fas fa-arrow-right"></i> ${escapeHtml(rotulo || "Abrir")}</a>`;
+        chatEl.appendChild(row);
+        scrollFim();
+    }
+
     function mostrarDigitando() {
         const row = document.createElement("div");
         row.className = "bia-row bot bia-typing-row";
@@ -1343,9 +1353,11 @@ if ("serviceWorker" in navigator) {
             await digitar("Oi! Eu sou a Bia 😊", 500);
             await digitar("Posso te ajudar com dúvidas de qualquer módulo do sistema: recebimento, conferência, compras, expedição, romaneios, notas fiscais e mais. O que você precisa?", 900);
             const chips = ["Como funciona a conferência cega?", "Como gero um romaneio?", "O que é documento de entrada?"];
+            {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}chips.unshift("O que tem para revisar no estoque?");{% endif %}
             renderChips(chips);
             flushAvisos();
             flushNovidades();
+            if (typeof flushEstoque === "function") flushEstoque();
             return;
         }
         await digitar("Oi! Eu sou a Bia 😊 Tô de olho na expedição pra te ajudar.", 600);
@@ -1368,6 +1380,7 @@ if ("serviceWorker" in navigator) {
         }
         flushAvisos();
         flushNovidades();
+        if (typeof flushEstoque === "function") flushEstoque();
     }
 
     // Avisa o Admin (ao abrir a Bia) sobre estornos de romaneio pendentes de
@@ -1566,6 +1579,7 @@ if ("serviceWorker" in navigator) {
                     const data = await r.json();
                     t.remove();
                     addBot(data.resposta || "Deixa eu pensar... pode reformular a pergunta?");
+                    if (data.link) addLink(data.link, "Abrir Estoque › Mín. e lote");
                     if (data.pendencias && data.pendencias.length) addCards(data.pendencias);
                 } catch (e) {
                     t.remove();
@@ -1629,6 +1643,7 @@ if ("serviceWorker" in navigator) {
             const data = await r.json();
             t.remove();
             addBot(data.resposta || "Não entendi bem, pode repetir?");
+            if (data.link) addLink(data.link, "Abrir Estoque › Mín. e lote");
             if (data.pendencias && data.pendencias.length) addCards(data.pendencias);
             if (data.sugestoes && data.sugestoes.length) renderChips(data.sugestoes);
         } catch (e) {
@@ -1808,6 +1823,33 @@ if ("serviceWorker" in navigator) {
     }
     setTimeout(checarMensagens, 4000);
     setInterval(checarMensagens, 2 * 60 * 1000);
+    {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}
+
+    // ----- Mínimo/lote do Estoque: só quem autoriza a gravação no GRV -----
+    // Resumo uma vez por dia e item fora do comum no mesmo dia; o servidor
+    // guarda o que já avisou a cada pessoa.
+    let estoqueFila = [];
+    function flushEstoque() {
+        if (!estoqueFila.length) return;
+        estoqueFila.forEach((m) => { addBot(m.texto); addLink(m.link, "Abrir Estoque › Mín. e lote"); });
+        estoqueFila = [];
+    }
+    async function checarEstoque() {
+        try {
+            const r = await fetch("/api/logistica/estoque/minimo-lote/bia", { headers: { "Accept": "application/json" } });
+            if (!r.ok) return;
+            const d = await r.json();
+            (d.mensagens || []).forEach((m) => {
+                if (iniciada) { addBot(m.texto); addLink(m.link, "Abrir Estoque › Mín. e lote"); }
+                else estoqueFila.push(m);
+                if (!panel.classList.contains("open")) mostrarToast(m.texto.split("\n")[0]);
+                toggle.classList.add("bia-has-news");
+            });
+        } catch (e) { /* silencioso */ }
+    }
+    setTimeout(checarEstoque, 15000);
+    setInterval(checarEstoque, 10 * 60 * 1000);
+    {% endif %}
 })();
 </script>
 </body>

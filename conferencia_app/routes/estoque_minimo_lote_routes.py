@@ -3,57 +3,30 @@
 Regras em services/estoque_minimo_lote_service.py."""
 from __future__ import annotations
 
-from datetime import datetime
-
 from flask import Blueprint, jsonify, request, session
 
-from ..auth import permission_required
-from ..services import estoque_foto_service as foto_svc
+from ..auth import is_admin_session, permission_required
 from ..services import estoque_minimo_lote_service as svc
-from ..services import estoque_planejamento_service as planejamento_svc
-from .logistica_inventario_routes import ESTOQUE_VISOES, VISOES_PLANEJAMENTO, _montar_estoque
 
 estoque_minimo_lote_bp = Blueprint("estoque_minimo_lote", __name__)
-
-# A família inteira, com e sem saldo: item parado também pode ter mínimo a zerar.
-_SEM_FILTRO = {
-    "termo": "", "incluir_sem_saldo": True, "limite": None, "nivel": "",
-    "estoque_minimo": False, "excedente": False, "slow_mover": False,
-}
-
-
-def _pendencias() -> tuple[list[dict], list[dict], list[str]]:
-    """(pendências, fotos usadas, visões sem dado) a partir das fotos do Estoque."""
-    parametros = planejamento_svc.obter_parametros()
-    blocos, fotos, sem_dado = [], [], []
-    for visao, cfg in ESTOQUE_VISOES.items():
-        if visao not in VISOES_PLANEJAMENTO:
-            continue
-        dados, foto = foto_svc.ler(visao)
-        montado = _montar_estoque(visao, dados, parametros, foto["versao"], _SEM_FILTRO) if dados else None
-        if not montado or not montado["planejamento_ativo"]:
-            sem_dado.append(cfg["label"])
-            continue
-        blocos.append({
-            "visao": visao, "label": cfg["label"],
-            "foto_em": datetime.fromisoformat(foto["versao"]), "itens": montado["items"],
-        })
-        fotos.append({"visao": visao, "label": cfg["label"], "atualizado_em": foto["atualizado_em"]})
-    return svc.pendencias(blocos), fotos, sem_dado
 
 
 @estoque_minimo_lote_bp.route("/api/logistica/estoque/minimo-lote", methods=["GET"])
 @permission_required(svc.PERMISSION)
 def minimo_lote_lista():
-    itens, fotos, sem_dado = _pendencias()
-    return jsonify({"itens": itens, "fotos": fotos, "sem_dado": sem_dado})
+    dados = svc.coletar()
+    # Parâmetros e ajuste do item: o painel de cálculo é o mesmo das visões.
+    return jsonify({
+        "itens": svc.pendencias(dados["blocos"]), "fotos": dados["fotos"], "sem_dado": dados["sem_dado"],
+        "parametros": dados["parametros"], "pode_editar": is_admin_session(),
+    })
 
 
 @estoque_minimo_lote_bp.route("/api/logistica/estoque/minimo-lote/autorizar", methods=["POST"])
 @permission_required(svc.PERMISSION)
 def minimo_lote_autorizar():
     corpo = request.get_json(silent=True) or {}
-    pendentes, _, _ = _pendencias()
+    pendentes = svc.pendencias(svc.coletar()["blocos"])
     try:
         resultados = svc.autorizar(corpo.get("itens"), pendentes, session.get("username") or "")
     except ValueError as exc:
@@ -65,3 +38,29 @@ def minimo_lote_autorizar():
 @permission_required(svc.PERMISSION)
 def minimo_lote_envios():
     return jsonify({"envios": svc.historico()})
+
+
+@estoque_minimo_lote_bp.route("/api/logistica/estoque/minimo-lote/bia", methods=["GET"])
+@permission_required(svc.PERMISSION)
+def minimo_lote_bia():
+    """Avisos da Bia (resumo do dia e itens fora do comum) ainda não
+    entregues a quem está logado."""
+    return jsonify({"mensagens": svc.avisos_bia(str(session.get("username") or "").strip())})
+
+
+@estoque_minimo_lote_bp.route("/api/logistica/estoque/minimo-lote/automatico", methods=["GET"])
+@permission_required(svc.PERMISSION)
+def minimo_lote_automaticos():
+    return jsonify({"automaticos": list(svc.automaticos().values())})
+
+
+@estoque_minimo_lote_bp.route("/api/logistica/estoque/minimo-lote/automatico", methods=["POST"])
+@permission_required(svc.PERMISSION)
+def minimo_lote_definir_automatico():
+    """Liga/desliga a gravação diária sem autorização: quem autoriza escolhe."""
+    corpo = request.get_json(silent=True) or {}
+    try:
+        mudou = svc.definir_automatico(corpo.get("codigos"), bool(corpo.get("ativo")), session.get("username") or "")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"alterados": mudou})

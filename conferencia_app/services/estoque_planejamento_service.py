@@ -598,6 +598,14 @@ def calcular_item(
     if multiplo and lote:
         # Só compra barra inteira: o lote vira múltiplo, pelo menos uma barra.
         lote = max(1, math.ceil(lote / multiplo - 1e-9)) * multiplo
+    if lote is not None and estoque_minimo > lote:
+        # Lote nunca menor que o mínimo (04/12/2026): o GRV compra o lote, e
+        # com o saldo zerado um lote menor não devolve o item ao mínimo
+        # (28-16-00105: mínimo 2, lote 1 - comprava 1 e seguia abaixo).
+        lote = estoque_minimo
+        if multiplo:
+            lote = max(1, math.ceil(lote / multiplo - 1e-9)) * multiplo
+        lote_origem = "minimo"
 
     # Sem giro tem mínimo e lote zero: o saldo inteiro é excedente.
     estoque_maximo = estoque_minimo + (lote or 0.0)
