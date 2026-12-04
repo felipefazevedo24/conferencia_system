@@ -4947,6 +4947,38 @@ class EstoqueParametroItem(db.Model):
     atualizado_em = db.Column(db.DateTime, default=agora_br, onupdate=agora_br)
 
 
+class EstoqueMinimoLoteGrvEnvio(db.Model):
+    """Log de cada envio de estoque mínimo/lote econômico ao GRV (04/12/2026).
+
+    Nada vai para o GRV sem alguém autorizar na aba "Mínimo e lote" do
+    Estoque: o Sync só lista onde o sugerido difere do GRV. Cada autorização
+    vira uma linha aqui, com quem autorizou, o valor que o GRV tinha, o
+    sugerido e o que foi enviado (quem autoriza pode mudar o sugerido), e a
+    resposta do GRV. Campo não enviado fica nulo nas três colunas dele.
+
+    Também serve de valor atual do GRV enquanto a foto do Estoque é anterior
+    ao envio: sem isso o item voltaria para a lista até a próxima foto.
+    """
+
+    __tablename__ = "estoque_minimo_lote_grv_envio"
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(60), nullable=False, index=True)  # como no GRV (28-02-00071)
+    descricao = db.Column(db.String(300))
+    unidade = db.Column(db.String(10))
+    visao = db.Column(db.String(30))
+    minimo_anterior = db.Column(db.Float)
+    minimo_sugerido = db.Column(db.Float)
+    minimo_enviado = db.Column(db.Float)
+    lote_anterior = db.Column(db.Float)
+    lote_sugerido = db.Column(db.Float)
+    lote_enviado = db.Column(db.Float)
+    autorizado_por = db.Column(db.String(100), nullable=False)
+    autorizado_em = db.Column(db.DateTime, nullable=False, default=agora_br, index=True)
+    sucesso = db.Column(db.Boolean, nullable=False, default=False)
+    erro = db.Column(db.String(500))
+
+
 class EstoqueTelaFoto(db.Model):
     """Foto do que a tela de Estoque busca no GRV, uma linha por visão.
 

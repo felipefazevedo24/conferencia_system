@@ -748,6 +748,54 @@ def atualizar_localizacao_estoque(codigo_interno: str, localizacao_estoque: str,
     return resp.json() if resp.content else {}
 
 
+def atualizar_minimo_lote_estoque(codigo_interno: str, campos: dict[str, float]) -> dict:
+    """Grava estoque_minimo e/ou lote_economico no GRV (empresa 1, depósito 1,
+    fixos na API). Mesmo PATCH da localização: a API só altera os campos que
+    vêm no corpo (04/12/2026). Só chamar depois de alguém autorizar - ver
+    estoque_minimo_lote_service."""
+    codigo_interno = str(codigo_interno or "").strip()
+    if not codigo_interno:
+        raise ValueError("codigo_interno é obrigatório.")
+    corpo = {c: v for c, v in (campos or {}).items() if c in ("estoque_minimo", "lote_economico")}
+    if not corpo:
+        raise ValueError("Nada a alterar.")
+
+    app = current_app._get_current_object()
+    base_url = str(
+        os.environ.get("INVENTARIO_LOCALIZACAO_API_URL")
+        or app.config.get("INVENTARIO_LOCALIZACAO_API_URL")
+        or ""
+    ).strip().rstrip("/")
+    if not base_url:
+        raise ValueError("INVENTARIO_LOCALIZACAO_API_URL nao configurada.")
+    try:
+        timeout = int(
+            os.environ.get("INVENTARIO_LOCALIZACAO_API_TIMEOUT")
+            or app.config.get("INVENTARIO_LOCALIZACAO_API_TIMEOUT")
+            or 30
+        )
+    except (TypeError, ValueError):
+        timeout = 30
+
+    resp = requests.patch(
+        f"{base_url}/{quote(codigo_interno, safe='')}/localizacao",
+        headers={"Content-Type": "application/json"},
+        json=corpo,
+        timeout=timeout,
+    )
+    if resp.status_code == 404:
+        raise ValueError(f"Código interno '{codigo_interno}' não encontrado no GRV.")
+    if resp.status_code == 422:
+        detalhe = ""
+        try:
+            detalhe = str(resp.json())
+        except ValueError:
+            pass
+        raise ValueError(f"O GRV recusou os valores.{(' ' + detalhe) if detalhe else ''}")
+    resp.raise_for_status()
+    return resp.json() if resp.content else {}
+
+
 def qtde_grv_para(codigo_produto: str, local_codigo: str, estoque: dict[str, Any]) -> float | None:
     """Resolve a quantidade do GRV para um item do inventario: tenta casar
     por codigo+local primeiro (mais preciso); se o local nao bater com o
