@@ -119,6 +119,11 @@
             </div>
             <div><button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" id="st-nova-add-item"><i class="fas fa-plus"></i> Adicionar peça</button></div>
             <div class="st-field">
+                <label>Anexos gerais <small class="st-muted">— valem para todas as peças (norma, especificação, procedimento…); opcional</small></label>
+                <input type="file" multiple id="st-nova-anexos">
+                <div class="st-muted" id="st-nova-anexos-lista"></div>
+            </div>
+            <div class="st-field">
                 <label>Mensagem para o fornecedor <small class="st-muted">— vai no e-mail e no link (prazo de entrega desejado, observações técnicas…)</small></label>
                 <textarea id="st-nova-texto" class="eui-input" rows="5"></textarea>
             </div>
@@ -197,6 +202,7 @@
 (function () {
     const $ = (id) => document.getElementById(id);
     const PODE_ANALISAR = {{ 'true' if pode_analisar else 'false' }};
+    const PODE_COTAR = {{ 'true' if pode_cotar else 'false' }};
     const PODE_SEM_HOMOLOGACAO = {{ 'true' if pode_sem_homologacao else 'false' }};
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const brl = (v) => v == null ? "—" : "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -280,6 +286,20 @@
             </tr>`).join("");
     }
     const itemVazio = () => ({ codigo: "", descricao: "", quantidade: "", n_os: "", arquivos: [], aviso: "" });
+    let anexosNova = [];  // chaves em arquivosNova
+    function renderAnexosNova() {
+        $("st-nova-anexos-lista").innerHTML = anexosNova.map((k, n) =>
+            `${esc(arquivosNova[k].name)} <a href="#" data-rem-anexo="${n}" title="Remover">×</a>`).join("<br>");
+    }
+    $("st-nova-anexos").addEventListener("change", (e) => {
+        Array.from(e.target.files).forEach((f) => { const k = "geral" + (++chaveArquivo); arquivosNova[k] = f; anexosNova.push(k); });
+        e.target.value = "";
+        renderAnexosNova();
+    });
+    $("st-nova-anexos-lista").addEventListener("click", (e) => {
+        const a = e.target.closest("[data-rem-anexo]");
+        if (a) { e.preventDefault(); anexosNova.splice(+a.dataset.remAnexo, 1); renderAnexosNova(); }
+    });
 
     $("st-nova-itens").addEventListener("input", (e) => {
         const el = e.target.closest("[data-f]");
@@ -328,6 +348,8 @@
         $("st-nova-tipo").innerHTML = '<option value="">Selecione…</option>' + tipos.filter((t) => t.ativo).map((t) => `<option value="${t.id}">${esc(t.nome)}</option>`).join("");
         itensNova = [itemVazio()];
         Object.keys(arquivosNova).forEach((k) => delete arquivosNova[k]);
+        anexosNova = [];
+        renderAnexosNova();
         $("st-nova-texto").value = "";
         renderItensNova();
         carregarFornecedoresDoTipo();
@@ -340,8 +362,10 @@
         fd.append("payload", JSON.stringify({
             tipo_id: $("st-nova-tipo").value, fornecedor_ids: fornecedorIds, texto_fornecedor: $("st-nova-texto").value,
             itens: itensNova.map((it) => ({ codigo: it.codigo, descricao: it.descricao, quantidade: it.quantidade, n_os: it.n_os, arquivos: it.arquivos })),
+            anexos_gerais: anexosNova,
         }));
         itensNova.forEach((it) => it.arquivos.forEach((k) => fd.append(k, arquivosNova[k], arquivosNova[k].name)));
+        anexosNova.forEach((k) => fd.append(k, arquivosNova[k], arquivosNova[k].name));
         const btn = $("st-nova-enviar");
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando…';
@@ -398,6 +422,15 @@
             ${c.texto_fornecedor ? `<div class="st-field"><label>Mensagem enviada ao fornecedor</label><div style="white-space:pre-wrap; font-size:13px;">${esc(c.texto_fornecedor)}</div></div>` : ""}
             <div class="st-section">Peças</div>
             <div class="st-table-wrap"><table class="erp-table"><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>Qtde</th><th>OS</th><th>Desenhos</th></tr></thead><tbody>${itensHtml}</tbody></table></div>
+            <div class="st-section">Anexos gerais <small class="st-muted">— valem para todas as peças</small></div>
+            ${c.anexos.length ? c.anexos.map((a) => `<div><a href="${a.url}" target="_blank"><i class="fas fa-paperclip"></i> ${esc(a.nome)}</a> <span class="st-muted">— ${esc(a.incluido_por || "")} em ${esc(a.incluido_em || "")}</span></div>`).join("") : '<div class="st-muted">Nenhum anexo geral.</div>'}
+            ${c.status === "Aberta" && (PODE_COTAR || PODE_ANALISAR) ? `
+                <div class="st-field" style="margin-top:8px;">
+                    <label>Incluir anexo geral</label>
+                    <input type="file" multiple id="st-det-anexos">
+                    <label style="display:flex; gap:8px; font-size:13px; margin-top:6px;"><input type="checkbox" id="st-det-avisar" checked> Avisar por e-mail os fornecedores que ainda não responderam (o arquivo vai junto)</label>
+                    <div><button class="eui-btn eui-btn--ghost eui-btn--sm" id="st-det-incluir-anexo"><i class="fas fa-paperclip"></i> Incluir anexo</button></div>
+                </div>` : ""}
             <div class="st-section">Fornecedores consultados</div>
             <div class="st-table-wrap"><table class="erp-table"><thead><tr><th>Fornecedor</th><th>E-mails</th><th>Resposta</th><th>Envio</th></tr></thead><tbody>${statusLinks}</tbody></table></div>
             ${comparativo}
@@ -425,6 +458,23 @@
                 const r = await api(`/api/compras/st/cotacoes/${c.id}/escolher`, { method: "POST", body: JSON.stringify({ resposta_id: +esc_.dataset.escolher, justificativa }) });
                 toast(r.message, r.message.includes("NÃO") ? "error" : "success");
                 abrirCotacao(c.id); carregarCotacoes();
+            } else if (e.target.closest("#st-det-incluir-anexo")) {
+                const input = $("st-det-anexos");
+                if (!input.files.length) { toast("Escolha o(s) arquivo(s).", "error"); return; }
+                const fd = new FormData();
+                Array.from(input.files).forEach((f) => fd.append("arquivos", f, f.name));
+                fd.append("avisar", $("st-det-avisar").checked ? "1" : "0");
+                const btn = $("st-det-incluir-anexo");
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando…';
+                try {
+                    const r = await api(`/api/compras/st/cotacoes/${c.id}/anexos`, { method: "POST", body: fd });
+                    toast(r.message, r.falhas.length ? "error" : "success");
+                    abrirCotacao(c.id);
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-paperclip"></i> Incluir anexo';
+                }
             } else if (e.target.closest("#st-det-salvar-oc")) {
                 const r = await api(`/api/compras/st/cotacoes/${c.id}/oc`, { method: "POST", body: JSON.stringify({ cod_ordem_compra: $("st-det-oc").value }) });
                 toast(r.message, "success"); carregarCotacoes();

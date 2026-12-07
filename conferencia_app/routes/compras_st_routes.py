@@ -14,7 +14,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request, sen
 
 from ..auth import has_permission, is_admin_session, permission_required, permission_required_any
 from ..extensions import db
-from ..models import CompraStCotacao, CompraStDesenho, CompraStFornecedor, CompraStResposta, CompraStTipoServico, Usuario
+from ..models import CompraStAnexo, CompraStCotacao, CompraStDesenho, CompraStFornecedor, CompraStResposta, CompraStTipoServico, Usuario
 from ..services import compras_st_service as svc
 from ..services.smtp_service import enviar_mensagem_smtp
 from .comex_routes import _remetente_comex, _separar_emails
@@ -68,6 +68,12 @@ def _desenho_payload(d: CompraStDesenho, url: str) -> dict:
     return {"id": d.id, "nome": d.nome_arquivo, "tamanho": d.tamanho, "url": url}
 
 
+def _anexo_payload(a: CompraStAnexo, url: str) -> dict:
+    return {"id": a.id, "nome": a.nome_arquivo, "tamanho": a.tamanho, "url": url,
+            "incluido_em": a.incluido_em.strftime("%d/%m/%Y %H:%M") if a.incluido_em else None,
+            "incluido_por": a.incluido_por}
+
+
 def _item_payload(i, url_desenho) -> dict:
     return {"id": i.id, "ordem": i.ordem, "codigo": i.codigo, "descricao": i.descricao, "quantidade": i.quantidade,
             "n_os": i.n_os, "desenhos": [_desenho_payload(d, url_desenho(d)) for d in i.desenhos]}
@@ -106,6 +112,7 @@ def _cotacao_payload(c: CompraStCotacao, completo: bool = False) -> dict:
             "escolhida_em": c.escolhida_em.strftime("%d/%m/%Y %H:%M") if c.escolhida_em else None,
             "escolhida_por": c.escolhida_por,
             "itens": [_item_payload(i, lambda d: url_for("compras_st.api_baixar_desenho", desenho_id=d.id)) for i in c.itens],
+            "anexos": [_anexo_payload(a, url_for("compras_st.api_baixar_anexo", anexo_id=a.id)) for a in c.anexos],
             "respostas": [_resposta_payload(r) for r in c.respostas],
         })
     return dados
@@ -138,7 +145,7 @@ def _enviar_email_cotacao(resposta: CompraStResposta, link: str) -> None:
         f"<tr><td>{i.ordem}</td><td>{html.escape(i.codigo or '')}</td><td>{html.escape(i.descricao)}</td>"
         f"<td style='text-align:right'>{i.quantidade:g}</td></tr>" for i in c.itens
     )
-    desenhos = [d for i in c.itens for d in i.desenhos]
+    desenhos = [d for i in c.itens for d in i.desenhos] + list(c.anexos)
     total = sum(d.tamanho or 0 for d in desenhos)
     anexar = total <= MAX_ANEXOS_EMAIL
     texto = html.escape(c.texto_fornecedor or "").replace("\n", "<br>")
@@ -148,7 +155,8 @@ def _enviar_email_cotacao(resposta: CompraStResposta, link: str) -> None:
         f"<p>Solicitamos cotação do serviço de <strong>{html.escape(c.tipo.nome)}</strong> para as peças abaixo:</p>"
         f"<table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse'>"
         f"<tr><th>#</th><th>Código</th><th>Descrição</th><th>Qtde</th></tr>{linhas}</table>"
-        f"<p>Os desenhos técnicos {'seguem em anexo e também estão' if anexar else 'estão'} disponíveis no link abaixo, "
+        f"<p>Os desenhos técnicos{' e os anexos gerais (valem para todas as peças)' if c.anexos else ''} "
+        f"{'seguem em anexo e também estão' if anexar else 'estão'} disponíveis no link abaixo, "
         f"onde a cotação deve ser preenchida (preço por peça, impostos, prazo e condições):</p>"
         f"<p><a href=\"{link}\">{link}</a></p>"
         f"<p>Atenciosamente,</p><p>Columbia Machine Brasil</p>"
@@ -158,6 +166,35 @@ def _enviar_email_cotacao(resposta: CompraStResposta, link: str) -> None:
         for d in desenhos:
             parte = MIMEApplication(d.conteudo, Name=d.nome_arquivo)
             parte.add_header("Content-Disposition", "attachment", filename=d.nome_arquivo)
+            msg.attach(parte)
+    enviar_mensagem_smtp(current_app, msg, **smtp_kwargs)
+
+
+def _enviar_email_anexos(resposta: CompraStResposta, novos: list[CompraStAnexo], usuario: str) -> None:
+    """Aviso de anexo incluido depois do convite. O link nao vai: so' o hash
+    do token fica salvo - o fornecedor usa o link do e-mail original."""
+    c = resposta.cotacao
+    msg = MIMEMultipart("mixed")
+    msg["Subject"] = f"Anexo adicional – Cotação ST-{c.id:04d} – Serviço de {c.tipo.nome} – Columbia Machine Brasil"
+    remetente, smtp_kwargs = _remetente_comex()
+    msg["From"] = remetente
+    msg["To"] = ", ".join(_separar_emails(resposta.emails))
+    msg["Cc"] = _copias(c.criado_por, usuario)
+    anexar = sum(a.tamanho or 0 for a in novos) <= MAX_ANEXOS_EMAIL
+    nomes = "".join(f"<li>{html.escape(a.nome_arquivo)}</li>" for a in novos)
+    corpo = (
+        f"<p>Prezados,</p>"
+        f"<p>Incluímos documento(s) adicional(is) na cotação <strong>ST-{c.id:04d}</strong> "
+        f"(serviço de {html.escape(c.tipo.nome)}), válido(s) para todas as peças:</p><ul>{nomes}</ul>"
+        f"<p>{'Seguem em anexo e também estão' if anexar else 'Estão'} disponíveis no link da cotação "
+        f"enviado no nosso e-mail anterior. Por favor, considere-os na sua proposta.</p>"
+        f"<p>Atenciosamente,</p><p>Columbia Machine Brasil</p>"
+    )
+    msg.attach(MIMEText(corpo, "html", "utf-8"))
+    if anexar:
+        for a in novos:
+            parte = MIMEApplication(a.conteudo, Name=a.nome_arquivo)
+            parte.add_header("Content-Disposition", "attachment", filename=a.nome_arquivo)
             msg.attach(parte)
     enviar_mensagem_smtp(current_app, msg, **smtp_kwargs)
 
@@ -323,6 +360,44 @@ def api_baixar_desenho(desenho_id):
     return send_file(BytesIO(d.conteudo), mimetype=d.content_type or "application/octet-stream", download_name=d.nome_arquivo)
 
 
+@compras_st_bp.route("/api/compras/st/anexos/<int:anexo_id>")
+@permission_required_any(PERM_COTACAO, PERM_ANALISE, "PAGE_EXPEDICAO_CONF_CEGA")
+def api_baixar_anexo(anexo_id):
+    a = db.session.get(CompraStAnexo, anexo_id)
+    if not a:
+        return jsonify({"error": "Anexo não encontrado."}), 404
+    return send_file(BytesIO(a.conteudo), mimetype=a.content_type or "application/octet-stream", download_name=a.nome_arquivo)
+
+
+@compras_st_bp.route("/api/compras/st/cotacoes/<int:cotacao_id>/anexos", methods=["POST"])
+@permission_required_any(PERM_COTACAO, PERM_ANALISE)
+def api_incluir_anexos(cotacao_id):
+    """multipart: `arquivos` (varios) + `avisar` = 1 manda o arquivo por
+    e-mail a quem ainda pode responder (link valido)."""
+    c = db.session.get(CompraStCotacao, cotacao_id)
+    if not c:
+        return jsonify({"error": "Cotação não encontrada."}), 404
+    arquivos = [(f.filename, f.mimetype, f.read()) for f in request.files.getlist("arquivos")]
+    try:
+        novos = svc.incluir_anexos(c, arquivos, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    mensagem = f"{len(novos)} anexo(s) incluído(s); os fornecedores já veem no link."
+    falhas = []
+    if request.form.get("avisar") == "1":
+        pendentes = [r for r in c.respostas if svc.link_valido(r)]
+        for r in pendentes:
+            try:
+                _enviar_email_anexos(r, novos, _usuario())
+            except Exception:
+                current_app.logger.exception("Servico terceiro: falha no aviso de anexo ST-%s", c.id)
+                falhas.append(svc.nome_fornecedor(r.fornecedor))
+        mensagem += f" Aviso enviado a {len(pendentes) - len(falhas)} fornecedor(es) que ainda não responderam."
+        if falhas:
+            mensagem += f" Falha no e-mail de: {', '.join(falhas)}."
+    return jsonify({"message": mensagem, "falhas": falhas, "cotacao": _cotacao_payload(c, completo=True)})
+
+
 @compras_st_bp.route("/api/compras/st/respostas/<int:resposta_id>/proposta")
 @permission_required_any(PERM_COTACAO, PERM_ANALISE)
 def api_baixar_proposta(resposta_id):
@@ -409,6 +484,7 @@ def api_publica_dados(token):
         "valido": svc.link_valido(r), "status": r.status, "numero": f"ST-{c.id:04d}", "tipo": c.tipo.nome,
         "fornecedor": svc.nome_fornecedor(r.fornecedor), "texto": c.texto_fornecedor,
         "itens": [_item_payload(i, lambda d: url_for("compras_st.api_publica_desenho", token=token, desenho_id=d.id)) for i in c.itens],
+        "anexos": [_anexo_payload(a, url_for("compras_st.api_publica_anexo", token=token, anexo_id=a.id)) for a in c.anexos],
     })
 
 
@@ -421,6 +497,17 @@ def api_publica_desenho(token, desenho_id):
         return jsonify({"error": "Desenho indisponível."}), 404
     return send_file(BytesIO(d.conteudo), mimetype=d.content_type or "application/octet-stream",
                      as_attachment=True, download_name=d.nome_arquivo)
+
+
+@compras_st_bp.route("/api/st-cotacao/<token>/anexo/<int:anexo_id>")
+def api_publica_anexo(token, anexo_id):
+    r = svc.resposta_por_token(token)
+    a = db.session.get(CompraStAnexo, anexo_id)
+    # Mesma regra do desenho: so' da propria cotacao, enquanto o link vale.
+    if not r or not a or a.cotacao_id != r.cotacao_id or not svc.link_valido(r):
+        return jsonify({"error": "Anexo indisponível."}), 404
+    return send_file(BytesIO(a.conteudo), mimetype=a.content_type or "application/octet-stream",
+                     as_attachment=True, download_name=a.nome_arquivo)
 
 
 @compras_st_bp.route("/api/st-cotacao/<token>", methods=["POST"])

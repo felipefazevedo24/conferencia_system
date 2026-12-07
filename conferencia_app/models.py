@@ -6235,6 +6235,7 @@ class CompraStCotacao(db.Model):
     respostas = db.relationship("CompraStResposta", backref="cotacao", cascade="all, delete-orphan",
                                 order_by="CompraStResposta.id", foreign_keys="CompraStResposta.cotacao_id")
     vencedora = db.relationship("CompraStResposta", foreign_keys=[vencedora_id], post_update=True)
+    anexos = db.relationship("CompraStAnexo", backref="cotacao", cascade="all, delete-orphan", order_by="CompraStAnexo.id")
 
 
 class CompraStCotacaoItem(db.Model):
@@ -6249,6 +6250,23 @@ class CompraStCotacaoItem(db.Model):
     n_os = db.Column(db.String(40), index=True)
 
     desenhos = db.relationship("CompraStDesenho", backref="item", cascade="all, delete-orphan", order_by="CompraStDesenho.id")
+
+
+class CompraStAnexo(db.Model):
+    """Anexo geral da cotacao (norma, especificacao...): vale para todas as
+    pecas, vai uma vez no e-mail e aparece no link. Pode entrar depois de
+    enviada, enquanto a cotacao esta' Aberta (pedido de 07/12/2026)."""
+
+    __tablename__ = "compra_st_anexo"
+
+    id = db.Column(db.Integer, primary_key=True)
+    cotacao_id = db.Column(db.Integer, db.ForeignKey("compra_st_cotacao.id"), nullable=False, index=True)
+    nome_arquivo = db.Column(db.String(255), nullable=False)
+    content_type = db.Column(db.String(100))
+    tamanho = db.Column(db.Integer)
+    conteudo = db.Column(db.LargeBinary().with_variant(LONGBLOB, "mysql"), nullable=False)
+    incluido_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    incluido_por = db.Column(db.String(100))
 
 
 class CompraStDesenho(db.Model):
