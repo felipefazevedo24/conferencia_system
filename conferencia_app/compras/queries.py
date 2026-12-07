@@ -2514,3 +2514,42 @@ LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.co
 WHERE COALESCE(TRIM(p.codigo_interno), '') <> ''
 GROUP BY 1, 2, 3, 4, 5;
 """
+
+# -------------------------------------------------------------------
+# Etiquetas de recebimento e avulsa (07/12/2026). A OS da compra vem de
+# tcom_aux_os (OC + produto); cod_os ali é o tos.codigo, o número que a
+# fábrica usa é tos.n_os. A avulsa busca o produto e as OS abertas que o
+# produzem (tos.cod_produto). Código comparado sem pontuação, como o resto.
+# -------------------------------------------------------------------
+SQL_ETIQUETA_OS_DA_OC = """
+SELECT DISTINCT ao.cod_ord_compra::text AS oc,
+       regexp_replace(upper(trim(p.codigo_interno::text)), '[^A-Z0-9]', '', 'g') AS codigo,
+       os.n_os
+FROM public.tcom_aux_os ao
+JOIN public.tproduto p ON p.cod_empresa = ao.cod_empresa AND p.codigo = ao.cod_produto
+JOIN public.tos os ON os.cod_empresa = ao.cod_empresa AND os.codigo = ao.cod_os
+WHERE ao.cod_empresa = %(cod_empresa)s
+  AND ao.cod_ord_compra = ANY(%(ocs)s::int[])
+  AND COALESCE(ao.cancelado, 0) = 0
+  AND COALESCE(ao.cod_os, 0) <> 0;
+"""
+
+SQL_ETIQUETA_PRODUTO = """
+SELECT p.codigo_interno, p.nome, p.unidade
+FROM public.tproduto p
+WHERE p.cod_empresa = %(cod_empresa)s
+  AND regexp_replace(upper(trim(p.codigo_interno::text)), '[^A-Z0-9]', '', 'g') = %(codigo)s
+LIMIT 1;
+"""
+
+SQL_ETIQUETA_OS_ABERTAS_DO_PRODUTO = """
+SELECT os.n_os, os.titulo
+FROM public.tos os
+JOIN public.tproduto p ON p.cod_empresa = os.cod_empresa AND p.codigo = os.cod_produto
+WHERE os.cod_empresa = %(cod_empresa)s
+  AND regexp_replace(upper(trim(p.codigo_interno::text)), '[^A-Z0-9]', '', 'g') = %(codigo)s
+  AND COALESCE(os.concluido, 0) = 0 AND COALESCE(os.cancelado, 0) = 0
+  AND os.n_os NOT LIKE 'E%%'
+ORDER BY os.codigo DESC
+LIMIT 10;
+"""

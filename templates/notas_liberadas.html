@@ -64,6 +64,24 @@
     .nl-detail-title { font-size: 22px; font-weight: 800; color: var(--eui-primary); margin: 0 0 3px; }
     .nl-detail-sub { font-weight: 700; color: var(--eui-text-soft); font-size: 13px; }
     .nl-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .btn-label { background: var(--eui-surface-2); color: var(--eui-text); border-color: var(--eui-border); }
+    .nl-et-dialog { width: min(980px, calc(100% - 24px)); max-height: calc(100vh - 40px); border: 1px solid var(--eui-border); border-radius: 14px; padding: 0; background: var(--eui-surface); color: var(--eui-text); box-shadow: 0 24px 60px rgba(15,23,42,.3); }
+    .nl-et-dialog::backdrop { background: rgba(15,23,42,.45); }
+    .nl-et-dialog form { display: flex; flex-direction: column; max-height: calc(100vh - 42px); }
+    .nl-et-head, .nl-et-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--eui-border); }
+    .nl-et-foot { border-bottom: 0; border-top: 1px solid var(--eui-border); justify-content: flex-end; }
+    .nl-et-head b { font-size: 15px; }
+    .nl-et-body { padding: 14px 18px; overflow: auto; }
+    .nl-et-tab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .nl-et-tab th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--eui-muted); padding: 6px 8px; border-bottom: 1px solid var(--eui-border); }
+    .nl-et-tab td { padding: 7px 8px; border-bottom: 1px solid var(--eui-border); vertical-align: middle; }
+    .nl-et-tab td small { display: block; color: var(--eui-muted); font-size: 11px; }
+    .nl-et-tab input[type=number], .nl-et-tab input[type=text] { width: 86px; height: 30px; padding: 0 8px; text-align: right; border: 1px solid var(--eui-border); border-radius: 7px; background: var(--eui-surface); color: var(--eui-text); }
+    .nl-et-tab input.nl-et-copias { width: 62px; }
+    .nl-et-aviso { color: #9a3412; font-size: 11px; font-weight: 700; }
+    .nl-et-msg { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; }
+    .nl-et-msg.erro { color: var(--eui-danger, #b91c1c); }
+    .nl-et-msg.ok { color: var(--eui-success, #15803d); }
     .nl-hint { font-size: 11px; font-weight: 700; color: #9a3412; background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; }
     .nl-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .info-box { background: var(--eui-surface-2); padding: 12px; border-radius: 10px; border: 1px solid var(--eui-border); }
@@ -180,6 +198,7 @@
                     <button id="btn-detail-xml" class="btn-sap btn-xml"><i class="fas fa-code"></i> XML</button>
                     <button id="btn-detail-pdf" class="btn-sap btn-pdf"><i class="fas fa-file-pdf"></i> PDF</button>
                     <button id="btn-detail-comprovante" class="btn-sap btn-proof"><i class="fas fa-clipboard-check"></i> Comprovante</button>
+                    <button id="btn-detail-etiquetas" class="btn-sap btn-label" type="button" onclick="abrirEtiquetasRecebimento()"><i class="fas fa-tags"></i> Etiquetas</button>
                 </div>
                 <div id="detail-download-hint" class="nl-hint" style="display:none;">
                     Consulta liberada. Download de XML e PDF disponível apenas para Conferente, Fiscal e Admin.
@@ -207,10 +226,89 @@
         </aside>
     </div>
 </div>
+
+<dialog id="nl-et-dialog" class="nl-et-dialog" aria-labelledby="nl-et-titulo">
+    <form method="dialog" id="nl-et-form">
+        <div class="nl-et-head"><b id="nl-et-titulo">Etiquetas de recebimento</b><button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" onclick="fecharEtiquetasRecebimento()" aria-label="Fechar">&times;</button></div>
+        <div class="nl-et-body">
+            <table class="nl-et-tab">
+                <thead><tr><th><input type="checkbox" id="nl-et-todos" checked aria-label="Todos os itens"></th><th>Item</th><th>OC</th><th>OS</th><th style="text-align:right">Qtde na etiqueta</th><th style="text-align:right">Etiquetas</th></tr></thead>
+                <tbody id="nl-et-itens"><tr><td colspan="6">Carregando...</td></tr></tbody>
+            </table>
+            <p class="nl-et-msg" id="nl-et-msg" role="status"></p>
+        </div>
+        <div class="nl-et-foot"><button type="button" class="eui-btn eui-btn--ghost" onclick="fecharEtiquetasRecebimento()">Fechar</button><button type="submit" class="eui-btn eui-btn--primary" id="nl-et-imprimir"><i class="fas fa-print"></i> Imprimir</button></div>
+    </form>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/zebra_print.js') }}?v={{ asset_version }}"></script>
 <script>
+    // ---------------------------------------- etiquetas de recebimento
+    let etiquetasPapel = '90 x 60 mm';
+    function etMsg(texto, tipo) {
+        const el = document.getElementById('nl-et-msg');
+        el.textContent = texto || '';
+        el.className = `nl-et-msg ${tipo || ''}`;
+    }
+    async function abrirEtiquetasRecebimento() {
+        if (!detalheSelecionado) return;
+        const corpo = document.getElementById('nl-et-itens');
+        corpo.innerHTML = '<tr><td colspan="6">Carregando...</td></tr>';
+        etMsg('');
+        document.getElementById('nl-et-titulo').textContent = `Etiquetas de recebimento · NF ${detalheSelecionado.numero}`;
+        document.getElementById('nl-et-todos').checked = true;
+        document.getElementById('nl-et-dialog').showModal();
+        try {
+            const resp = await fetch(`/api/etiquetas/recebimento/itens?nf=${encodeURIComponent(detalheSelecionado.numero)}`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || 'Não foi possível carregar os itens.');
+            etiquetasPapel = data.papel || etiquetasPapel;
+            corpo.innerHTML = (data.itens || []).map((i) => `<tr data-id="${i.id}">
+                <td><input type="checkbox" class="nl-et-sel" checked aria-label="Imprimir ${escapeHtml(i.codigo)}"></td>
+                <td><b>${escapeHtml(i.codigo)}</b>${i.sem_codigo_grv ? ' <span class="nl-et-aviso" title="Item sem código do GRV: sai o código do fornecedor">sem código GRV</span>' : ''}<small>${escapeHtml(i.descricao)}</small></td>
+                <td>${escapeHtml(i.oc || '—')}</td>
+                <td>${escapeHtml(i.os || '—')}</td>
+                <td style="text-align:right"><input type="text" inputmode="decimal" class="nl-et-qtde" value="${escapeHtml(formatarNumero(i.quantidade))}" aria-label="Quantidade na etiqueta"> <small style="display:inline">${escapeHtml(i.unidade)}</small></td>
+                <td style="text-align:right"><input type="number" class="nl-et-copias" min="1" max="50" value="1" aria-label="Número de etiquetas"></td>
+            </tr>`).join('') || '<tr><td colspan="6">Sem itens.</td></tr>';
+        } catch (err) {
+            corpo.innerHTML = '';
+            etMsg(err.message, 'erro');
+        }
+    }
+    function fecharEtiquetasRecebimento() { document.getElementById('nl-et-dialog').close(); }
+    document.getElementById('nl-et-todos').addEventListener('change', (e) => {
+        document.querySelectorAll('#nl-et-itens .nl-et-sel').forEach((c) => { c.checked = e.target.checked; });
+    });
+    document.getElementById('nl-et-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const linhas = [...document.querySelectorAll('#nl-et-itens tr[data-id]')].filter((tr) => tr.querySelector('.nl-et-sel').checked);
+        if (!linhas.length) { etMsg('Escolha pelo menos um item.', 'erro'); return; }
+        // id:etiquetas:quantidade. Com vírgula, o ponto é de milhar e sai;
+        // sem vírgula, "1.5" é decimal e fica.
+        const itens = linhas.map((tr) => {
+            const digitado = tr.querySelector('.nl-et-qtde').value.trim();
+            const qtde = digitado.includes(',') ? digitado.replace(/\./g, '') : digitado;
+            return `${tr.dataset.id}:${tr.querySelector('.nl-et-copias').value || 1}:${qtde}`;
+        }).join(';');
+        const base = `/api/etiquetas/recebimento`;
+        const query = `?itens=${encodeURIComponent(itens)}`;
+        const botao = document.getElementById('nl-et-imprimir');
+        botao.disabled = true;
+        etMsg('Enviando...');
+        try {
+            const r = await ZebraPrint.imprimir({ zplUrl: `${base}.zpl${query}`, pdfUrl: `${base}.pdf${query}`, papel: etiquetasPapel });
+            if (r.via === 'zebra') etMsg(`Enviado para a Zebra${r.impressora ? ' (' + r.impressora + ')' : ''}.`, 'ok');
+            else etMsg(`${r.motivo} Abrimos o PDF.`, '');
+        } catch (err) {
+            etMsg(err.message, 'erro');
+        } finally {
+            botao.disabled = false;
+        }
+    });
+
     const CAN_DOWNLOAD_DOCUMENTS = document.querySelector('.main-content')?.dataset?.canDownloadDocuments === 'true';
     let notasLiberadas = [];
     let notasFiltradas = [];

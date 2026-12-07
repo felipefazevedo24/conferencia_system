@@ -32,7 +32,7 @@
     </div>
     <div class="end-search"><i class="fas fa-search" aria-hidden="true"></i><input id="end-search" type="search" autocomplete="off" placeholder="Código ou descrição do material" aria-label="Buscar"><button id="end-scan-search" type="button" class="end-search-scan" title="Ler a etiqueta do endereço" aria-label="Ler a etiqueta do endereço pela câmera"><i class="fas fa-qrcode"></i></button></div>
    </div>
-   <div class="end-toolbar-actions"><button id="end-refresh" type="button" class="eui-btn eui-btn--secondary" title="Atualizar" aria-label="Atualizar"><i class="fas fa-rotate"></i></button><button id="end-move" type="button" class="eui-btn eui-btn--primary"><i class="fas fa-exchange-alt"></i> Movimentar material</button></div>
+   <div class="end-toolbar-actions"><button id="end-refresh" type="button" class="eui-btn eui-btn--secondary" title="Atualizar" aria-label="Atualizar"><i class="fas fa-rotate"></i></button><button id="end-label" type="button" class="eui-btn eui-btn--secondary"><i class="fas fa-tag"></i> Etiqueta avulsa</button><button id="end-move" type="button" class="eui-btn eui-btn--primary"><i class="fas fa-exchange-alt"></i> Movimentar material</button></div>
   </div>
   <div class="end-filterbar">
    <span class="end-filterbar-label">Situação</span>
@@ -105,6 +105,19 @@
    <div class="end-form-grid"><label class="end-full"><span id="end-count-label">Quantidade contada</span><input id="end-count-quantity" required inputmode="decimal" placeholder="0,00" autocomplete="off"></label></div>
   </div><div class="end-dialog-foot"><button type="button" id="end-count-cancel" class="eui-btn eui-btn--secondary">Cancelar</button><button type="submit" id="end-count-submit" class="eui-btn eui-btn--primary">Abrir inventário</button></div>
  </form></dialog>
+ <dialog id="end-label-dialog" class="end-dialog end-dialog--sm" aria-labelledby="end-label-title"><form id="end-label-form">
+  <div class="end-dialog-head"><div><div class="end-eyebrow">ETIQUETA</div><h2 id="end-label-title">Etiqueta avulsa</h2></div><button type="button" id="end-label-close" class="eui-btn eui-btn--secondary" aria-label="Fechar"><i class="fas fa-times"></i></button></div>
+  <div class="end-dialog-body"><div id="end-label-feedback" class="end-feedback" role="status"></div>
+   <div class="end-form-grid">
+    <label class="end-full"><span>Código</span><div class="end-input-action"><input id="end-label-code" required maxlength="40" autocomplete="off" placeholder="Bipe ou digite o código"><button type="button" data-scan="end-label-code" aria-label="Ler código pela câmera"><i class="fas fa-qrcode"></i></button></div></label>
+    <label class="end-full"><span>Descrição</span><textarea id="end-label-desc" required maxlength="300" rows="2" placeholder="Vem do GRV pelo código"></textarea></label>
+    <label><span>Quantidade</span><input id="end-label-qty" required inputmode="decimal" placeholder="0" autocomplete="off"></label>
+    <label><span>Unidade</span><input id="end-label-unit" maxlength="10" placeholder="UN, PC, KG…" autocomplete="off"></label>
+    <label><span>OS <small>(opcional)</small></span><input id="end-label-os" maxlength="30" list="end-label-os-list" placeholder="—" autocomplete="off"><datalist id="end-label-os-list"></datalist></label>
+    <label><span>Etiquetas</span><input id="end-label-copies" type="number" min="1" max="50" value="1" required></label>
+   </div><p id="end-label-os-hint" class="end-note" hidden></p>
+  </div><div class="end-dialog-foot"><button type="button" id="end-label-cancel" class="eui-btn eui-btn--secondary">Cancelar</button><button type="submit" id="end-label-submit" class="eui-btn eui-btn--primary"><i class="fas fa-print"></i> Imprimir</button></div>
+ </form></dialog>
  <dialog id="end-camera" class="end-dialog" aria-label="Ler etiqueta"><div class="end-dialog-body"><h2>Ler etiqueta</h2><div id="end-reader"></div><p id="end-camera-feedback" role="status"></p><button id="end-camera-close" class="eui-btn eui-btn--secondary">Cancelar leitura</button></div></dialog>
 </div>
 {% include 'recebimento_dialog.html' %}
@@ -114,4 +127,79 @@
 <script src="{{ url_for('static', filename='js/tabela_ordenavel.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='js/recebimento_enderecamento.js') }}?v={{ asset_version }}"></script>
 <script src="{{ url_for('static', filename='js/enderecamento.js') }}?v={{ asset_version }}"></script>
+<script src="{{ url_for('static', filename='js/zebra_print.js') }}?v={{ asset_version }}"></script>
+<script>
+(() => {
+    // Etiqueta avulsa (material produzido): o código traz descrição, unidade e
+    // as OS abertas do GRV; quantidade e OS a pessoa confirma.
+    const $ = (id) => document.getElementById(id);
+    const dialogo = $('end-label-dialog');
+    let ultimoCodigo = '';
+    const aviso = (texto, tipo) => { $('end-label-feedback').textContent = texto || ''; $('end-label-feedback').className = `end-feedback ${tipo || ''}`; };
+    function abrir() {
+        $('end-label-form').reset();
+        $('end-label-copies').value = 1;
+        $('end-label-os-list').innerHTML = '';
+        $('end-label-os-hint').hidden = true;
+        ultimoCodigo = '';
+        aviso('');
+        dialogo.showModal();
+        $('end-label-code').focus();
+    }
+    async function buscar() {
+        const codigo = $('end-label-code').value.trim();
+        if (!codigo || codigo === ultimoCodigo) return;
+        ultimoCodigo = codigo;
+        aviso('Buscando no GRV...');
+        try {
+            const resp = await fetch(`/api/etiquetas/avulsa/produto?codigo=${encodeURIComponent(codigo)}`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || 'Falha ao buscar o código.');
+            if (!data.grv_ok) { aviso('O GRV não respondeu: preencha a descrição.', 'warn'); return; }
+            if (!data.encontrado) { aviso('Código não encontrado no GRV.', 'error'); return; }
+            $('end-label-code').value = data.codigo;
+            ultimoCodigo = data.codigo;
+            $('end-label-desc').value = data.descricao;
+            if (data.unidade) $('end-label-unit').value = data.unidade;
+            const oss = data.os_abertas || [];
+            $('end-label-os-list').innerHTML = oss.map((o) => `<option value="${o.n_os}">${o.titulo || ''}</option>`).join('');
+            $('end-label-os').value = oss.length === 1 ? oss[0].n_os : '';
+            $('end-label-os-hint').hidden = false;
+            $('end-label-os-hint').textContent = oss.length > 1 ? `${oss.length} OS abertas para este código: escolha na lista da OS.`
+                : oss.length === 1 ? 'Uma OS aberta para este código, já preenchida.' : 'Nenhuma OS aberta para este código.';
+            aviso('');
+            $('end-label-qty').focus();
+        } catch (err) {
+            aviso(err.message, 'error');
+        }
+    }
+    $('end-label').addEventListener('click', abrir);
+    $('end-label-close').addEventListener('click', () => dialogo.close());
+    $('end-label-cancel').addEventListener('click', () => dialogo.close());
+    $('end-label-code').addEventListener('change', buscar);
+    // Leitura pela câmera preenche o campo sem disparar "change".
+    $('end-camera').addEventListener('close', () => { if (dialogo.open) buscar(); });
+    $('end-label-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+    $('end-label-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const params = new URLSearchParams({
+            codigo: $('end-label-code').value.trim(), descricao: $('end-label-desc').value.trim(),
+            quantidade: $('end-label-qty').value.trim(), unidade: $('end-label-unit').value.trim(),
+            os: $('end-label-os').value.trim(), copias: $('end-label-copies').value || '1',
+        });
+        const botao = $('end-label-submit');
+        botao.disabled = true;
+        aviso('Enviando...');
+        try {
+            const r = await ZebraPrint.imprimir({ zplUrl: `/api/etiquetas/avulsa.zpl?${params}`, pdfUrl: `/api/etiquetas/avulsa.pdf?${params}`, papel: '90 x 60 mm' });
+            if (r.via === 'zebra') aviso(`Enviado para a Zebra${r.impressora ? ' (' + r.impressora + ')' : ''}.`, 'success');
+            else aviso(`${r.motivo} Abrimos o PDF.`, 'warn');
+        } catch (err) {
+            aviso(err.message, 'error');
+        } finally {
+            botao.disabled = false;
+        }
+    });
+})();
+</script>
 {% endblock %}
