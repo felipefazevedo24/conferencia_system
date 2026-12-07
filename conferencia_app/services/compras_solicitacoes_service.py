@@ -267,3 +267,68 @@ def analisar() -> dict:
         "ocs_da_foto": ocs is None,
         "gerado_em": agora_br().strftime("%d/%m/%Y %H:%M"),
     }
+
+
+# ── Aviso de importado no Teams (Supply Chain) ──────────────────────────
+TEAMS_ENV, TEAMS_CHAVE = "TEAMS_WEBHOOK_SUPPLY_CHAIN_URL", "webhook_supply_chain"
+LINHAS_POR_CARD = 30
+
+
+def _linha_importado(s: dict) -> str:
+    codigo = str(s.get("codigo") or "").strip()
+    unidade = str(s.get("unidade") or "").strip()
+    pedido = max(0.0, _f(s.get("qtde")) - _f(s.get("qtde_entregue")))
+    partes = [f"**{s.get('cod_solicitacao')}** · {codigo} {str(s.get('descricao') or '').strip()}",
+              f"{_n(pedido)} {unidade}".strip(), str(s.get("solicitante") or "").strip()]
+    if s.get("n_os"):
+        partes.append(f"OS {str(s['n_os']).strip()}")
+    necessidade = _dia(s.get("dt_necessidade"))
+    if necessidade:
+        partes.append(f"precisa em {necessidade:%d/%m/%Y}")
+    ultima = _dia(s.get("uc_data"))
+    if ultima:
+        preco = _f(s.get("uc_preco"))
+        valor = f" a R$ {_n(round(preco, 2))}/{unidade}" if preco else ""
+        partes.append(f"última compra {ultima:%d/%m/%Y} de {str(s.get('uc_fornecedor') or '').strip()}{valor}")
+    return " · ".join(p for p in partes if p)
+
+
+def avisar_importados(simular: bool = False) -> dict:
+    """Avisa no grupo de Supply Chain as solicitações abertas de item
+    importado que ainda não foram avisadas. Grava só o que o Teams aceitou:
+    falhou, a próxima rodada tenta de novo."""
+    from ..extensions import db
+    from ..models import CompraImportadoAviso
+    from . import teams_service
+
+    avisadas = {(a.cod_solicitacao, a.guid_linha)
+                for a in CompraImportadoAviso.query.with_entities(CompraImportadoAviso.cod_solicitacao,
+                                                                  CompraImportadoAviso.guid_linha)}
+    novas = []
+    for s in _buscar_solicitacoes():
+        chave = (int(s.get("cod_solicitacao") or 0), str(s.get("guid_linha") or "").strip())
+        if _origem(s.get("uc_cfop")) == "importado" and chave[0] and chave not in avisadas:
+            avisadas.add(chave)
+            novas.append((chave, s))
+    novas.sort(key=lambda n: (str(n[1].get("dt_solicitacao") or ""), n[0][0]))
+    if simular or not novas:
+        return {"novas": len(novas), "enviadas": 0, "linhas": [_linha_importado(s) for _, s in novas]}
+
+    enviadas = 0
+    for i in range(0, len(novas), LINHAS_POR_CARD):
+        lote = novas[i:i + LINHAS_POR_CARD]
+        total = len(lote)
+        ok = teams_service.enviar_card_agora(
+            "🌎 Solicitação de item importado",
+            f"{total} solicitação de importado" if total == 1 else f"{total} solicitações de importado",
+            "\n\n".join(_linha_importado(s) for _, s in lote),
+            env_var=TEAMS_ENV, config_key=TEAMS_CHAVE,
+        )
+        if not ok:
+            break
+        for (cod, guid), s in lote:
+            db.session.add(CompraImportadoAviso(cod_solicitacao=cod, guid_linha=guid,
+                                                codigo=str(s.get("codigo") or "").strip()[:60]))
+        db.session.commit()
+        enviadas += total
+    return {"novas": len(novas), "enviadas": enviadas}

@@ -6406,3 +6406,19 @@ class ProjetoTarefaDependencia(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     tarefa_id = db.Column(db.Integer, db.ForeignKey("projeto_tarefa.id"), nullable=False, index=True)
     depende_de_id = db.Column(db.Integer, db.ForeignKey("projeto_tarefa.id"), nullable=False, index=True)
+
+
+class CompraImportadoAviso(db.Model):
+    """Linha de solicitação de compra de item importado já avisada no grupo
+    de Supply Chain do Teams (07/12/2026). A rotina de hora em hora
+    (scripts/aviso_solicitacao_importado.py) avisa só o que não está aqui.
+    Importado = última NF de entrada do item com CFOP 3.xxx."""
+
+    __tablename__ = "compra_importado_aviso"
+    __table_args__ = (db.UniqueConstraint("cod_solicitacao", "guid_linha", name="uq_compra_importado_aviso"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    cod_solicitacao = db.Column(db.Integer, nullable=False)
+    guid_linha = db.Column(db.String(64), nullable=False)
+    codigo = db.Column(db.String(60))
+    avisado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
