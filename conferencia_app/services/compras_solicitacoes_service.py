@@ -1,9 +1,11 @@
 """Análise das solicitações de compra abertas no GRV (pedido de Compras em
 18/11/2026: "aparece um monte de solicitação que às vezes nem precisa").
 
-Para cada solicitação pendente ou aprovada sem OC, diz se faz sentido pelo
-planejamento do Estoque, quanto custa o que foi pedido e quanto custaria o
-certo. Só leitura: a correção continua no GRV.
+Mesmas solicitações da tela do GRV (pendentes e aprovadas ainda sem
+cotação). Para cada uma: tempo em aberto, destino (OS ou estoque), última
+compra (e por ela se o item é importado) e se faz sentido pelo planejamento
+do Estoque, quanto custa o que foi pedido e quanto custaria o certo. Só
+leitura: a correção continua no GRV.
 
 Regra (mínimo/máximo do planejamento do Sync): posição = disponível de agora
 + pendente das OCs abertas. Só compra se a posição estiver abaixo do mínimo
@@ -16,15 +18,12 @@ solicitação é de hoje."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date
 
 from flask import current_app
 
 from . import estoque_planejamento_service as planejamento_svc
 from ..tempo import agora_br
-
-# Aprovada sem OC mais velha que isso é cotação abandonada: fica de fora.
-APROVADAS_JANELA_DIAS = 180
 
 VEREDITOS = {
     "nao_precisa": "Não precisa",
@@ -51,9 +50,8 @@ def _n(valor) -> str:
 def _buscar_solicitacoes() -> list[dict]:
     from ..compras import queries
     from ..compras.db import fetch_all
-    desde = (agora_br().date() - timedelta(days=APROVADAS_JANELA_DIAS)).isoformat()
     try:
-        return fetch_all(queries.SQL_COMPRAS_SOLICITACOES_ABERTAS, {"cod_empresa": 1, "aprovadas_desde": desde})
+        return fetch_all(queries.SQL_COMPRAS_SOLICITACOES_ABERTAS, {"cod_empresa": 1})
     except Exception:
         current_app.logger.warning("Solicitações de compra: GRV não respondeu.", exc_info=True)
         raise ValueError("Não deu para consultar as solicitações no GRV agora. Tente de novo em instantes.") from None
@@ -124,6 +122,35 @@ def _necessidade(chave: str, plano_item: dict | None, saldo: dict | None, ocs: d
             "motivo": f"Posição de {_n(posicao)}{un}{oc_txt} abaixo do mínimo de {_n(minimo)}: comprar {_n(certo)}{barras} sem passar do máximo de {_n(maximo)}."}
 
 
+def _dia(valor) -> date | None:
+    try:
+        return date.fromisoformat(str(valor or "")[:10])
+    except ValueError:
+        return None
+
+
+def _origem(cfop) -> str | None:
+    """Pela última NF de entrada: CFOP 3.xxx é compra do exterior."""
+    cfop = str(cfop or "")
+    if not cfop:
+        return None
+    return "importado" if cfop.startswith("3") else "nacional"
+
+
+def _agrupar(itens: list[dict], chave: str) -> list[dict]:
+    grupos: dict[str, dict] = {}
+    for x in itens:
+        nome = x.get(chave) or "Sem informação"
+        g = grupos.setdefault(nome, {"nome": nome, "linhas": 0, "valor_pedido": 0.0, "excesso_valor": 0.0})
+        g["linhas"] += 1
+        g["valor_pedido"] += x["valor_pedido"] or 0
+        g["excesso_valor"] += x["excesso_valor"] or 0
+    for g in grupos.values():
+        g["valor_pedido"] = round(g["valor_pedido"], 2)
+        g["excesso_valor"] = round(g["excesso_valor"], 2)
+    return sorted(grupos.values(), key=lambda g: (-g["valor_pedido"], -g["linhas"], g["nome"]))
+
+
 def analisar() -> dict:
     linhas = _buscar_solicitacoes()
     planos, fotos = _planos()
@@ -134,6 +161,7 @@ def analisar() -> dict:
     for l in linhas:
         por_item.setdefault(planejamento_svc.chave_codigo(l.get("codigo")), []).append(l)
 
+    hoje = agora_br().date()
     itens = []
     for chave, solicitacoes in por_item.items():
         plano_item = planos.get(chave)
@@ -167,6 +195,7 @@ def analisar() -> dict:
                 veredito = "ok"
             else:
                 veredito = "acima" if pedido > certo else "abaixo"
+            aberta_em, necessidade = _dia(s.get("dt_solicitacao")), _dia(s.get("dt_necessidade"))
             valor_pedido = round(pedido * custo, 2) if custo else None
             valor_certo = round(certo * custo, 2) if custo and certo is not None else None
             itens.append({
@@ -175,12 +204,22 @@ def analisar() -> dict:
                 "em_cotacao": bool(s.get("em_cotacao")),
                 "data": str(s.get("dt_solicitacao") or "")[:10] or None,
                 "necessidade": str(s.get("dt_necessidade") or "")[:10] or None,
+                "dias_aberto": (hoje - aberta_em).days if aberta_em else None,
+                "dias_atraso": (hoje - necessidade).days if necessidade and necessidade < hoje else None,
                 "solicitante": str(s.get("solicitante") or "").strip(),
                 "codigo": str(s.get("codigo") or "").strip(),
                 "descricao": str(s.get("descricao") or "").strip(),
                 "familia": str(s.get("familia") or "").strip(),
+                "grupo": str(s.get("grupo") or "").strip(),
                 "unidade": unidade,
                 "cod_os": s.get("cod_os"),
+                "os": str(s.get("n_os") or "").strip() or (str(s["cod_os"]) if s.get("cod_os") else ""),
+                "destino": "OS" if para_os else "Estoque",
+                "origem": _origem(s.get("uc_cfop")),
+                "uc_data": str(s.get("uc_data") or "")[:10] or None,
+                "uc_nf": str(s.get("uc_nf") or "").strip(),
+                "uc_fornecedor": str(s.get("uc_fornecedor") or "").strip(),
+                "uc_preco": round(_f(s.get("uc_preco")), 4) or None,
                 "obs": str(s.get("obs") or s.get("obs_sistema") or "").strip(),
                 "pedido": pedido,
                 "certo": certo,
@@ -211,12 +250,20 @@ def analisar() -> dict:
         "valor_certo": round(sum(x["valor_certo"] or 0 for x in avaliados), 2),
         "excesso_valor": round(sum(x["excesso_valor"] or 0 for x in avaliados), 2),
         "sem_custo": sum(1 for x in itens if not x["custo"]),
+        "por_origem": {o or "sem_compra": sum(1 for x in itens if x["origem"] == o) for o in ("importado", "nacional", None)},
+        "valor_importado": round(sum(x["valor_pedido"] or 0 for x in itens if x["origem"] == "importado"), 2),
+        "para_os": sum(1 for x in itens if x["destino"] == "OS"),
+        "atrasadas": sum(1 for x in itens if x["dias_atraso"]),
+        "dias_aberto_medio": round(sum(x["dias_aberto"] for x in itens if x["dias_aberto"] is not None)
+                                   / max(1, sum(1 for x in itens if x["dias_aberto"] is not None))),
+        "por_solicitante": _agrupar(itens, "solicitante"),
+        "por_familia": _agrupar(itens, "familia"),
+        "por_grupo": _agrupar(itens, "grupo"),
     }
     return {
         "itens": itens,
         "resumo": resumo,
         "fotos": fotos,
         "ocs_da_foto": ocs is None,
-        "aprovadas_janela_dias": APROVADAS_JANELA_DIAS,
         "gerado_em": agora_br().strftime("%d/%m/%Y %H:%M"),
     }

@@ -82,30 +82,67 @@
         return 203;
     }
 
-    // Abrir o PDF depois de esperar a deteccao pode cair no bloqueio de
-    // pop-up (ja' nao e' mais "o clique"); bloqueado, abre na mesma aba.
     // O aviso vem ANTES do PDF: a aba nova toma o foco e um aviso na tela do
     // Sync passaria despercebido (aconteceu na primeira impressao real).
+    // O PDF abre no clique do "Abrir PDF": abrir sozinho, depois de esperar a
+    // deteccao, cai no bloqueio de pop-up. Bloqueado mesmo assim, abre na
+    // mesma aba. O dialogo e' montado aqui pra servir em qualquer tela.
+    let _dialogo = null;
+
+    function _montarDialogo() {
+        const d = document.createElement("dialog");
+        d.style.cssText = "max-width:430px;width:calc(100% - 32px);border:1px solid var(--eui-border,#d0d5dd);" +
+            "border-radius:12px;padding:20px;background:var(--eui-surface,#fff);color:var(--eui-text,#1d2939);" +
+            "box-shadow:0 12px 32px rgba(0,0,0,.25);font:inherit";
+        d.innerHTML =
+            '<h3 style="margin:0 0 8px;font-size:1.05rem">Etiqueta em PDF</h3>' +
+            '<p data-zp-motivo style="margin:0 0 12px;color:var(--eui-text-soft,#667085)"></p>' +
+            '<p style="margin:0 0 4px">Na impressão:</p>' +
+            '<ul style="margin:0 0 12px;padding-left:20px;line-height:1.6">' +
+            '<li>Papel: <b data-zp-papel></b></li><li>Margens: <b>Nenhuma</b></li>' +
+            '<li>Escala: <b>Tamanho real (100%)</b></li></ul>' +
+            '<p style="margin:0 0 16px;font-size:.85rem;color:var(--eui-text-soft,#667085)">' +
+            "Zebra com o Browser Print aberto imprime direto, sem escolher papel.</p>" +
+            '<div style="display:flex;justify-content:flex-end;gap:8px">' +
+            '<button type="button" data-zp-fechar class="eui-btn eui-btn--secondary">Fechar</button>' +
+            '<button type="button" data-zp-abrir class="eui-btn eui-btn--primary">Abrir PDF</button></div>';
+        d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+        document.body.appendChild(d);
+        return d;
+    }
+
     function _abrirPdf(url, motivo, papel) {
-        if (!url) return;
-        global.alert(
-            `${motivo}
-
-A etiqueta vai abrir em PDF. Na impressão, escolha o papel ` +
-            `${papel || "do tamanho da etiqueta"} e escala 100%.
-
-` +
-            "Para imprimir direto na Zebra, sem escolher papel, deixe o Zebra Browser Print aberto neste computador."
-        );
-        const janela = global.open(url, "_blank");
-        if (!janela) global.location.assign(url);
+        if (!url) return Promise.resolve();
+        if (!_dialogo || !_dialogo.isConnected) _dialogo = _montarDialogo();
+        const d = _dialogo;
+        d.querySelector("[data-zp-motivo]").textContent = motivo;
+        d.querySelector("[data-zp-papel]").textContent = papel || "do tamanho da etiqueta";
+        return new Promise((resolve) => {
+            const abrir = d.querySelector("[data-zp-abrir]");
+            const fechar = d.querySelector("[data-zp-fechar]");
+            const aoAbrir = () => {
+                const janela = global.open(url, "_blank");
+                if (!janela) global.location.assign(url);
+                d.close();
+            };
+            const aoFechar = () => d.close();
+            d.addEventListener("close", () => {
+                abrir.removeEventListener("click", aoAbrir);
+                fechar.removeEventListener("click", aoFechar);
+                resolve();
+            }, { once: true });
+            abrir.addEventListener("click", aoAbrir);
+            fechar.addEventListener("click", aoFechar);
+            d.showModal();
+            abrir.focus();
+        });
     }
 
     async function imprimir(opcoes) {
         const bp = await impressoraPadrao();
         if (!bp) {
             const motivo = "O Zebra Browser Print não respondeu neste computador (não está instalado ou não está aberto).";
-            _abrirPdf(opcoes.pdfUrl, motivo, opcoes.papel);
+            await _abrirPdf(opcoes.pdfUrl, motivo, opcoes.papel);
             return { via: "pdf", motivo };
         }
         const dpi = await resolucao(bp);
@@ -122,7 +159,7 @@ A etiqueta vai abrir em PDF. Na impressão, escolha o papel ` +
         } catch (e) {
             cache = null;
             const motivo = "A Zebra não respondeu ao Browser Print (desligada, sem papel ou desconectada).";
-            _abrirPdf(opcoes.pdfUrl, motivo, opcoes.papel);
+            await _abrirPdf(opcoes.pdfUrl, motivo, opcoes.papel);
             return { via: "pdf", motivo };
         }
         return { via: "zebra", impressora: bp.device && bp.device.name, dpi };

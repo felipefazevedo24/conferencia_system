@@ -31,10 +31,14 @@ def solicitacoes_api():
 
 
 _COLUNAS_XLSX = (
-    ("Veredito", "veredito_label", 20), ("Solicitação", "solicitacao", 11), ("Situação", "situacao", 11),
-    ("Data", "data", 11), ("Solicitante", "solicitante", 18), ("Código", "codigo", 14),
-    ("Descrição", "descricao", 45), ("Família", "familia", 28), ("Unidade", "unidade", 8),
-    ("Pedido", "pedido", 10), ("Certo", "certo", 10), ("Custo unitário (R$)", "custo", 14),
+    ("Solicitação", "solicitacao", 11), ("Situação", "situacao", 11),
+    ("Data", "data", 11), ("Dias em aberto", "dias_aberto", 9), ("Necessidade", "necessidade", 11),
+    ("Dias de atraso", "dias_atraso", 9), ("Solicitante", "solicitante", 18), ("Código", "codigo", 14),
+    ("Descrição", "descricao", 45), ("Família", "familia", 28), ("Grupo", "grupo", 20),
+    ("Origem", "origem", 11), ("Destino", "destino", 9), ("OS", "os", 9), ("Unidade", "unidade", 8),
+    ("Última compra", "uc_data", 11), ("Fornecedor da última compra", "uc_fornecedor", 30),
+    ("NF da última compra", "uc_nf", 11), ("Preço da última compra (R$)", "uc_preco", 14),
+    ("Análise de estoque", "veredito_label", 20), ("Pedido", "pedido", 10), ("Certo", "certo", 10), ("Custo unitário (R$)", "custo", 14),
     ("Valor pedido (R$)", "valor_pedido", 14), ("Valor certo (R$)", "valor_certo", 14),
     ("Excesso (R$)", "excesso_valor", 13), ("Disponível", "disponivel", 11), ("Em OC", "em_oc", 10),
     ("Mínimo", "minimo", 10), ("Máximo", "maximo", 10), ("Mínimo GRV", "grv_minimo", 11),
@@ -63,12 +67,14 @@ def solicitacoes_xlsx():
     for linha, item in enumerate(dados["itens"], start=2):
         for col, (_, chave, _) in enumerate(_COLUNAS_XLSX, start=1):
             valor = item.get(chave)
-            if chave == "data" and valor:
+            if chave in ("data", "necessidade", "uc_data") and valor:
                 valor = datetime.strptime(valor, "%Y-%m-%d").date()
+            elif chave == "origem" and valor:
+                valor = valor.capitalize()
             cel = ws.cell(row=linha, column=col, value=valor)
-            if chave == "data":
+            if chave in ("data", "necessidade", "uc_data"):
                 cel.number_format = "DD/MM/YYYY"
-            elif chave in ("custo", "valor_pedido", "valor_certo", "excesso_valor"):
+            elif chave in ("custo", "valor_pedido", "valor_certo", "excesso_valor", "uc_preco"):
                 cel.number_format = "#,##0.00"
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
