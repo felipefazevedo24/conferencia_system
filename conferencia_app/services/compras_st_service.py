@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 from ..extensions import db
 from ..models import (
+    CompraStAnexo,
     CompraStCotacao,
     CompraStCotacaoItem,
     CompraStDesenho,
@@ -297,6 +298,11 @@ def criar_cotacao(dados: dict, arquivos: dict, usuario: str) -> tuple[CompraStCo
         if not item.desenhos:
             raise ValueError(f"Peça {n} ({descricao}): anexe o desenho técnico.")
         cotacao.itens.append(item)
+    for chave in dados.get("anexos_gerais") or []:
+        if chave in arquivos:
+            anexo = _anexo_geral(*arquivos[chave], usuario)
+            if anexo:
+                cotacao.anexos.append(anexo)
 
     db.session.add(cotacao)
     links = []
@@ -308,6 +314,28 @@ def criar_cotacao(dados: dict, arquivos: dict, usuario: str) -> tuple[CompraStCo
         links.append((resposta, token))
     db.session.commit()
     return cotacao, links
+
+
+def _anexo_geral(nome, content_type, conteudo, usuario: str) -> CompraStAnexo | None:
+    if not conteudo:
+        return None
+    if len(conteudo) > MAX_ARQUIVO_BYTES:
+        raise ValueError(f"O anexo {nome} passa de 20 MB.")
+    return CompraStAnexo(nome_arquivo=_texto(nome, 255) or "anexo", content_type=content_type,
+                         tamanho=len(conteudo), conteudo=conteudo, incluido_por=usuario, incluido_em=agora_br())
+
+
+def incluir_anexos(cotacao: CompraStCotacao, arquivos: list[tuple], usuario: str) -> list[CompraStAnexo]:
+    """Anexo geral depois de criada. So' com a cotacao Aberta: fechada ou
+    cancelada ninguem mais cota, nao ha' pra quem servir."""
+    if cotacao.status != "Aberta":
+        raise ValueError("Só dá para incluir anexo em cotação aberta.")
+    novos = [a for a in (_anexo_geral(*arq, usuario) for arq in arquivos) if a]
+    if not novos:
+        raise ValueError("Escolha ao menos um arquivo.")
+    cotacao.anexos.extend(novos)
+    db.session.commit()
+    return novos
 
 
 def listar_cotacoes() -> list[CompraStCotacao]:

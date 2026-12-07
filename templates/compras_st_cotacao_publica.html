@@ -123,6 +123,8 @@
       return `
         <form id="form" autocomplete="off">
           ${d.texto ? `<div class="section"><h2><i class="fas fa-message"></i> Mensagem da Columbia</h2><div class="msg">${esc(d.texto)}</div></div>` : ''}
+          ${(d.anexos || []).length ? `<div class="section"><h2><i class="fas fa-paperclip"></i> Anexos gerais (valem para todas as peças)</h2>
+            <div class="desenhos">${d.anexos.map((x) => `<a href="${x.url}"><i class="fas fa-file-arrow-down"></i> ${esc(x.nome)}</a>`).join('')}</div></div>` : ''}
           <div class="section">
             <h2><i class="fas fa-gears"></i> Peças — preço por peça</h2>
             <p class="calc">Informe o preço <strong>net</strong> (sem impostos) e o <strong>bruto</strong> (com impostos) de cada peça, e as alíquotas. Baixe os desenhos técnicos em cada linha.</p>
