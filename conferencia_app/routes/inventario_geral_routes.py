@@ -23,6 +23,7 @@ from ..services import estoque_espelho_service as espelho
 from ..services import inventario_ciclico_service as ciclico
 from ..services import inventario_geral_preparacao_service as prep
 from ..services import inventario_geral_service as svc
+from ..services import inventario_geral_local_service as svc_local
 from .inventario_ciclico_routes import _conferentes
 
 inventario_geral_bp = Blueprint("inventario_geral", __name__)
@@ -79,7 +80,7 @@ def api_estado():
     cab = {
         "id": inv.id, "numero": svc.numero(inv), "descricao": inv.descricao, "status": inv.status, "aberto_em": _dt(inv.aberto_em),
         "aberto_por": inv.aberto_por, "finalizado_em": _dt(inv.finalizado_em), "finalizado_por": inv.finalizado_por,
-        "preparacao": svc.eh_preparacao(inv),
+        "preparacao": svc.eh_preparacao(inv), "por_local": svc_local.por_local(inv),
     }
     if gestao:
         resposta = {"inventario": cab, **modo, "resumo": svc.resumo(inv), "gestao": True,
@@ -160,6 +161,11 @@ def api_contagem():
     inv = svc.inventario_ativo()
     if not inv:
         return jsonify({"inventario": None, "dirigidos": [], "minhas": []})
+    if svc_local.por_local(inv):
+        # Por local: so' os locais dele - nenhuma lista de item.
+        from .inventario_geral_local_routes import meus_locais
+        return jsonify({"inventario": {"id": inv.id, "status": inv.status}, "por_local": True, "dirigidos": [],
+                        "minhas": [], "minha_lista": [], "meus_locais": meus_locais(inv, _usuario())})
     dirigidos, pode = [], svc.pode_contar_2a_vez(inv, _usuario())
     for i in svc.dirigidos(inv):
         etapa = "3ª contagem" if i.status == Item.STATUS_AGUARDA_3A else "Recontagem"
@@ -193,7 +199,7 @@ def api_conferir_numero():
 def api_abrir():
     payload = request.get_json(silent=True) or {}
     try:
-        inv = svc.abrir(_usuario(), payload.get("descricao") or "", payload.get("preparacao"))
+        inv = svc.abrir(_usuario(), payload.get("descricao") or "", payload.get("preparacao"), payload.get("modo"))
     except (ValueError, cps.ErroApiInventario) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"message": f"Inventário {svc.numero(inv)} criado com {len(inv.itens)} linha(s) para contar.",
@@ -237,6 +243,8 @@ def api_registrar_leitura():
     if "inventario_numero" in payload and not svc.numero_confere(inv, payload.get("inventario_numero")):
         return jsonify({"error": f"O inventário {payload.get('inventario_numero') or '(vazio)'} não está em andamento. "
                                  "Confira o número com a gestão do inventário."}), 409
+    if svc_local.por_local(inv):
+        return jsonify({"error": "Neste inventário a contagem é por local: inicie um local em Meus locais."}), 409
     try:
         if payload.get("lotes"):
             leituras = svc.registrar_leituras(inv, payload.get("local"), payload.get("codigo"), payload.get("lotes"),
@@ -277,6 +285,8 @@ def api_encerrar_rodada(rodada):
     inv = svc.inventario_ativo()
     if not inv:
         return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    if svc_local.por_local(inv):
+        return jsonify({"error": "Inventário por local: encerre pela aba Locais."}), 400
     try:
         apurados = svc.encerrar_rodada(inv, rodada, _usuario())
     except ValueError as exc:
@@ -291,6 +301,8 @@ def api_recontar(item_id):
     item, erro = _item_ou_404(item_id)
     if erro:
         return erro
+    if svc_local.por_local(item.inventario):
+        return jsonify({"error": "Inventário por local: mande recontar os locais do item na aba Locais."}), 400
     try:
         svc.recontar(item, _usuario())
     except ValueError as exc:
@@ -488,6 +500,8 @@ def api_distribuir():
     inv, erro = _inventario_ou_400()
     if erro:
         return erro
+    if svc_local.por_local(inv):
+        return jsonify({"error": "Inventário por local: distribua locais na aba Locais."}), 400
     p = request.get_json(silent=True) or {}
     conferente = str(p.get("conferente") or "").strip()
     if conferente not in _conferentes(PERM_CONTAGEM):

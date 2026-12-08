@@ -51,6 +51,7 @@ from ..models import InventarioGeralRetratoGrv as RetratoGrv
 from ..models import InventarioGeralConfig as Config
 from ..models import InventarioGeralEvento as Evento
 from ..models import InventarioGeralPreparacao as Preparacao
+from ..models import InventarioGeralModo as Modo
 from ..models import InventarioGeralTransferencia as Transferencia
 from ..models import EstoqueGrvEspelho as EspelhoLinha, EstoqueGrvEspelhoSync as EspelhoSync
 from . import erp_estoque_service as erp
@@ -195,9 +196,13 @@ def _conferir_movimento(inv: Inventario, usuario: str) -> None:
         registrar_evento(inv, Evento.MOVIMENTO_FALHOU, usuario, detalhe=str(exc))
 
 
-def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None) -> Inventario:
+def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None, modo_contagem: str | None = None) -> Inventario:
     """preparacao: o modo que a pessoa viu na tela ao confirmar. Se a chave
-    mudou no meio, recusa - senao um oficial abriria como teste (ou o contrario)."""
+    mudou no meio, recusa - senao um oficial abriria como teste (ou o contrario).
+    modo_contagem: "item" (padrao) ou "local" (contagem cega por local)."""
+    modo_contagem = _txt(modo_contagem).lower() or "item"
+    if modo_contagem not in ("item", Modo.POR_LOCAL):
+        raise ValueError("Modo de contagem inválido.")
     if inventario_ativo():
         raise ValueError("Já existe um inventário geral em andamento - encerre ou cancele antes de abrir outro.")
     modo = preparacao_ligada()
@@ -209,6 +214,8 @@ def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None) -> 
     db.session.flush()
     if modo:
         db.session.add(Preparacao(inventario_id=inv.id))
+    if modo_contagem == Modo.POR_LOCAL:
+        db.session.add(Modo(inventario_id=inv.id, modo=Modo.POR_LOCAL))
     # Em lote: um INSERT por produto eram 20 mil idas ao MySQL na abertura.
     linhas_produto, linhas_item = [], []
     for p in produtos:

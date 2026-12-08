@@ -1,0 +1,504 @@
+"""Inventario geral POR LOCAL (pedido da Logistica, 07-08/12/2026).
+
+O operador conta o que VE no local, sem indicacao de item: achar sobra e
+falta com mais fluidez. O modo e' escolhido na abertura (InventarioGeralModo);
+o inventario por item continua igual.
+
+  - A gestao distribui LOCAIS (tarefas). O operador ve so' a lista de locais,
+    inicia um, le tudo o que esta' nele (item + lote + quantidade) e finaliza.
+    Local finalizado sem leitura = local vazio.
+  - A ultima passada CONTADA de cada local e' a que vale. A contagem do item e'
+    a soma dos locais (o ERP nao tem saldo por local).
+  - Encerrar a primeira contagem: bateu com o sistema -> Confere; senao
+    Aguardando recontagem (3a). A gestao ve por local o esperado (endereco do
+    GRV na foto da abertura) x o encontrado e manda recontar o LOCAL inteiro,
+    cego, por outra pessoa que ainda nao contou aquele local.
+  - Encerrar a recontagem: novo total = sistema -> Confere; = total anterior
+    -> Divergencia confirmada; senao Sem correspondencia (recontar mais locais
+    e encerrar de novo). Duas contagens iguais encerram, como no modo por item.
+  - Leitura nunca se apaga depois do local finalizado: e' o historico de
+    passagem do item pela posicao (ver inventario_passagem_service).
+"""
+from __future__ import annotations
+
+import re
+
+from ..extensions import db
+from ..models import (
+    InventarioGeral as Inventario,
+    InventarioGeralEvento as Evento,
+    InventarioGeralItem as Item,
+    InventarioGeralLeitura as Leitura,
+    InventarioGeralLeituraTarefa as LeituraTarefa,
+    InventarioGeralLocalTarefa as Tarefa,
+    InventarioGeralModo as Modo,
+    InventarioGeralRetratoGrv as RetratoGrv,
+)
+from ..tempo import agora_br
+from . import inventario_ciclico_service as ciclico
+from . import inventario_geral_service as geral
+
+ABERTAS = (Tarefa.DISTRIBUIDO, Tarefa.EM_CONTAGEM)
+NAO_APURADOS = (Item.STATUS_AGUARDA_3A, Item.STATUS_SEM_CORRESPONDENCIA)
+
+
+def por_local(inv: Inventario | None) -> bool:
+    return bool(inv and inv.modo_contagem and inv.modo_contagem.modo == Modo.POR_LOCAL)
+
+
+def _local(valor) -> str:
+    return geral._txt(valor).upper()[:80]
+
+
+def _mesmo(a, b) -> bool:
+    return geral._txt(a).upper() == geral._txt(b).upper()
+
+
+def _partes(localizacao) -> list[str]:
+    """O GRV junta dois enderecos num campo so' ("AL-PA-05-02;AL-PD-03-02")."""
+    return [p.strip().upper()[:80] for p in re.split(r"[;,]", localizacao or "") if p.strip()]
+
+
+def _ordem(local: str):
+    return ciclico._ordem_endereco(local)
+
+
+def _exigir_local(inv: Inventario) -> None:
+    geral._exigir_aberto(inv)
+    if not por_local(inv):
+        raise ValueError("Este inventário é por item - a contagem por local não vale para ele.")
+
+
+# ── Esperado no local (endereco do GRV na foto da abertura) ────────────
+def esperados_por_local(inv: Inventario) -> dict[str, set[str]]:
+    """{local: {codigos}} dos itens COM saldo no sistema cujo endereco no
+    cadastro do GRV e' o local. Sem quantidade: o ERP nao tem saldo por local."""
+    com_saldo = {geral._txt(c).upper() for (c,) in db.session.query(Item.codigo_interno)
+                 .filter(Item.inventario_id == inv.id, Item.qtde_sistema > geral.TOLERANCIA)}
+    mapa: dict[str, set[str]] = {}
+    for codigo, localizacao in db.session.query(RetratoGrv.codigo, RetratoGrv.localizacao).filter(
+            RetratoGrv.inventario_id == inv.id):
+        codigo = geral._txt(codigo).upper()
+        if codigo in com_saldo:
+            for parte in _partes(localizacao):
+                mapa.setdefault(parte, set()).add(codigo)
+    return mapa
+
+
+def locais_do_grv(inv: Inventario) -> list[str]:
+    rows = db.session.query(RetratoGrv.localizacao).filter(RetratoGrv.inventario_id == inv.id).distinct()
+    return sorted({p for (l,) in rows for p in _partes(l)}, key=_ordem)
+
+
+# ── Tarefas ────────────────────────────────────────────────────────────
+def tarefas(inv: Inventario) -> list[Tarefa]:
+    return Tarefa.query.filter_by(inventario_id=inv.id).order_by(Tarefa.local, Tarefa.passada, Tarefa.id).all()
+
+
+def _por_local(lista: list[Tarefa]) -> dict[str, list[Tarefa]]:
+    grupos: dict[str, list[Tarefa]] = {}
+    for t in lista:
+        grupos.setdefault(t.local, []).append(t)
+    return grupos
+
+
+def previa_locais(inv: Inventario, alvo, texto) -> list[dict]:
+    """Locais do GRV na rua/prateleira escolhida + os digitados (um por
+    linha: local que nao esta' no cadastro tambem se conta). Os que ja' tem
+    contagem vem com o conferente e nao podem ser distribuidos de novo."""
+    alvo = _local(alvo)
+    locais = [l for l in locais_do_grv(inv) if alvo and ciclico._na_rua(l, alvo)]
+    digitados = [_local(x) for x in re.split(r"[\n;,]+", str(texto or "")) if _local(x)]
+    vistos, ordem = set(), []
+    for l in locais + digitados:
+        if l not in vistos:
+            vistos.add(l)
+            ordem.append(l)
+    if not ordem:
+        raise ValueError("Escolha a rua/prateleira ou digite os locais.")
+    esperados, grupos = esperados_por_local(inv), _por_local([t for t in tarefas(inv) if t.status != Tarefa.CANCELADO])
+    do_grv = set(locais_do_grv(inv))
+    return [{"local": l, "esperados": len(esperados.get(l, ())), "no_grv": l in do_grv,
+             "conferente_atual": grupos[l][-1].conferente if l in grupos else None} for l in ordem]
+
+
+def distribuir(inv: Inventario, locais, conferente, usuario: str) -> dict:
+    """Primeira contagem dos locais escolhidos. Local que ja' tem contagem
+    (nao cancelada) fica de fora - recontagem e' outra acao."""
+    _exigir_local(inv)
+    conferente = geral._txt(conferente)[:80]
+    if not conferente:
+        raise ValueError("Escolha o conferente.")
+    escolhidos = []
+    for l in locais or []:
+        l = _local(l)
+        if l and l not in escolhidos:
+            escolhidos.append(l)
+    if not escolhidos:
+        raise ValueError("Selecione ao menos um local.")
+    ja = {t.local for t in tarefas(inv) if t.status != Tarefa.CANCELADO}
+    agora, novos = agora_br(), [l for l in escolhidos if l not in ja]
+    for l in novos:
+        db.session.add(Tarefa(inventario_id=inv.id, local=l, passada=1, conferente=conferente,
+                              status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora))
+    if not novos:
+        raise ValueError("Os locais selecionados já estão com outro conferente.")
+    db.session.commit()
+    return {"total": len(novos), "fora": len(escolhidos) - len(novos)}
+
+
+def recontar(inv: Inventario, local, conferente, usuario: str) -> Tarefa:
+    """Gestao manda recontar o local inteiro, cego, por quem ainda nao o contou."""
+    _exigir_local(inv)
+    local, conferente = _local(local), geral._txt(conferente)[:80]
+    if not conferente:
+        raise ValueError("Escolha o conferente da recontagem.")
+    do_local = [t for t in tarefas(inv) if t.local == local and t.status != Tarefa.CANCELADO]
+    if not any(t.status == Tarefa.CONTADO for t in do_local):
+        raise ValueError(f"O local {local} ainda não foi contado - não há o que recontar.")
+    if any(t.status in ABERTAS for t in do_local):
+        raise ValueError(f"O local {local} já está em contagem com {next(t.conferente for t in do_local if t.status in ABERTAS)}.")
+    if any(_mesmo(t.conferente, conferente) for t in do_local):
+        raise ValueError(f"{conferente} já contou o local {local} - a recontagem é de outra pessoa.")
+    tarefa = Tarefa(inventario_id=inv.id, local=local, passada=max(t.passada for t in do_local) + 1,
+                    conferente=conferente, status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora_br())
+    db.session.add(tarefa)
+    db.session.commit()
+    return tarefa
+
+
+def cancelar(tarefa: Tarefa, usuario: str) -> None:
+    """Tira o local do conferente. Leitura que ele ja' fez fica guardada
+    (historico), mas nao conta: so' vale passada contada."""
+    geral._exigir_aberto(tarefa_inventario(tarefa))
+    if tarefa.status not in ABERTAS:
+        raise ValueError(f"O local já está '{tarefa.status}' - não dá para cancelar.")
+    tarefa.status, tarefa.cancelado_por, tarefa.cancelado_em = Tarefa.CANCELADO, usuario, agora_br()
+    db.session.commit()
+
+
+def tarefa_inventario(tarefa: Tarefa) -> Inventario:
+    return db.session.get(Inventario, tarefa.inventario_id)
+
+
+def _exigir_dono(tarefa: Tarefa, usuario: str) -> None:
+    if not _mesmo(tarefa.conferente, usuario):
+        raise ValueError(f"Este local está com {tarefa.conferente}.")
+
+
+def iniciar(tarefa: Tarefa, usuario: str) -> Tarefa:
+    geral._exigir_aberto(tarefa_inventario(tarefa))
+    _exigir_dono(tarefa, usuario)
+    if tarefa.status == Tarefa.EM_CONTAGEM:
+        return tarefa
+    if tarefa.status != Tarefa.DISTRIBUIDO:
+        raise ValueError(f"O local {tarefa.local} está '{tarefa.status}' - não dá para iniciar.")
+    tarefa.status, tarefa.iniciado_em = Tarefa.EM_CONTAGEM, agora_br()
+    db.session.commit()
+    return tarefa
+
+
+def finalizar(tarefa: Tarefa, usuario: str) -> Tarefa:
+    geral._exigir_aberto(tarefa_inventario(tarefa))
+    _exigir_dono(tarefa, usuario)
+    if tarefa.status != Tarefa.EM_CONTAGEM:
+        raise ValueError(f"O local {tarefa.local} não está em contagem.")
+    tarefa.status, tarefa.finalizado_em = Tarefa.CONTADO, agora_br()
+    db.session.commit()
+    return tarefa
+
+
+def minhas_tarefas(inv: Inventario, usuario: str) -> list[Tarefa]:
+    abertas = Tarefa.query.filter(Tarefa.inventario_id == inv.id, Tarefa.status.in_(ABERTAS)).all()
+    return sorted((t for t in abertas if _mesmo(t.conferente, usuario)), key=lambda t: _ordem(t.local))
+
+
+def leituras_da_tarefa(tarefa: Tarefa) -> list[Leitura]:
+    return (Leitura.query.join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+            .filter(LeituraTarefa.tarefa_id == tarefa.id).order_by(Leitura.id.desc()).all())
+
+
+# ── Leitura ────────────────────────────────────────────────────────────
+def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str) -> Leitura:
+    """Como a leitura do modo por item, mas o local vem da tarefa e nao ha'
+    regra de item: o operador nao sabe o que era esperado ali. Item ja'
+    apurado tambem aceita (fica no historico de passagem, sem mudar o item)."""
+    produto = geral.achar_produto(inv, codigo)
+    if not produto:
+        raise ValueError("Item não encontrado entre os produtos do ERP (código errado, inativo ou fora do depósito).")
+    lote = geral._txt(lote)[:120] or None
+    if geral.com_lote(produto.tipo_controle):
+        if not lote:
+            raise ValueError("Este item é controlado por lote - informe o lote.")
+    else:
+        lote = None
+    qtde = geral._qtde(quantidade)
+    if qtde <= geral.TOLERANCIA:
+        raise ValueError("Informe a quantidade que você está vendo no local (maior que zero).")
+    item = next((i for i in Item.query.filter_by(inventario_id=inv.id, cod_produto=produto.cod_produto).all()
+                 if (i.lote or "").upper() == (lote or "").upper()), None)
+    if not item:  # achado no fisico sem saldo no sistema: sobra
+        item = Item(inventario_id=inv.id, cod_produto=produto.cod_produto, codigo_interno=produto.codigo_interno,
+                    descricao=produto.descricao, unidade=produto.unidade, tipo_controle=produto.tipo_controle,
+                    lote=lote, qtde_sistema=0, adicionado_manual=True, adicionado_por=usuario)
+        db.session.add(item)
+        db.session.flush()
+    leitura = Leitura(inventario_id=inv.id, item=item, rodada=2 if tarefa.passada == 1 else 3,
+                      recontagem=item.recontagens or 0, local=tarefa.local, quantidade=qtde,
+                      lido_por=usuario, lido_em=agora_br())
+    db.session.add(leitura)
+    db.session.add(LeituraTarefa(leitura=leitura, tarefa=tarefa))
+    return leitura
+
+
+def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None) -> list[Leitura]:
+    """Uma leitura, ou varios lotes do mesmo item de uma vez (tudo ou nada)."""
+    inv = tarefa_inventario(tarefa)
+    _exigir_local(inv)
+    _exigir_dono(tarefa, usuario)
+    if tarefa.status != Tarefa.EM_CONTAGEM:
+        raise ValueError(f"Inicie o local {tarefa.local} antes de contar." if tarefa.status == Tarefa.DISTRIBUIDO
+                         else f"O local {tarefa.local} está '{tarefa.status}' - não aceita mais leitura.")
+    if lotes:
+        lotes = [l for l in lotes if isinstance(l, dict)]
+        nomes = [geral._txt(l.get("lote")).upper() for l in lotes]
+        repetido = next((n for n in nomes if n and nomes.count(n) > 1), None)
+        if repetido:
+            raise ValueError(f"O lote {repetido} foi informado mais de uma vez - some as quantidades numa linha só.")
+        pedidos = [(l.get("lote"), l.get("quantidade")) for l in lotes]
+    else:
+        pedidos = [(lote, quantidade)]
+    try:
+        leituras = [_nova_leitura(inv, tarefa, codigo, lt, q, usuario) for lt, q in pedidos]
+    except ValueError:
+        db.session.rollback()
+        raise
+    db.session.commit()
+    return leituras
+
+
+def excluir_leitura(leitura: Leitura, usuario: str, gestor: bool = False) -> None:
+    """So' enquanto o local esta' em contagem: finalizado, vira historico."""
+    link = leitura.tarefa_link
+    if not link:
+        raise ValueError("Esta leitura não é de um local deste inventário.")
+    tarefa = link.tarefa
+    geral._exigir_aberto(tarefa_inventario(tarefa))
+    if not gestor and not _mesmo(leitura.lido_por, usuario):
+        raise ValueError("Só quem fez a leitura pode excluí-la.")
+    if tarefa.status != Tarefa.EM_CONTAGEM:
+        raise ValueError(f"O local {tarefa.local} já foi finalizado - a leitura não pode mais ser excluída.")
+    db.session.delete(leitura)
+    db.session.commit()
+
+
+# ── Apuracao ───────────────────────────────────────────────────────────
+def _ultimas_contadas(lista: list[Tarefa]) -> dict[str, Tarefa]:
+    """{local: tarefa} da ultima passada contada de cada local - a que vale."""
+    ultima: dict[str, Tarefa] = {}
+    for t in lista:
+        if t.status == Tarefa.CONTADO and (t.local not in ultima or t.passada > ultima[t.local].passada):
+            ultima[t.local] = t
+    return ultima
+
+
+def _leituras_por_tarefa(ids: list[int]) -> dict[int, list[tuple]]:
+    """{tarefa_id: [(item_id, quantidade, lido_por)]}."""
+    resultado: dict[int, list[tuple]] = {}
+    if not ids:
+        return resultado
+    for i in range(0, len(ids), 500):
+        rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por)
+                .join(Leitura, Leitura.id == LeituraTarefa.leitura_id)
+                .filter(LeituraTarefa.tarefa_id.in_(ids[i:i + 500])))
+        for tarefa_id, item_id, qtde, por in rows:
+            resultado.setdefault(tarefa_id, []).append((item_id, qtde, por))
+    return resultado
+
+
+def vigentes(inv: Inventario) -> dict[int, dict]:
+    """{item_id: {qtde, por}} somando a ultima passada contada de cada local."""
+    ultima = _ultimas_contadas(tarefas(inv))
+    total: dict[int, dict] = {}
+    for linhas in _leituras_por_tarefa([t.id for t in ultima.values()]).values():
+        for item_id, qtde, por in linhas:
+            atual = total.setdefault(item_id, {"qtde": 0.0, "por": set()})
+            atual["qtde"] += qtde or 0
+            atual["por"].add(por)
+    return total
+
+
+def _abertas(inv: Inventario, primeira: bool) -> list[Tarefa]:
+    return [t for t in tarefas(inv) if t.status in ABERTAS and (t.passada == 1) == primeira]
+
+
+def _depois(inv: Inventario, usuario: str, rodada: int) -> None:
+    if geral.eh_preparacao(inv):
+        geral.registrar_evento(inv, Evento.RODADA, usuario, rodada=rodada)
+        geral._conferir_movimento(inv, usuario)
+
+
+def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
+    """Apura os itens pendentes com a soma dos locais contados. Local nao
+    contado nao entra: o que estava nele conta como nao encontrado."""
+    _exigir_local(inv)
+    abertas = _abertas(inv, primeira=True)
+    if abertas:
+        nomes = ", ".join(sorted({t.local for t in abertas}, key=_ordem)[:10])
+        raise ValueError(f"{len(abertas)} local(is) da primeira contagem ainda não foram finalizados ({nomes}"
+                         f"{'…' if len(abertas) > 10 else ''}). Peça para finalizar ou cancele antes de encerrar.")
+    if not any(t.status == Tarefa.CONTADO for t in tarefas(inv)):
+        raise ValueError("Nenhum local foi contado ainda.")
+    total, agora, apurados = vigentes(inv), agora_br(), {}
+    for item in Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE,
+                                  *geral.filtro_escopo(inv)).all():
+        v = total.get(item.id, {"qtde": 0.0, "por": set()})
+        item.contagem2 = round(v["qtde"], 6)
+        item.contagem2_por, item.contagem2_em = ", ".join(sorted(v["por"]))[:100] or None, agora
+        if geral._igual(item.contagem2, item.qtde_sistema):
+            item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+        else:
+            item.status = Item.STATUS_AGUARDA_3A
+        apurados[item.status] = apurados.get(item.status, 0) + 1
+    if not apurados:
+        raise ValueError("Não há item pendente da primeira contagem para encerrar.")
+    db.session.commit()
+    _depois(inv, usuario, 2)
+    return apurados
+
+
+def _locais_do_item(inv: Inventario) -> dict[int, set[str]]:
+    """{item_id: locais onde foi lido (qualquer passada) ou esperado pelo GRV}."""
+    lidos: dict[int, set[str]] = {}
+    for item_id, local in (db.session.query(Leitura.item_id, Tarefa.local)
+                           .join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+                           .join(Tarefa, Tarefa.id == LeituraTarefa.tarefa_id)
+                           .filter(Tarefa.inventario_id == inv.id).distinct()):
+        lidos.setdefault(item_id, set()).add(local)
+    por_codigo: dict[str, set[str]] = {}
+    for local, codigos in esperados_por_local(inv).items():
+        for c in codigos:
+            por_codigo.setdefault(c, set()).add(local)
+    itens = db.session.query(Item.id, Item.codigo_interno).filter(Item.inventario_id == inv.id)
+    return {i: lidos.get(i, set()) | por_codigo.get(geral._txt(c).upper(), set()) for i, c in itens}
+
+
+def previa_recontagem(inv: Inventario) -> dict:
+    """Antes de encerrar: itens a apurar e quantos nao tiveram nenhum local
+    recontado depois da ultima apuracao (vao confirmar o que ja' foi contado)."""
+    itens = Item.query.filter(Item.inventario_id == inv.id, Item.status.in_(NAO_APURADOS), *geral.filtro_escopo(inv)).all()
+    locais = _locais_do_item(inv)
+    recontagens = [t for t in tarefas(inv) if t.status == Tarefa.CONTADO and t.passada > 1]
+    sem = 0
+    for item in itens:
+        desde = item.contagem3_em if item.status == Item.STATUS_SEM_CORRESPONDENCIA else item.contagem2_em
+        if not any(t.local in locais.get(item.id, ()) and (not desde or t.finalizado_em > desde) for t in recontagens):
+            sem += 1
+    return {"itens": len(itens), "sem_recontagem": sem, "locais_em_recontagem": len(_abertas(inv, primeira=False))}
+
+
+def encerrar_recontagem(inv: Inventario, usuario: str) -> dict:
+    _exigir_local(inv)
+    abertas = _abertas(inv, primeira=False)
+    if abertas:
+        nomes = ", ".join(sorted({t.local for t in abertas}, key=_ordem)[:10])
+        raise ValueError(f"{len(abertas)} local(is) ainda em recontagem ({nomes}). Peça para finalizar ou cancele antes de encerrar.")
+    itens = Item.query.filter(Item.inventario_id == inv.id, Item.status.in_(NAO_APURADOS), *geral.filtro_escopo(inv)).all()
+    if not itens:
+        raise ValueError("Não há item aguardando recontagem.")
+    total, agora, apurados = vigentes(inv), agora_br(), {}
+    for item in itens:
+        anterior = item.contagem3 if item.status == Item.STATUS_SEM_CORRESPONDENCIA else item.contagem2
+        v = total.get(item.id, {"qtde": 0.0, "por": set()})
+        item.contagem3 = round(v["qtde"], 6)
+        item.contagem3_por, item.contagem3_em = ", ".join(sorted(v["por"]))[:100] or None, agora
+        if geral._igual(item.contagem3, item.qtde_sistema):
+            item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+        elif geral._igual(item.contagem3, anterior):
+            item.status, item.qtde_final = Item.STATUS_DIVERGENCIA, item.contagem3
+        else:
+            item.status, item.qtde_final = Item.STATUS_SEM_CORRESPONDENCIA, None
+        apurados[item.status] = apurados.get(item.status, 0) + 1
+    db.session.commit()
+    _depois(inv, usuario, 3)
+    return apurados
+
+
+# ── Painel da gestao ───────────────────────────────────────────────────
+def _tarefa_dict(t: Tarefa, n_leituras: int) -> dict:
+    fmt = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else None  # noqa: E731
+    return {"id": t.id, "local": t.local, "passada": t.passada, "conferente": t.conferente, "status": t.status,
+            "criado_em": fmt(t.criado_em), "iniciado_em": fmt(t.iniciado_em), "finalizado_em": fmt(t.finalizado_em),
+            "leituras": n_leituras}
+
+
+def painel(inv: Inventario) -> dict:
+    """Um resumo por local: contagens, esperados (GRV), encontrados na
+    passada que vale, sobras (achado e nao esperado) e faltas (esperado e
+    nao achado)."""
+    lista = tarefas(inv)
+    grupos, ultima = _por_local(lista), _ultimas_contadas(lista)
+    por_tarefa = _leituras_por_tarefa([t.id for t in lista])
+    codigo_de = dict(db.session.query(Item.id, Item.codigo_interno).filter(Item.inventario_id == inv.id))
+    esperados = esperados_por_local(inv)
+    locais = []
+    for local in sorted(grupos, key=_ordem):
+        esp = esperados.get(local, set())
+        vale = ultima.get(local)
+        achados = {geral._txt(codigo_de.get(i)).upper() for i, _, _ in por_tarefa.get(vale.id, [])} if vale else set()
+        locais.append({
+            "local": local, "esperados": len(esp), "encontrados": len(achados) if vale else None,
+            "sobras": len(achados - esp) if vale else None, "faltas": len(esp - achados) if vale else None,
+            "contado": bool(vale), "em_aberto": any(t.status in ABERTAS for t in grupos[local]),
+            "conferentes": sorted({t.conferente for t in grupos[local] if t.status != Tarefa.CANCELADO}),
+            "tarefas": [_tarefa_dict(t, len(por_tarefa.get(t.id, []))) for t in grupos[local]],
+        })
+    ativos = [t for t in lista if t.status != Tarefa.CANCELADO]
+    sem_contagem = [l for l in locais_do_grv(inv) if l in esperados and l not in grupos]
+    return {
+        "locais": locais,
+        "totais": {"locais": len(grupos), "contados": len(ultima),
+                   "em_contagem": sum(1 for t in ativos if t.status == Tarefa.EM_CONTAGEM),
+                   "distribuidos": sum(1 for t in ativos if t.status == Tarefa.DISTRIBUIDO),
+                   "grv_sem_distribuicao": len(sem_contagem)},
+        "grv_sem_distribuicao": sem_contagem[:500],
+        "recontagem": previa_recontagem(inv),
+    }
+
+
+def detalhe(inv: Inventario, local) -> dict:
+    """Item a item do local: o que cada passada achou, se era esperado, e o
+    total do item no inventario (sistema x soma dos locais que valem)."""
+    local = _local(local)
+    do_local = [t for t in tarefas(inv) if t.local == local]
+    if not do_local:
+        raise ValueError(f"O local {local} não tem contagem neste inventário.")
+    por_tarefa = _leituras_por_tarefa([t.id for t in do_local])
+    esperados = esperados_por_local(inv).get(local, set())
+    total = vigentes(inv)
+    linhas: dict[int, dict] = {}
+    for t in do_local:
+        for item_id, qtde, _ in por_tarefa.get(t.id, []):
+            linha = linhas.setdefault(item_id, {"passadas": {}})
+            linha["passadas"][t.passada] = linha["passadas"].get(t.passada, 0) + (qtde or 0)
+    itens = {i.id: i for i in Item.query.filter(Item.id.in_(list(linhas) or [0])).all()}
+    # Esperado que nenhuma passada achou: entra com as linhas do item (por lote).
+    achados = {geral._txt(i.codigo_interno).upper() for i in itens.values()}
+    faltando = [c for c in esperados if c not in achados]
+    if faltando:
+        for i in Item.query.filter(Item.inventario_id == inv.id, db.func.upper(Item.codigo_interno).in_(faltando),
+                                   Item.qtde_sistema > geral.TOLERANCIA).all():
+            itens[i.id] = i
+            linhas.setdefault(i.id, {"passadas": {}})
+    resultado = []
+    for item_id, linha in linhas.items():
+        i = itens[item_id]
+        resultado.append({
+            "item_id": i.id, "codigo": i.codigo_interno, "descricao": i.descricao, "lote": i.lote, "unidade": i.unidade,
+            "esperado": geral._txt(i.codigo_interno).upper() in esperados,
+            "passadas": {str(p): round(q, 6) for p, q in linha["passadas"].items()},
+            "sistema": i.qtde_sistema, "contado_total": round(total.get(i.id, {}).get("qtde", 0.0), 6), "status": i.status,
+        })
+    resultado.sort(key=lambda x: (not x["esperado"], x["codigo"] or "", x["lote"] or ""))
+    return {"local": local, "tarefas": [_tarefa_dict(t, len(por_tarefa.get(t.id, []))) for t in do_local],
+            "itens": resultado}

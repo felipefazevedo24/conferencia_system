@@ -347,6 +347,8 @@
         <button type="button" class="ig-tab" data-tab="gestao"><i class="fas fa-sliders"></i> Gestão</button>
         <button type="button" class="ig-tab" data-tab="resultado"><i class="fas fa-chart-column"></i> Resultado <span class="ig-tab-badge alerta hidden" id="ig-badge-resultado"></span></button>
         <button type="button" class="ig-tab" data-tab="distribuicao"><i class="fas fa-share-nodes"></i> Distribuição</button>
+        <button type="button" class="ig-tab" data-tab="locais"><i class="fas fa-map-location-dot"></i> Locais</button>
+        <button type="button" class="ig-tab" data-tab="passagem"><i class="fas fa-route"></i> Passagem</button>
         <button type="button" class="ig-tab" data-tab="preparacao"><i class="fas fa-stopwatch"></i> Preparação</button>
         <button type="button" class="ig-tab" data-tab="contar"><i class="fas fa-barcode"></i> Contar <span class="ig-tab-badge hidden" id="ig-badge-contar"></span></button>
     </nav>
@@ -448,6 +450,66 @@
         </div></div>
     </section>
 
+    <!-- Locais: inventario por local (gestao distribui locais, ve esperado x encontrado e manda recontar) -->
+    <section id="ig-locais" class="hidden" style="display:grid;gap:16px;">
+        <div class="eui-card"><div class="eui-card__body">
+            <div class="ig-card-head">
+                <h3><i class="fas fa-share-nodes"></i> Distribuir locais</h3>
+                <span class="ig-hint">O conferente vê só o local — nenhum item.</span>
+            </div>
+            <div class="ig-dist-form">
+                <div class="ig-field">
+                    <label for="ig-loc-alvo">Rua / prateleira (endereços do GRV)</label>
+                    <select class="eui-input" id="ig-loc-alvo"><option value="">—</option></select>
+                </div>
+                <div class="ig-field ig-full">
+                    <label for="ig-loc-texto">Ou digite os locais <span style="text-transform:none;font-weight:400;">(um por linha — vale local fora do cadastro)</span></label>
+                    <textarea class="eui-input" id="ig-loc-texto" rows="2"></textarea>
+                </div>
+                <div class="ig-field">
+                    <button type="button" class="eui-btn eui-btn--primary" id="ig-loc-buscar"><i class="fas fa-list-check"></i> Buscar locais</button>
+                </div>
+            </div>
+        </div></div>
+        <div class="eui-card"><div class="eui-card__body">
+            <div class="ig-card-head"><h3><i class="fas fa-map-location-dot"></i> Locais</h3><span class="ig-hint" id="ig-loc-totais"></span></div>
+            <div class="ig-toolbar">
+                <input type="search" class="eui-input" id="ig-loc-busca" placeholder="Buscar local ou conferente">
+                <select class="eui-input" id="ig-loc-filtro" style="max-width:240px;" aria-label="Filtrar locais">
+                    <option value="">Todos</option>
+                    <option value="dif">Com sobra ou falta</option>
+                    <option value="aberto">Distribuídos / em contagem</option>
+                    <option value="contado">Contados</option>
+                </select>
+            </div>
+            <div class="ig-scroll" style="max-height:60vh;"><table class="ig-table cartoes">
+                <thead><tr><th>Local</th><th>Contagens</th><th class="num">Esperados</th><th class="num">Encontrados</th><th class="num">Sobras</th><th class="num">Faltas</th><th></th></tr></thead>
+                <tbody id="ig-loc-tbody"></tbody>
+            </table></div>
+            <p style="margin:8px 0 0;font-size:11.5px;color:var(--eui-muted);">Esperado = item com saldo cujo endereço no cadastro do GRV (foto da abertura) é o local — o ERP não tem quantidade por local. Encontrados, sobras e faltas usam a última contagem finalizada do local.</p>
+        </div></div>
+    </section>
+
+    <!-- Passagem: historico item x posicao (inventarios gerais e ciclicos) -->
+    <section id="ig-passagem" class="hidden" style="display:grid;gap:16px;">
+        <div class="eui-card"><div class="eui-card__body">
+            <div class="ig-card-head">
+                <h3><i class="fas fa-route"></i> Histórico de passagem</h3>
+                <span class="ig-hint">Inventários gerais e cíclicos: onde o item foi contado e o que já esteve em cada posição.</span>
+            </div>
+            <form class="ig-toolbar" id="ig-pas-form" autocomplete="off">
+                <input class="eui-input" id="ig-pas-codigo" placeholder="Código do item" autocapitalize="characters">
+                <input class="eui-input" id="ig-pas-local" placeholder="Local (ou o começo: rua/prateleira)" autocapitalize="characters">
+                <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-magnifying-glass"></i> Buscar</button>
+                <span class="ig-hint" id="ig-pas-info"></span>
+            </form>
+            <div class="ig-scroll" style="max-height:62vh;"><table class="ig-table cartoes">
+                <thead><tr><th>Quando</th><th>Local</th><th>Código</th><th>Descrição</th><th>Lote</th><th class="num">Qtd</th><th>Quem</th><th>Origem</th><th>Etapa</th></tr></thead>
+                <tbody id="ig-pas-tbody"><tr><td colspan="9" class="ig-vazio">Busque por código ou por local.</td></tr></tbody>
+            </table></div>
+        </div></div>
+    </section>
+
     <!-- Preparacao: metricas da simulacao (so' gestao) -->
     <section id="ig-preparacao" class="hidden" style="display:grid;gap:16px;">
         <div class="ig-prep-topo">
@@ -477,6 +539,19 @@
                 <div class="ig-num-inv" id="ig-contar-num"></div>
                 <button type="button" class="ig-link" id="ig-trocar-num">Trocar</button>
                 <button type="button" class="eui-btn eui-btn--primary" id="ig-btn-nova" data-nova-contagem style="margin-left:auto;"><i class="fas fa-plus-circle"></i> Nova contagem</button>
+            </div></div>
+
+            <div class="eui-card hidden" id="ig-meus-locais-box"><div class="eui-card__body">
+                <div class="ig-card-head"><h3><i class="fas fa-map-location-dot"></i> Meus locais</h3><span class="ig-hint" id="ig-meus-locais-info"></span></div>
+                <form class="ig-toolbar" id="ig-loc-bipar" autocomplete="off">
+                    <input class="eui-input" id="ig-loc-bipar-in" placeholder="Bipe ou digite o local para começar" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+                    <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-play"></i> Contar local</button>
+                </form>
+                <div class="ig-scroll" style="max-height:46vh;"><table class="ig-table">
+                    <thead><tr><th>Local</th><th>Etapa</th><th>Situação</th><th class="num">Leituras</th><th></th></tr></thead>
+                    <tbody id="ig-meus-locais-tbody"></tbody>
+                </table></div>
+                <p style="margin:8px 0 0;font-size:12px;color:var(--eui-muted);">Conte tudo o que você vê no local, item por item. Terminou? <b>Finalizar local</b> — local vazio também se finaliza.</p>
             </div></div>
 
             <nav class="ig-sub" id="ig-sub-contar" aria-label="Listas da contagem">
@@ -575,6 +650,7 @@
                     <div class="ig-form-acoes">
                         <button type="button" class="eui-btn eui-btn--subtle" id="ig-fechar-modal"><i class="fas fa-xmark"></i> Fechar</button>
                         <button type="button" class="eui-btn eui-btn--subtle" id="ig-limpar"><i class="fas fa-eraser"></i> Limpar</button>
+                        <button type="button" class="eui-btn eui-btn--ghost hidden" id="ig-finalizar-local"><i class="fas fa-flag-checkered"></i> Finalizar local</button>
                         <button type="submit" class="eui-btn eui-btn--primary" id="ig-registrar"><i class="fas fa-check"></i> Salvar registro</button>
                     </div>
                 </form>
@@ -650,6 +726,42 @@
         </div>
     </div>
 
+    <div class="ig-modal" id="ig-modal-locais">
+        <div class="eui-card" style="width:min(760px, 100%);">
+            <div class="eui-card__head" style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>Selecionar locais</strong>
+                <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-ig-fechar><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="eui-card__body" style="display:grid;gap:10px;">
+                <div class="ig-scroll" style="max-height:52vh;"><table class="ig-table cartoes marcar">
+                    <thead><tr><th style="width:34px;"><input type="checkbox" id="ig-loc-sel-todos" title="Selecionar todos os livres"></th>
+                        <th>Local</th><th class="num">Itens esperados</th><th>Situação</th></tr></thead>
+                    <tbody id="ig-loc-sel-tbody"></tbody>
+                </table></div>
+                <div class="ig-sel-pe" style="display:flex;gap:10px;align-items:end;justify-content:space-between;flex-wrap:wrap;">
+                    <strong id="ig-loc-sel-contador" style="font-size:13px;"></strong>
+                    <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
+                        <div class="ig-field" style="min-width:220px;">
+                            <label for="ig-loc-conferente">Conferente</label>
+                            <select class="eui-input" id="ig-loc-conferente"></select>
+                        </div>
+                        <button type="button" class="eui-btn eui-btn--primary" id="ig-loc-distribuir"><i class="fas fa-paper-plane"></i> Distribuir</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ig-modal" id="ig-modal-local-det">
+        <div class="eui-card" style="width:min(1000px, 100%);">
+            <div class="eui-card__head" style="display:flex;justify-content:space-between;align-items:center;">
+                <strong id="ig-loc-det-titulo"></strong>
+                <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-ig-fechar><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="eui-card__body" style="display:grid;gap:12px;" id="ig-loc-det-corpo"></div>
+        </div>
+    </div>
+
     <div class="ig-modal" id="ig-dialogo" style="z-index:11005;">
         <div class="eui-card" style="width:min(480px, 100%);">
             <div class="eui-card__head"><strong id="ig-dialogo-titulo"></strong></div>
@@ -721,7 +833,9 @@
     // ── Carregamento: cada aba busca so' o que mostra ───────────────────
     function abasDisponiveis() {
         const inv = estado && estado.inventario;
-        return { gestao: PODE_GESTAO, resultado: PODE_GESTAO && !!inv, distribuicao: PODE_GESTAO && !!inv,
+        const porLocal = !!(inv && inv.por_local);
+        return { gestao: PODE_GESTAO, resultado: PODE_GESTAO && !!inv, distribuicao: PODE_GESTAO && !!inv && !porLocal,
+                 locais: PODE_GESTAO && porLocal, passagem: PODE_GESTAO,
                  preparacao: PODE_GESTAO && !!(estado && (estado.simulacoes || []).length), contar: PODE_CONTAR && !!inv };
     }
     async function carregarContagem() {
@@ -743,6 +857,7 @@
             if (aba === "gestao" && PODE_GESTAO) tarefas.push(api("/api/inventario-geral/historico").then((d) => { historico = d.inventarios; }));
             if (aba === "resultado" && abas.resultado) tarefas.push(carregarItens());
             if (aba === "distribuicao" && abas.distribuicao) tarefas.push(carregarDistribuicao());
+            if (aba === "locais" && abas.locais) tarefas.push(carregarLocais());
             if (aba === "preparacao" && abas.preparacao) tarefas.push(carregarPreparacao());
             desenhar();
             await Promise.all(tarefas);
@@ -769,10 +884,11 @@
             b.classList.toggle("is-active", b.dataset.tab === aba);
         });
         $("ig-tabs").classList.toggle("hidden", Object.values(abas).filter(Boolean).length < 2);
-        ["gestao", "resultado", "distribuicao", "preparacao", "contar"].forEach((k) => $("ig-" + k).classList.toggle("hidden", aba !== k || !abas[k]));
+        ["gestao", "resultado", "distribuicao", "locais", "passagem", "preparacao", "contar"].forEach((k) => $("ig-" + k).classList.toggle("hidden", aba !== k || !abas[k]));
         badge("ig-badge-resultado", estado.resumo ? estado.resumo["Sem correspondência"] : 0);
         const lista = (contagem && contagem.minha_lista) || [], dirig = (contagem && contagem.dirigidos) || [];
-        badge("ig-badge-contar", lista.filter(faltaLer).length + dirig.filter((d) => d.pode_contar).length);
+        badge("ig-badge-contar", lista.filter(faltaLer).length + dirig.filter((d) => d.pode_contar).length
+            + ((contagem && contagem.meus_locais) || []).length);
 
         // So' a gestao ve o numero aqui: o conferente entra digitando o que a gestao passou.
         $("ig-sub").innerHTML = inv && PODE_GESTAO ? `${inv.preparacao ? TAG_PREP + " " : ""}${esc(inv.numero)}${inv.descricao ? " · " + esc(inv.descricao) : ""} · ${esc(inv.status)}` : "";
@@ -789,6 +905,7 @@
         if (aba === "gestao" && abas.gestao) desenharGestao();
         if (aba === "resultado" && abas.resultado) desenharResultado();
         if (aba === "contar" && abas.contar) desenharContar();
+        if (aba === "locais" && abas.locais) desenharLocais();
     }
 
     const TAG_PREP = '<span class="ig-prep-tag"><i class="fas fa-stopwatch"></i> PREPARAÇÃO</span>';
@@ -806,8 +923,13 @@
         let menu = item("excel", "fa-file-excel", "Baixar Excel");
         if (aberto) {
             menu += '<div class="eui-kebab__divider"></div>';
-            if (r["Pendente"]) menu += item("ig-btn-encerrar-2", "fa-lock", "Encerrar 2ª contagem");
-            if (r["Aguardando 3ª"]) menu += item("ig-btn-encerrar-3", "fa-lock", "Encerrar 3ª contagem");
+            if (inv.por_local) {
+                if (r["Pendente"]) menu += item("ig-btn-loc-primeira", "fa-lock", "Encerrar 1ª contagem dos locais");
+                if (r["Aguardando 3ª"] || r["Sem correspondência"]) menu += item("ig-btn-loc-recontagem", "fa-lock", "Encerrar recontagem dos locais");
+            } else {
+                if (r["Pendente"]) menu += item("ig-btn-encerrar-2", "fa-lock", "Encerrar 2ª contagem");
+                if (r["Aguardando 3ª"]) menu += item("ig-btn-encerrar-3", "fa-lock", "Encerrar 3ª contagem");
+            }
             menu += item("ig-btn-finalizar", "fa-flag-checkered", "Finalizar contagens", r.abertos ? `disabled title="Ainda há ${r.abertos} linha(s) com contagem em aberto"` : "");
         }
         menu += '<div class="eui-kebab__divider"></div>' + item("ig-btn-encerrar-inv", "fa-box-archive", "Encerrar inventário");
@@ -947,7 +1069,7 @@
                 <td class="num" data-l="Final"><b>${num(i.qtde_final)}</b></td>
                 <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
                 <td data-l="Locais"><div>${celLocais(i)}</div></td>
-                <td>${aberto && i.status === "Sem correspondência" ? `<button class="eui-btn eui-btn--subtle eui-btn--sm" data-recontar="${i.id}">Limpar e recontar</button>` : ""}</td></tr>`;
+                <td>${aberto && i.status === "Sem correspondência" && !estado.inventario.por_local ? `<button class="eui-btn eui-btn--subtle eui-btn--sm" data-recontar="${i.id}">Limpar e recontar</button>` : ""}</td></tr>`;
         }).join("") || '<tr><td colspan="12" class="ig-vazio">Nenhuma linha.</td></tr>';
         // Envio ao ERP so' depois de finalizar as contagens.
         $("ig-envios-card").classList.toggle("hidden", aberto);
@@ -1380,6 +1502,9 @@
         if (!numeroContagem) { fecharContagem(); return; }
         $("ig-contar-num").innerHTML = `${esc(inv.numero)} <small>· ${esc(inv.status)}</small> ${inv.preparacao ? TAG_PREP : ""}`;
         $("ig-modal-num").textContent = `Inventário ${inv.numero}`;
+        const porLocal = !!(contagem && contagem.por_local);
+        $("ig-meus-locais-box").classList.toggle("hidden", !porLocal);
+        if (porLocal) { desenharMeusLocais(aberto); return; }
         $("ig-btn-nova").classList.toggle("hidden", !aberto);
         $("ig-barra-fixa").classList.toggle("hidden", !aberto);
         desenharSub(lista, faltam, dirigidos);
@@ -1424,6 +1549,188 @@
     }
     async function recarregarContagem() {
         try { await carregarContagem(); desenhar(); } catch (e) { toast(e.message, "error"); }
+    }
+
+    // ── Contar por local: o operador so' ve os locais dele ──────────────
+    let tarefaAtual = null;  // {id, local} do local aberto na janela de contagem
+    const ST_TAREFA = { "Distribuído": "pendente", "Em contagem": "aguarda", "Contado": "confere", "Cancelado": "sem" };
+    const chipTarefa = (s) => `<span class="ig-st ${ST_TAREFA[s] || "pendente"}">${esc(s)}</span>`;
+    function desenharMeusLocais(aberto) {
+        const meus = (contagem && contagem.meus_locais) || [];
+        if (!aberto) fecharContagem();
+        $("ig-contar-corpo").dataset.sub = "minhas";
+        ["ig-sub-contar", "ig-minha-lista-box", "ig-dirigidos-box", "ig-btn-nova", "ig-barra-fixa"].forEach((id) => $(id).classList.add("hidden"));
+        $("ig-gate-lista").innerHTML = "";
+        $("ig-loc-bipar").classList.toggle("hidden", !aberto);
+        $("ig-meus-locais-info").textContent = meus.length ? `${meus.length} local(is) para contar` : "";
+        $("ig-meus-locais-tbody").innerHTML = meus.map((t) => `<tr class="${aberto ? "ig-click" : ""}" ${aberto ? `data-abrir-local="${t.id}"` : ""}>
+            <td class="c-end"><span class="ig-local">${esc(t.local)}</span></td>
+            <td><span class="ig-etapa ${t.etapa === "Contagem" ? "e2" : "e3"}">${esc(t.etapa)}</span></td>
+            <td>${chipTarefa(t.status)}</td><td class="num">${inteiro(t.n_leituras)}</td>
+            <td class="ig-seta">${aberto ? `<b style="font-size:12px;">${t.status === "Em contagem" ? "Continuar" : "Começar"}</b> <i class="fas fa-chevron-right"></i>` : ""}</td></tr>`).join("")
+            || '<tr><td colspan="5" class="ig-vazio">Nenhum local com você agora. Aguarde a gestão distribuir.</td></tr>';
+        // Minhas leituras: as do local em contagem (o que ja' foi finalizado vira historico).
+        const emContagem = meus.filter((t) => t.status === "Em contagem");
+        const minhas = emContagem.flatMap((t) => t.leituras.map((l) => ({ ...l, local: t.local, etapa: t.etapa })));
+        $("ig-sub-n-minhas").textContent = minhas.length;
+        $("ig-minhas-info").textContent = minhas.length ? `${minhas.length} no(s) local(is) em contagem` : "";
+        $("ig-minhas-tbody").innerHTML = minhas.map((m) => `<tr class="l-minha">
+            <td class="c-end"><span class="ig-local">${esc(m.local)}</span>${m.lote ? ` <span class="ig-lote c-lote-cel">${esc(m.lote)}</span>` : ""}</td><td class="ig-cod">${esc(m.codigo_interno)}</td><td class="c-desc">${esc(m.descricao)}</td>
+            <td class="c-rodada">${m.lote ? `<span class="ig-lote">${esc(m.lote)}</span>` : "—"}</td>
+            <td class="num c-qtd"><b>${num(m.quantidade)}</b> <small>${esc(m.unidade || "")}</small></td>
+            <td class="c-rodada">${esc(m.etapa)}</td><td class="c-hora">${esc((m.lido_em || "").slice(11))}</td>
+            <td class="c-lixo">${aberto ? `<button class="eui-btn eui-btn--ghost eui-btn--sm" data-excluir-local="${m.id}" title="Excluir leitura"><i class="fas fa-trash"></i></button>` : ""}</td></tr>`).join("")
+            || '<tr><td colspan="8" class="ig-vazio">Nenhuma leitura no local em contagem.</td></tr>';
+        if (tarefaAtual && !meus.some((t) => t.id === tarefaAtual.id && t.status === "Em contagem")) fecharContagem();
+    }
+    async function abrirLocal(id) {
+        const t = ((contagem && contagem.meus_locais) || []).find((x) => x.id === id);
+        if (!t) { toast("Este local não está mais com você.", "error"); recarregarContagem(); return; }
+        try {
+            if (t.status !== "Em contagem") await api(`/api/inventario-geral/locais/tarefas/${t.id}/iniciar`, { method: "POST" });
+        } catch (e) { toast(e.message, "error"); recarregarContagem(); return; }
+        tarefaAtual = { id: t.id, local: t.local };
+        limparItem();
+        $("ig-local").value = t.local;
+        $("ig-local").readOnly = true;
+        document.querySelector('[data-scan="ig-local"]').classList.add("hidden");
+        $("ig-finalizar-local").classList.remove("hidden");
+        abrirContagem();
+        recarregarContagem();
+    }
+    async function finalizarLocal(id) {
+        const t = ((contagem && contagem.meus_locais) || []).find((x) => x.id === id);
+        if (!t) return;
+        const n = t.leituras.length;
+        const ok = await dialogo({ titulo: `Finalizar o local ${esc(t.local)}`, botao: "Finalizar local",
+            texto: n ? `Você leu <b>${inteiro(n)}</b> registro(s) neste local. Conferiu tudo o que está nele?<br><br>Depois de finalizar não dá para incluir nem excluir leituras.`
+                : "Nenhum item lido: o local será registrado como <b>vazio</b>. Confirma?" });
+        if (!ok) return;
+        try {
+            toast((await api(`/api/inventario-geral/locais/tarefas/${id}/finalizar`, { method: "POST" })).message, "success");
+            fecharContagem();
+            recarregarContagem();
+        } catch (e) { toast(e.message, "error"); }
+    }
+
+    // ── Gestao por local ────────────────────────────────────────────────
+    let painelLocais = null, locOpcoes = null, locPrevia = [];
+    async function carregarLocais() {
+        const [p, o] = await Promise.all([api("/api/inventario-geral/locais"),
+            locOpcoes ? Promise.resolve(locOpcoes) : api("/api/inventario-geral/distribuicao/opcoes")]);
+        painelLocais = p; locOpcoes = o;
+    }
+    function desenharLocais() {
+        const sel = $("ig-loc-alvo");
+        if (locOpcoes && sel.options.length <= 1) {
+            sel.innerHTML = '<option value="">— escolha —</option>' + (locOpcoes.ruas || []).map((g) => `<optgroup label="${esc(g.deposito)}">`
+                + g.ruas.map((r) => `<option value="${esc(r.valor)}">${esc(r.valor)} — rua inteira</option>`
+                    + r.prateleiras.map((p) => `<option value="${esc(p.valor)}">&nbsp;&nbsp;↳ ${esc(p.valor)} ${esc(String(p.rotulo).replace(/^[^(]*/, ""))}</option>`).join("")).join("")
+                + "</optgroup>").join("");
+        }
+        if (!painelLocais) { $("ig-loc-tbody").innerHTML = '<tr><td colspan="7" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i></td></tr>'; return; }
+        const t = painelLocais.totais;
+        $("ig-loc-totais").innerHTML = `${inteiro(t.locais)} local(is) · ${inteiro(t.contados)} contado(s) · ${inteiro(t.em_contagem)} em contagem · ${inteiro(t.distribuidos)} aguardando início`
+            + (t.grv_sem_distribuicao ? ` · <button type="button" class="ig-link" id="ig-loc-faltam" title="Pôr a lista no campo de locais">${inteiro(t.grv_sem_distribuicao)} endereço(s) do GRV com saldo sem distribuição</button>` : "");
+        const termo = ($("ig-loc-busca").value || "").trim().toUpperCase(), filtro = $("ig-loc-filtro").value;
+        const visiveis = painelLocais.locais.filter((l) => (!termo || [l.local, ...l.conferentes].join(" ").toUpperCase().includes(termo))
+            && (!filtro || (filtro === "dif" && (l.sobras || l.faltas)) || (filtro === "aberto" && l.em_aberto) || (filtro === "contado" && l.contado)));
+        const n = (v, alerta) => v == null ? "—" : (alerta && v ? `<b style="color:var(--eui-danger,#b91c1c);">${inteiro(v)}</b>` : inteiro(v));
+        $("ig-loc-tbody").innerHTML = visiveis.map((l) => `<tr class="ig-click" data-loc-det="${esc(l.local)}">
+            <td class="c-end"><span class="ig-local">${esc(l.local)}</span></td>
+            <td>${l.tarefas.map((x) => `<div style="font-size:12px;">${x.passada}ª · ${esc(x.conferente)} ${chipTarefa(x.status)}</div>`).join("")}</td>
+            <td class="num">${inteiro(l.esperados)}</td><td class="num">${n(l.encontrados)}</td>
+            <td class="num">${n(l.sobras, true)}</td><td class="num">${n(l.faltas, true)}</td>
+            <td class="ig-seta"><i class="fas fa-chevron-right"></i></td></tr>`).join("")
+            || `<tr><td colspan="7" class="ig-vazio">${painelLocais.locais.length ? "Nada com esse filtro." : "Nenhum local distribuído ainda."}</td></tr>`;
+    }
+    function conferentesOpts(excluir) {
+        const fora = new Set((excluir || []).map((x) => String(x).toUpperCase()));
+        return '<option value="">Selecione…</option>' + ((locOpcoes && locOpcoes.conferentes) || [])
+            .filter((c) => !fora.has(String(c).toUpperCase())).map((c) => `<option>${esc(c)}</option>`).join("");
+    }
+    async function buscarLocais() {
+        try {
+            const r = await api("/api/inventario-geral/locais/previa", { method: "POST", body: JSON.stringify({ alvo: $("ig-loc-alvo").value, texto: $("ig-loc-texto").value }) });
+            if (!locOpcoes) locOpcoes = await api("/api/inventario-geral/distribuicao/opcoes");
+            locPrevia = r.locais;
+            $("ig-loc-sel-tbody").innerHTML = locPrevia.map((l) => `<tr>
+                <td><input type="checkbox" data-loc-sel="${esc(l.local)}" ${l.conferente_atual ? "disabled" : "checked"}></td>
+                <td class="c-end"><span class="ig-local">${esc(l.local)}</span></td><td class="num">${inteiro(l.esperados)}</td>
+                <td>${l.conferente_atual ? `com <b>${esc(l.conferente_atual)}</b>` : l.no_grv ? "livre" : '<span class="ig-hint warn">fora do cadastro do GRV</span>'}</td></tr>`).join("");
+            $("ig-loc-conferente").innerHTML = conferentesOpts();
+            contarSelLocais();
+            $("ig-modal-locais").classList.add("open");
+        } catch (e) { toast(e.message, "error"); }
+    }
+    function contarSelLocais() {
+        const n = document.querySelectorAll("#ig-loc-sel-tbody [data-loc-sel]:checked").length;
+        $("ig-loc-sel-contador").textContent = `${n} local(is) selecionado(s)`;
+    }
+    async function distribuirLocais() {
+        const locaisSel = [...document.querySelectorAll("#ig-loc-sel-tbody [data-loc-sel]:checked")].map((c) => c.dataset.locSel);
+        try {
+            const r = await api("/api/inventario-geral/locais/distribuir", { method: "POST", body: JSON.stringify({ locais: locaisSel, conferente: $("ig-loc-conferente").value }) });
+            toast(r.message, "success");
+            $("ig-modal-locais").classList.remove("open");
+            $("ig-loc-texto").value = "";
+            await carregarLocais(); desenhar();
+        } catch (e) { toast(e.message, "error"); }
+    }
+    async function verLocal(local) {
+        try {
+            const d = await api(`/api/inventario-geral/locais/detalhe?local=${encodeURIComponent(local)}`);
+            const passadas = [...new Set(d.tarefas.filter((t) => t.status === "Contado").map((t) => t.passada))].sort((a, b) => a - b);
+            const contaram = d.tarefas.filter((t) => t.status !== "Cancelado").map((t) => t.conferente);
+            const aberto = estado.inventario.status === "Em contagem";
+            const podeRecontar = aberto && d.tarefas.some((t) => t.status === "Contado") && !d.tarefas.some((t) => t.status === "Distribuído" || t.status === "Em contagem");
+            $("ig-loc-det-titulo").textContent = `Local ${d.local}`;
+            $("ig-loc-det-corpo").innerHTML = `
+                <div style="display:grid;gap:4px;">${d.tarefas.map((t) => `<div style="font-size:13px;">${t.passada}ª · <b>${esc(t.conferente)}</b> ${chipTarefa(t.status)}
+                    <span class="ig-hint">${t.iniciado_em ? `início ${esc(t.iniciado_em)}` : ""}${t.finalizado_em ? ` · fim ${esc(t.finalizado_em)}` : ""} · ${inteiro(t.leituras)} leitura(s)</span>
+                    ${aberto && (t.status === "Distribuído" || t.status === "Em contagem") ? `<button type="button" class="ig-link" data-loc-cancelar="${t.id}">tirar do conferente</button>` : ""}</div>`).join("")}</div>
+                <div class="ig-scroll" style="max-height:48vh;"><table class="ig-table cartoes">
+                    <thead><tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Esperado</th>${passadas.map((p) => `<th class="num">${p}ª</th>`).join("")}<th class="num">Total contado</th><th class="num">Sistema</th><th>Status</th></tr></thead>
+                    <tbody>${d.itens.map((i) => `<tr>
+                        <td class="ig-cod">${esc(i.codigo)}</td><td class="c-desc">${esc(i.descricao)}</td><td>${i.lote ? `<span class="ig-lote">${esc(i.lote)}</span>` : "—"}</td>
+                        <td>${i.esperado ? "Sim" : '<span class="ig-hint warn">não (sobra no local)</span>'}</td>
+                        ${passadas.map((p) => `<td class="num">${i.passadas[p] == null ? (i.esperado ? '<span class="ig-hint warn">0</span>' : "—") : num(i.passadas[p])}</td>`).join("")}
+                        <td class="num" title="Soma dos locais que valem">${num(i.contado_total)}</td><td class="num">${num(i.sistema)}</td><td>${stChip(i.status)}</td></tr>`).join("")
+                        || `<tr><td colspan="${7 + passadas.length}" class="ig-vazio">Nada lido e nada esperado neste local.</td></tr>`}</tbody>
+                </table></div>
+                <p style="margin:0;font-size:11.5px;color:var(--eui-muted);">Total contado = soma do item em todos os locais, pela última contagem finalizada de cada um.</p>
+                ${podeRecontar ? `<div class="ig-sel-pe" style="display:flex;gap:8px;align-items:end;justify-content:flex-end;flex-wrap:wrap;">
+                    <div class="ig-field" style="min-width:220px;"><label for="ig-loc-recontar-conf">Recontar o local (outra pessoa)</label>
+                        <select class="eui-input" id="ig-loc-recontar-conf">${conferentesOpts(contaram)}</select></div>
+                    <button type="button" class="eui-btn eui-btn--primary" data-loc-recontar="${esc(d.local)}"><i class="fas fa-rotate"></i> Mandar recontar</button></div>` : ""}`;
+            $("ig-modal-local-det").classList.add("open");
+        } catch (e) { toast(e.message, "error"); }
+    }
+    async function encerrarLocais(etapa) {
+        let texto;
+        if (etapa === "primeira") {
+            texto = "Apura os itens pendentes com a soma dos locais contados. O que bater com o sistema fica <b>Confere</b>; o resto vai para recontagem.<br><br>Local não contado não entra: o que estava nele conta como não encontrado.";
+        } else {
+            const p = (await api("/api/inventario-geral/locais")).recontagem;
+            texto = `Apura <b>${inteiro(p.itens)}</b> item(ns) com a última contagem de cada local.`
+                + (p.sem_recontagem ? `<br><br><b>${inteiro(p.sem_recontagem)}</b> item(ns) não tiveram nenhum local recontado: a contagem atual deles será <b>confirmada como divergência</b>.` : "");
+        }
+        if (!(await dialogo({ titulo: etapa === "primeira" ? "Encerrar a 1ª contagem dos locais" : "Encerrar a recontagem dos locais", botao: "Encerrar", texto }))) return;
+        toast((await api(`/api/inventario-geral/locais/encerrar/${etapa}`, { method: "POST" })).message, "success");
+    }
+    async function buscarPassagem() {
+        const codigo = $("ig-pas-codigo").value.trim(), local = $("ig-pas-local").value.trim();
+        $("ig-pas-tbody").innerHTML = '<tr><td colspan="9" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i></td></tr>';
+        try {
+            const d = await api(`/api/inventario/passagem?codigo=${encodeURIComponent(codigo)}&local=${encodeURIComponent(local)}`);
+            $("ig-pas-info").textContent = `${inteiro(d.linhas.length)} registro(s) · ${inteiro(d.locais.length)} local(is) · ${inteiro(d.codigos.length)} item(ns)${d.truncado ? " — mostrando os mais recentes" : ""}`;
+            $("ig-pas-tbody").innerHTML = d.linhas.map((l) => `<tr>
+                <td>${esc(l.em || "—")}</td><td class="c-end"><span class="ig-local">${esc(l.local)}</span></td><td class="ig-cod">${esc(l.codigo)}</td>
+                <td class="c-desc">${esc(l.descricao)}</td><td>${l.lote ? `<span class="ig-lote">${esc(l.lote)}</span>` : "—"}</td>
+                <td class="num"><b>${num(l.quantidade)}</b> <small>${esc(l.unidade || "")}</small></td><td>${esc(l.por || "—")}</td>
+                <td>${esc(l.origem)}</td><td>${esc(l.etapa)}</td></tr>`).join("")
+                || '<tr><td colspan="9" class="ig-vazio">Nenhuma contagem encontrada.</td></tr>';
+        } catch (e) { $("ig-pas-tbody").innerHTML = ""; toast(e.message, "error"); }
     }
 
     // ── Sub-abas (celular/tablet) e proximo item da lista ───────────────
@@ -1532,9 +1839,16 @@
         $("ig-modal-contagem").classList.add("open");
         document.body.classList.add("ig-janela");
         desenharProximo();
+        if (tarefaAtual) { $("ig-codigo").focus(); return; }
         $("ig-local").focus(); $("ig-local").select();
     }
     function fecharContagem() {
+        if (tarefaAtual) {
+            tarefaAtual = null;
+            $("ig-local").readOnly = false; $("ig-local").value = "";
+            document.querySelector('[data-scan="ig-local"]').classList.remove("hidden");
+            $("ig-finalizar-local").classList.add("hidden");
+        }
         pararScanner();
         $("ig-modal-contagem").classList.remove("open");
         document.body.classList.remove("ig-janela");
@@ -1646,13 +1960,17 @@
         btn.disabled = true;
         try {
             const falhas = falhasRede();
-            const r = await api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
-                inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
-                local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
-                ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}) }) });
-            if (falhas) guardarFalhas(0);
+            const r = tarefaAtual
+                ? await api(`/api/inventario-geral/locais/tarefas/${tarefaAtual.id}/leituras`, { method: "POST", body: JSON.stringify({
+                    inventario_numero: numeroContagem, codigo: $("ig-codigo").value, lote: $("ig-lote").value,
+                    quantidade: $("ig-qtd").value, ...(lotes ? { lotes } : {}) }) })
+                : await api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
+                    inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
+                    local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
+                    ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}) }) });
+            if (falhas && !tarefaAtual) guardarFalhas(0);
             const qtdTotal = r.leituras.reduce((s, l) => s + l.quantidade, 0);
-            toast(`${r.message} ${r.leitura.local} · ${produto.codigo_interno} · ${num(qtdTotal)}`, "success");
+            toast(`${r.message} ${r.leitura ? r.leitura.local : r.local} · ${produto.codigo_interno} · ${num(qtdTotal)}`, "success");
             limparItem();
             $("ig-codigo").focus();  // o local fica: o operador le varios itens no mesmo lugar
             // So' a lista do conferente: recarregar o inventario inteiro a cada leitura deixava a tela lenta.
@@ -1695,8 +2013,14 @@
         const desc = await dialogo({ titulo: preparacao ? "Nova simulação (Preparação)" : "Novo inventário geral",
             botao: preparacao ? "Criar simulação" : "Criar inventário",
             texto: (preparacao ? `${TAG_PREP}<br><br>Não grava no ERP e só avalia os itens distribuídos.<br><br>` : "")
-                + "Lê o saldo do ERP e tira a foto do estoque. Ela vale até o fim do inventário.", campo: "Descrição (opcional)" });
+                + "Lê o saldo do ERP e tira a foto do estoque. Ela vale até o fim do inventário."
+                + `<div class="ig-field" style="margin-top:12px;"><label for="ig-dialogo-modo">Como contar</label>
+                    <select class="eui-input" id="ig-dialogo-modo">
+                        <option value="item">Por item — lista de código + endereço para o conferente</option>
+                        <option value="local">Por local — o conferente conta, às cegas, tudo o que vê no local</option>
+                    </select></div>`, campo: "Descrição (opcional)" });
         if (desc === null) return false;
+        const modoContagem = $("ig-dialogo-modo").value;
         const st = await api("/api/inventario-geral/espelho");
         if (st.desatualizado || st.em_andamento) {
             toast("Tirando a foto do estoque do GRV… (pode levar alguns minutos)", "", true);
@@ -1709,7 +2033,7 @@
             }
         }
         toast("Lendo o saldo do ERP… (pode levar alguns segundos)", "", true);
-        const r = await api("/api/inventario-geral/abrir", { method: "POST", body: JSON.stringify({ descricao: desc, preparacao }) });
+        const r = await api("/api/inventario-geral/abrir", { method: "POST", body: JSON.stringify({ descricao: desc, preparacao, modo: modoContagem }) });
         toast(r.message, "success");
         return true;
     }
@@ -1723,6 +2047,8 @@
                 const rodada = id.endsWith("2") ? 2 : 3;
                 if (!(await confirmarEncerrar(rodada))) return;
                 toast((await api(`/api/inventario-geral/encerrar/${rodada}`, { method: "POST" })).message, "success");
+            } else if (id === "ig-btn-loc-primeira" || id === "ig-btn-loc-recontagem") {
+                await encerrarLocais(id === "ig-btn-loc-primeira" ? "primeira" : "recontagem");
             } else if (id === "ig-btn-encerrar-inv") {
                 const inv = estado.inventario, r = estado.resumo || {};
                 const avisos = [];
@@ -1787,6 +2113,41 @@
                 .catch((err) => toast(err.message, "error"));
             return;
         }
+        const abrirLoc = e.target.closest("[data-abrir-local]");
+        if (abrirLoc) { abrirLocal(Number(abrirLoc.dataset.abrirLocal)); return; }
+        if (e.target.closest("#ig-finalizar-local")) { if (tarefaAtual) finalizarLocal(tarefaAtual.id); return; }
+        const excLoc = e.target.closest("[data-excluir-local]");
+        if (excLoc) {
+            dialogo({ titulo: "Excluir leitura", botao: "Excluir", perigo: true, texto: "Excluir esta leitura?" })
+                .then((ok) => ok && api(`/api/inventario-geral/locais/leituras/${excLoc.dataset.excluirLocal}`, { method: "DELETE" })
+                    .then((r) => { toast(r.message, "success"); recarregarContagem(); }))
+                .catch((err) => toast(err.message, "error"));
+            return;
+        }
+        if (e.target.closest("#ig-loc-buscar")) { buscarLocais(); return; }
+        if (e.target.closest("#ig-loc-distribuir")) { distribuirLocais(); return; }
+        if (e.target.closest("#ig-loc-faltam")) {
+            $("ig-loc-texto").value = (painelLocais.grv_sem_distribuicao || []).join("\n");
+            $("ig-loc-alvo").value = ""; $("ig-loc-texto").focus(); return;
+        }
+        const locDet = e.target.closest("[data-loc-det]");
+        if (locDet) { verLocal(locDet.dataset.locDet); return; }
+        const locCanc = e.target.closest("[data-loc-cancelar]");
+        if (locCanc) {
+            dialogo({ titulo: "Tirar o local do conferente", botao: "Tirar", perigo: true,
+                texto: "O local sai da lista dele. As leituras que ele já fez ficam no histórico, mas não contam." })
+                .then((ok) => ok && api(`/api/inventario-geral/locais/tarefas/${locCanc.dataset.locCancelar}/cancelar`, { method: "POST" })
+                    .then(async (r) => { toast(r.message, "success"); $("ig-modal-local-det").classList.remove("open"); await carregarLocais(); desenhar(); }))
+                .catch((err) => toast(err.message, "error"));
+            return;
+        }
+        const locRec = e.target.closest("[data-loc-recontar]");
+        if (locRec) {
+            api("/api/inventario-geral/locais/recontar", { method: "POST", body: JSON.stringify({ local: locRec.dataset.locRecontar, conferente: $("ig-loc-recontar-conf").value }) })
+                .then(async (r) => { toast(r.message, "success"); $("ig-modal-local-det").classList.remove("open"); await carregarLocais(); desenhar(); })
+                .catch((err) => toast(err.message, "error"));
+            return;
+        }
         const exc = e.target.closest("[data-excluir]");
         if (exc) {
             dialogo({ titulo: "Excluir leitura", botao: "Excluir", perigo: true, texto: "Excluir esta leitura?" })
@@ -1832,7 +2193,11 @@
         if (e.target.closest("#ig-switch-prep")) { trocarModoPreparacao(); return; }
         const prepAba = e.target.closest("[data-prep-aba]");
         if (prepAba) { prepDetalhe = prepAba.dataset.prepAba; desenharPreparacao(); return; }
-        if (e.target.closest("#ig-limpar")) { limparItem(); $("ig-local").value = ""; $("ig-local").focus(); return; }
+        if (e.target.closest("#ig-limpar")) {
+            limparItem();
+            if (tarefaAtual) { $("ig-codigo").focus(); return; }  // no local, o local fica
+            $("ig-local").value = ""; $("ig-local").focus(); return;
+        }
         if (e.target.closest("#ig-scan-fechar") || e.target.id === "ig-scan-modal") { pararScanner(); return; }
         const scan = e.target.closest("[data-scan]");
         if (scan) { abrirScanner(scan.dataset.scan); return; }
@@ -1873,6 +2238,22 @@
         } catch (err) { toast(err.message, "error"); $("ig-num-input").select(); }
     });
     $("ig-busca-res").addEventListener("input", () => desenharResultado());
+    $("ig-loc-busca").addEventListener("input", () => desenharLocais());
+    $("ig-loc-filtro").addEventListener("change", () => desenharLocais());
+    $("ig-loc-sel-tbody").addEventListener("change", contarSelLocais);
+    $("ig-loc-sel-todos").addEventListener("change", (e) => {
+        document.querySelectorAll("#ig-loc-sel-tbody [data-loc-sel]:not(:disabled)").forEach((c) => { c.checked = e.target.checked; });
+        contarSelLocais();
+    });
+    $("ig-pas-form").addEventListener("submit", (e) => { e.preventDefault(); buscarPassagem(); });
+    $("ig-loc-bipar").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const alvo = $("ig-loc-bipar-in").value.trim().toUpperCase();
+        const t = ((contagem && contagem.meus_locais) || []).find((x) => x.local === alvo);
+        if (!t) { toast(alvo ? `O local ${alvo} não está na sua lista.` : "Bipe ou digite o local.", "error"); $("ig-loc-bipar-in").select(); return; }
+        $("ig-loc-bipar-in").value = "";
+        abrirLocal(t.id);
+    });
     $("ig-busca-lista").addEventListener("input", () => desenharContar());
     // Distribuicao feita com a tela do conferente aberta: atualiza ao voltar pra ela.
     document.addEventListener("visibilitychange", () => {
@@ -1882,7 +2263,7 @@
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
         if ($("ig-dialogo").classList.contains("open")) { fecharDialogo(null); return; }
-        const aberto = ["ig-modal-dist-itens", "ig-modal-selecao"].find((id) => $(id).classList.contains("open"));
+        const aberto = ["ig-modal-local-det", "ig-modal-locais", "ig-modal-dist-itens", "ig-modal-selecao"].find((id) => $(id).classList.contains("open"));
         if (aberto) { $(aberto).classList.remove("open"); return; }
         if ($("ig-scan-modal").classList.contains("open")) pararScanner(); else fecharContagem();
     });

@@ -5770,6 +5770,68 @@ class InventarioGeralPreparacao(db.Model):
                                  backref=db.backref("preparacao", uselist=False, cascade="all, delete-orphan"))
 
 
+class InventarioGeralModo(db.Model):
+    """Modo de contagem escolhido na abertura (08/12/2026). Sem linha = por
+    item, o de sempre (lista codigo + endereco). "local": o gestor distribui
+    LOCAIS e o operador conta cego tudo o que ve no local - sem indicacao de
+    item. Regras em services/inventario_geral_local_service.py. Tabela a
+    parte pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_modo"
+
+    POR_LOCAL = "local"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, unique=True)
+    modo = db.Column(db.String(20), nullable=False)
+
+    inventario = db.relationship("InventarioGeral",
+                                 backref=db.backref("modo_contagem", uselist=False, cascade="all, delete-orphan"))
+
+
+class InventarioGeralLocalTarefa(db.Model):
+    """Um local entregue a um conferente no inventario por local. passada 1
+    e' a primeira contagem do local; 2, 3... sao as recontagens que a gestao
+    manda fazer, sempre por outra pessoa. Contado = o conferente finalizou
+    (local vazio tambem). A ultima passada contada e' a que vale."""
+
+    __tablename__ = "inventario_geral_local_tarefa"
+
+    DISTRIBUIDO = "Distribuído"
+    EM_CONTAGEM = "Em contagem"
+    CONTADO = "Contado"
+    CANCELADO = "Cancelado"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    local = db.Column(db.String(80), nullable=False, index=True)
+    passada = db.Column(db.Integer, nullable=False, default=1)
+    conferente = db.Column(db.String(80), nullable=False, index=True)
+    status = db.Column(db.String(20), nullable=False, default=DISTRIBUIDO, index=True)
+    criado_por = db.Column(db.String(100))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    iniciado_em = db.Column(db.DateTime)
+    finalizado_em = db.Column(db.DateTime)
+    cancelado_por = db.Column(db.String(100))
+    cancelado_em = db.Column(db.DateTime)
+
+
+class InventarioGeralLeituraTarefa(db.Model):
+    """Liga a leitura ao local (tarefa) em que foi feita. Tabela a parte pra
+    nao precisar de migration em inventario_geral_leitura; some junto com a
+    leitura quando ela e' excluida."""
+
+    __tablename__ = "inventario_geral_leitura_tarefa"
+
+    id = db.Column(db.Integer, primary_key=True)
+    leitura_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_leitura.id"), nullable=False, unique=True)
+    tarefa_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_local_tarefa.id"), nullable=False, index=True)
+
+    leitura = db.relationship("InventarioGeralLeitura",
+                              backref=db.backref("tarefa_link", uselist=False, cascade="all, delete-orphan"))
+    tarefa = db.relationship("InventarioGeralLocalTarefa")
+
+
 class InventarioGeralEvento(db.Model):
     """O que a leitura sozinha nao guarda, gravado so' na Preparacao: entrada
     na contagem, tentativa com erro, leitura excluida (com a hora original),
