@@ -71,6 +71,8 @@ PERMISSION_VALIDACAO = "PAGE_LOGISTICA_INVENTARIO_VALIDACAO"
 PERMISSION_FINANCE = "PAGE_LOGISTICA_INVENTARIO_FINANCE"
 PERMISSION_FISCAL = "PAGE_LOGISTICA_INVENTARIO_FISCAL"
 PERMISSION_PULAR_ETAPA = "PAGE_LOGISTICA_INVENTARIO_PULAR_ETAPA"
+# Contagem marcada como transferencia de deposito: so' Admin ou quem tiver.
+PERMISSION_TRANSF_DEPOSITO = "PAGE_LOGISTICA_INVENTARIO_TRANSF_DEPOSITO"
 # Consulta da tela de Estoque sem a contagem de inventario nem o Controle de
 # Chapas (que a PERMISSION base tambem abre). Quem tem a base continua vendo.
 PERMISSION_ESTOQUE = "PAGE_LOGISTICA_ESTOQUE"
@@ -344,6 +346,7 @@ def _render_inventario(aba: str):
         pode_finance=has_permission(PERMISSION_FINANCE),
         pode_fiscal=has_permission(PERMISSION_FISCAL),
         pode_pular_etapa=has_permission(PERMISSION_PULAR_ETAPA),
+        pode_transf_deposito=has_permission(PERMISSION_TRANSF_DEPOSITO),
         pode_ciclico_contar=has_permission(PERMISSOES_CICLICO[0]),
         pode_ciclico_gestao=has_permission(PERMISSOES_CICLICO[1]),
     )
@@ -1350,7 +1353,7 @@ def consultar_cadastro_produto():
 
 
 @logistica_inventario_bp.route("/api/logistica/inventario-inicial/depositos", methods=["GET"])
-@permission_required(PERMISSION)
+@permission_required(PERMISSION_TRANSF_DEPOSITO)
 def consultar_depositos_produto():
     """Depositos fora do 1 com saldo do codigo, pra contagem marcada como
     transferencia de deposito. So' codigo e nome: a contagem e' cega."""
@@ -1569,6 +1572,8 @@ def criar_inventario_inicial():
     # salva, senao a transferencia se perderia sem ninguem saber.
     transferencia = None
     if payload.get("transferencia_deposito") not in (None, ""):
+        if not has_permission(PERMISSION_TRANSF_DEPOSITO):
+            return jsonify({"error": "Você não tem permissão para contar com transferência de depósito."}), 403
         try:
             dep_codigo = int(payload.get("transferencia_deposito"))
         except (TypeError, ValueError):

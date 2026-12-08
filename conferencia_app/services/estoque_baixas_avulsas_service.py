@@ -6,7 +6,8 @@ servico (decisao do usuario, 30/11/2026). Todos os depositos; a origem e o
 destino vao no relatorio pra quem quiser separar transferencia.
 
 O valor e' quantidade x custo do kardex na saida (o do cadastro de hoje so'
-quando o kardex nao tem). Uso e consumo sem estoque (N-41) nao aparece.
+quando o kardex nao tem; sem os dois, a ultima compra ate' a data). Uso e
+consumo sem estoque (N-41) nao aparece.
 
 A consulta vai pela bridge (catalogo de queries de Compras): falhou, a tela
 mostra o aviso e nao quebra."""
@@ -161,7 +162,7 @@ def exportar_xlsx(linhas: list[dict], desde: str, ate: str, familias: list[str] 
     filtros = (f" · famílias: {', '.join(familias)}" if familias else "") + (f" · grupos: {', '.join(grupos)}" if grupos else "")
     rs.cell(row=1, column=1, value=f"Baixas avulsas de {date.fromisoformat(desde):%d/%m/%Y} a {date.fromisoformat(ate):%d/%m/%Y}"
             + filtros).font = Font(bold=True, size=12)
-    rs.cell(row=2, column=1, value="Valor = quantidade × custo do ERP na data da saída. Sem uso e consumo sem estoque (N-41).").font = Font(italic=True, color="666666")
+    rs.cell(row=2, column=1, value="Valor = quantidade × custo do ERP na data da saída; sem custo no ERP, a última compra até a data. Sem uso e consumo sem estoque (N-41).").font = Font(italic=True, color="666666")
     _cabecalho(rs, ["Família", "Grupo", *meses, "Total"], linha=4)
     for i, chave in enumerate(chaves, start=5):
         rs.cell(row=i, column=1, value=chave[0])

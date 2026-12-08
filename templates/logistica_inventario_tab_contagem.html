@@ -90,9 +90,11 @@
                     <span id="inv-lotes-total" class="invc-lotes-total"></span>
                 </div>
             </div>
+            {% if pode_transf_deposito %}
             <div class="invc-field" style="grid-column: 1 / -1;">
                 <label class="invc-check"><input type="checkbox" id="inv-transf"> Transferência de depósito <span class="invc-hint">(está em outro depósito no GRV; trazer para o 1)</span></label>
             </div>
+            {% endif %}
             <div class="invc-field" style="grid-column: 1 / -1;">
                 <label for="inv-obs">Observações</label>
                 <textarea id="inv-obs" class="eui-input" rows="3" placeholder="Comentários livres"></textarea>
@@ -240,7 +242,8 @@
         document.getElementById('inv-quantidade').value = '';
         document.getElementById('inv-lote').value = '';
         document.getElementById('inv-obs').value = '';
-        document.getElementById('inv-transf').checked = false;
+        const transfBox = document.getElementById('inv-transf');
+        if (transfBox) transfBox.checked = false;
         document.getElementById('inv-lotes-extra').innerHTML = '';
         atualizarLotes();
         consultaSeq++;
@@ -411,7 +414,7 @@
             const recente = await contagemRecente(codigoProduto);
             if (recente && !(await confirmarRecontagem(codigoProduto, recente))) return;
             let transferenciaDeposito = null;
-            if (document.getElementById('inv-transf').checked) {
+            if (document.getElementById('inv-transf')?.checked) {
                 transferenciaDeposito = await escolherDepositoOrigem(codigoProduto);
                 if (transferenciaDeposito === null) return;
             }

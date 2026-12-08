@@ -2451,6 +2451,9 @@ WHERE  nf.cod_empresa = %(cod_empresa)s
 # item nao tem OS. Todos os depositos. Custo = o do kardex na saida; o do
 # cadastro de hoje so' sem registro no kardex (a energia eletrica entra em
 # unidades diferentes e o cadastro dava R$ 312 mil numa conta de R$ 6 mil).
+# Sem nenhum dos dois, a ultima compra ate' a data: o GRV nao grava custo na
+# saida de EPI e o cadastro de muitos esta' zerado (nov/2026: 30 de 86
+# linhas saiam R$ 0, metade do valor real).
 # -------------------------------------------------------------------
 SQL_ESTOQUE_BAIXAS_AVULSAS = """
 WITH kardex AS (
@@ -2477,7 +2480,20 @@ SELECT h.codigo AS saida,
        COALESCE(NULLIF(TRIM(i.unidade), ''), NULLIF(TRIM(p.unidade), ''), 'UN') AS unidade,
        i.cod_deposito AS deposito,
        i.cod_deposito_destino AS deposito_destino,
-       COALESCE(k.custo, p.preco_custo)::double precision AS custo_unitario
+       COALESCE(k.custo, NULLIF(p.preco_custo, 0),
+                -- Servico (N-09) fica sem: codigo generico (LOCACAO), cada compra vale outra coisa.
+                (SELECT (COALESCE(ca.total, 0) + COALESCE(ca.vl_ipi, 0) - COALESCE(ca.vdesc_i17, 0))
+                        / ca.qtde_estoque
+                 FROM public.tcom_aux ca
+                 JOIN public.tcompras cc ON cc.cod_empresa = ca.cod_empresa AND cc.codigo = ca.realciona_auto
+                 JOIN public.ttp_move tm ON tm.cod_empresa = cc.cod_empresa AND tm.codigo = cc.cod_tp_mov
+                 WHERE ca.cod_empresa = i.cod_empresa AND ca.cod_produto = i.cod_produto
+                   AND COALESCE(tm.lancar_fincanceiro, 0) = 1
+                   AND ca.qtde_estoque > 0 AND COALESCE(ca.total, 0) > 0
+                   AND cc.dt_lancamento::date <= COALESCE(h.dt_efetiva, h.data)::date
+                   AND COALESCE(f.nome, '') NOT LIKE 'N - 09%%'
+                 ORDER BY cc.dt_lancamento DESC, cc.codigo DESC
+                 LIMIT 1))::double precision AS custo_unitario
 FROM public.tsaidaax i
 JOIN public.tsaida_e h ON h.cod_empresa = i.cod_empresa AND h.codigo = i.cod_rel
 LEFT JOIN kardex k ON k.saida = h.codigo::text AND k.cod_produto = i.cod_produto AND k.cod_deposito = i.cod_deposito
@@ -2499,13 +2515,26 @@ LIMIT 20000;
 # Saida do deposito 1 pelo kardex, no mes em que saiu do almoxarifado e pelo
 # custo da data; o estorno cita a saida original e abate dela. A saida
 # definitiva da OS (deposito 2) nao entra: e' o mesmo material, e o kardex a
-# registra duas vezes. Ajuste de inventario nao e' consumo.
+# registra duas vezes. Ajuste de inventario nao e' consumo. Sem custo no
+# kardex nem no cadastro, a ultima compra ate' a data (o EPI saia R$ 0).
 # -------------------------------------------------------------------
 SQL_ESTOQUE_CONSUMO_MES = """
 WITH mov AS (
     SELECT c.cod_produto, c.dt_hora_movimentacao::date AS dia,
            COALESCE(c.qtde_movimentada, 0)::double precision AS qtde,
-           COALESCE(NULLIF(c.vl_custo, 0), p.preco_custo, 0)::double precision AS custo,
+           COALESCE(NULLIF(c.vl_custo, 0), NULLIF(p.preco_custo, 0),
+                    (SELECT (COALESCE(ca.total, 0) + COALESCE(ca.vl_ipi, 0) - COALESCE(ca.vdesc_i17, 0))
+                            / ca.qtde_estoque
+                     FROM public.tcom_aux ca
+                     JOIN public.tcompras cc ON cc.cod_empresa = ca.cod_empresa AND cc.codigo = ca.realciona_auto
+                     JOIN public.ttp_move tm ON tm.cod_empresa = cc.cod_empresa AND tm.codigo = cc.cod_tp_mov
+                     WHERE ca.cod_empresa = c.cod_empresa AND ca.cod_produto = c.cod_produto
+                       AND COALESCE(tm.lancar_fincanceiro, 0) = 1
+                       AND ca.qtde_estoque > 0 AND COALESCE(ca.total, 0) > 0
+                       AND cc.dt_lancamento::date <= c.dt_hora_movimentacao::date
+                     ORDER BY cc.dt_lancamento DESC, cc.codigo DESC
+                     LIMIT 1),
+                    0)::double precision AS custo,
            UPPER(COALESCE(c.tabela_link, '')) AS origem,
            SUBSTRING(UPPER(COALESCE(c.obs, '')) FROM 'SA.DA C.D[.] ([0-9]+)') AS saida,
            COALESCE(SUBSTRING(UPPER(COALESCE(c.obs, '')) FROM 'SA.DA C.D[.] ([0-9]+)'),

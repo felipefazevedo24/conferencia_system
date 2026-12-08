@@ -109,6 +109,7 @@ PERMISSION_CATALOG = {
     "PAGE_LOGISTICA_INVENTARIO_FINANCE": "Logística > Inventário > Ajuste de estoque (Finance)",
     "PAGE_LOGISTICA_INVENTARIO_FISCAL": "Logística > Inventário > Emissão de NF de ajuste (Fiscal)",
     "PAGE_LOGISTICA_INVENTARIO_PULAR_ETAPA": "Logística > Inventário > Pular Etapa (gerência)",
+    "PAGE_LOGISTICA_INVENTARIO_TRANSF_DEPOSITO": "Logística > Inventário > Contagem com transferência de depósito",
     "PAGE_LOGISTICA_INVENTARIO_ANALISE_CAUSA": "Logística > Inventário > Análise de Causa Raiz (ver a fila e registrar a análise)",
     "PAGE_LOGISTICA_INVENTARIO_PAINEL": "Logística > Inventário > Painel (valor ajustado, acuracidade e Excel)",
     "PAGE_INVENTARIO_GERAL_CONTAGEM": "Logística > Inventário geral > Contar (2ª e 3ª contagem, cega)",
