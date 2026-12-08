@@ -93,23 +93,16 @@ def enviar_card(
     threading.Thread(target=_enviar_async, args=(app, url, payload), daemon=True).start()
 
 
-def enviar_card_agora(
-    titulo: str,
-    linha_principal: str,
-    subinfo: str | None = None,
-    *,
-    env_var: str,
-    config_key: str,
-) -> bool:
-    """Como enviar_card, mas espera a resposta: em script agendado a thread
-    do envio assincrono morre com o processo antes de mandar. False = nao
-    configurado ou falhou (quem chama decide se tenta de novo)."""
+def enviar_payload_agora(payload: dict, *, env_var: str, config_key: str) -> bool:
+    """Envia o card e espera a resposta: em script agendado a thread do envio
+    assincrono morre com o processo antes de mandar. False = nao configurado
+    ou falhou (quem chama decide se tenta de novo)."""
     url = _webhook_url(env_var, config_key)
     if not url:
-        current_app.logger.info("TEAMS: webhook nao configurado; aviso ignorado (%s).", linha_principal)
+        current_app.logger.info("TEAMS: webhook nao configurado (%s); aviso ignorado.", config_key)
         return False
     try:
-        requests.post(url, json=_card_payload(titulo, linha_principal, subinfo), timeout=15).raise_for_status()
+        requests.post(url, json=payload, timeout=15).raise_for_status()
         return True
     except Exception as exc:
         current_app.logger.warning("Falha ao enviar aviso ao Teams: %s", exc)

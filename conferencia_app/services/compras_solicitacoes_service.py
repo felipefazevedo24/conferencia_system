@@ -274,23 +274,81 @@ TEAMS_ENV, TEAMS_CHAVE = "TEAMS_WEBHOOK_SUPPLY_CHAIN_URL", "webhook_supply_chain
 LINHAS_POR_CARD = 30
 
 
-def _linha_importado(s: dict) -> str:
-    codigo = str(s.get("codigo") or "").strip()
-    unidade = str(s.get("unidade") or "").strip()
-    pedido = max(0.0, _f(s.get("qtde")) - _f(s.get("qtde_entregue")))
-    partes = [f"**{s.get('cod_solicitacao')}** · {codigo} {str(s.get('descricao') or '').strip()}",
-              f"{_n(pedido)} {unidade}".strip(), str(s.get("solicitante") or "").strip()]
-    if s.get("n_os"):
-        partes.append(f"OS {str(s['n_os']).strip()}")
-    necessidade = _dia(s.get("dt_necessidade"))
-    if necessidade:
-        partes.append(f"precisa em {necessidade:%d/%m/%Y}")
-    ultima = _dia(s.get("uc_data"))
-    if ultima:
+def _brl(v: float) -> str:
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def card_importados(solicitacoes: list[dict], link: str = "") -> dict:
+    """Card no visual dos avisos de inventário/recebimento: faixa, fatos e
+    uma linha por item."""
+    from . import teams_service
+    payload = teams_service._card_payload("", "", None, mencionar_canal=True)
+    conteudo = payload["attachments"][0]["content"]
+    total = len(solicitacoes)
+    numeros = list(dict.fromkeys(str(s.get("cod_solicitacao")) for s in solicitacoes))
+    corpo = [conteudo["body"][0], {
+        "type": "Container", "style": "accent", "bleed": True,
+        "items": [
+            {"type": "TextBlock", "text": "🌎 SOLICITAÇÃO DE ITEM IMPORTADO", "weight": "Bolder",
+             "size": "Small", "color": "Accent", "spacing": "None"},
+            {"type": "TextBlock", "weight": "Bolder", "size": "ExtraLarge", "spacing": "Small", "wrap": True,
+             "text": f"Solicitação {numeros[0]}" if len(numeros) == 1 else f"{len(numeros)} solicitações"},
+            {"type": "TextBlock", "text": "Abertas no GRV · última compra do item foi importação",
+             "isSubtle": True, "spacing": "None", "wrap": True},
+        ],
+    }]
+    valor = sum(max(0.0, _f(s.get("qtde")) - _f(s.get("qtde_entregue"))) * _f(s.get("preco_custo")) for s in solicitacoes)
+    necessidades = sorted(d for d in (_dia(s.get("dt_necessidade")) for s in solicitacoes) if d)
+    solicitantes = sorted({str(s.get("solicitante") or "").strip() for s in solicitacoes} - {""})
+    fatos = [{"title": "Itens", "value": f"{total} {'item' if total == 1 else 'itens'}"}]
+    if valor:
+        fatos.append({"title": "Valor pedido", "value": _brl(valor)})
+    if necessidades:
+        fatos.append({"title": "Precisa em", "value": f"{necessidades[0]:%d/%m/%Y}"})
+    if solicitantes:
+        fatos.append({"title": "Solicitante", "value": ", ".join(solicitantes)})
+    fatos.append({"title": "Situação", "value": "⏳ Aguardando compra"})
+    corpo.append({"type": "FactSet", "facts": fatos, "spacing": "Medium"})
+    corpo.append({"type": "TextBlock", "text": "ITENS SOLICITADOS", "weight": "Bolder", "size": "Small",
+                  "isSubtle": True, "spacing": "Medium", "separator": True})
+    for s in solicitacoes:
+        unidade = str(s.get("unidade") or "").strip()
+        pedido = max(0.0, _f(s.get("qtde")) - _f(s.get("qtde_entregue")))
+        info = [f"Sol. {s.get('cod_solicitacao')}"]
+        if s.get("n_os"):
+            info.append(f"OS {str(s['n_os']).strip()}")
+        necessidade = _dia(s.get("dt_necessidade"))
+        if necessidade:
+            info.append(f"precisa em {necessidade:%d/%m}")
+        esquerda = [
+            {"type": "TextBlock", "wrap": True,
+             "text": f"**{str(s.get('codigo') or '').strip()}** · {str(s.get('descricao') or '').strip() or '—'}"},
+            {"type": "TextBlock", "text": " · ".join(info), "isSubtle": True, "size": "Small", "spacing": "None", "wrap": True},
+        ]
+        ultima = _dia(s.get("uc_data"))
+        if ultima:
+            esquerda.append({"type": "TextBlock", "isSubtle": True, "size": "Small", "spacing": "None", "wrap": True,
+                             "text": f"Última compra {ultima:%d/%m/%Y} · {str(s.get('uc_fornecedor') or '').strip() or '—'}"})
+        direita = [{"type": "TextBlock", "text": f"{_n(pedido)} {unidade}".strip(), "weight": "Bolder",
+                    "color": "Accent", "horizontalAlignment": "Right", "wrap": True}]
         preco = _f(s.get("uc_preco"))
-        valor = f" a R$ {_n(round(preco, 2))}/{unidade}" if preco else ""
-        partes.append(f"última compra {ultima:%d/%m/%Y} de {str(s.get('uc_fornecedor') or '').strip()}{valor}")
-    return " · ".join(p for p in partes if p)
+        if preco:
+            direita.append({"type": "TextBlock", "text": f"{_brl(preco)}/{unidade}" if unidade else _brl(preco),
+                            "size": "Small", "isSubtle": True, "spacing": "None", "horizontalAlignment": "Right", "wrap": True})
+        corpo.append({"type": "ColumnSet", "spacing": "Small", "columns": [
+            {"type": "Column", "width": "stretch", "items": esquerda},
+            {"type": "Column", "width": "auto", "verticalContentAlignment": "Center", "items": direita},
+        ]})
+    conteudo["body"] = corpo
+    if link:
+        conteudo["actions"] = [{"type": "Action.OpenUrl", "title": "Abrir solicitações de compra",
+                                "url": link, "style": "positive"}]
+    return payload
+
+
+def _link_painel() -> str:
+    base = str(current_app.config.get("PUBLIC_BASE_URL") or "").strip().rstrip("/") or "https://sync.columbiamachine.com.br"
+    return f"{base}/compras/solicitacoes"
 
 
 def avisar_importados(simular: bool = False) -> dict:
@@ -312,18 +370,16 @@ def avisar_importados(simular: bool = False) -> dict:
             novas.append((chave, s))
     novas.sort(key=lambda n: (str(n[1].get("dt_solicitacao") or ""), n[0][0]))
     if simular or not novas:
-        return {"novas": len(novas), "enviadas": 0, "linhas": [_linha_importado(s) for _, s in novas]}
+        return {"novas": len(novas), "enviadas": 0,
+                "linhas": [f"{s.get('cod_solicitacao')} · {str(s.get('codigo') or '').strip()} {str(s.get('descricao') or '').strip()}"
+                           for _, s in novas]}
 
     enviadas = 0
     for i in range(0, len(novas), LINHAS_POR_CARD):
         lote = novas[i:i + LINHAS_POR_CARD]
         total = len(lote)
-        ok = teams_service.enviar_card_agora(
-            "🌎 Solicitação de item importado",
-            f"{total} solicitação de importado" if total == 1 else f"{total} solicitações de importado",
-            "\n\n".join(_linha_importado(s) for _, s in lote),
-            env_var=TEAMS_ENV, config_key=TEAMS_CHAVE,
-        )
+        ok = teams_service.enviar_payload_agora(card_importados([s for _, s in lote], _link_painel()),
+                                                env_var=TEAMS_ENV, config_key=TEAMS_CHAVE)
         if not ok:
             break
         for (cod, guid), s in lote:
