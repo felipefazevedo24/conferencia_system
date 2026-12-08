@@ -34,6 +34,7 @@ from ..models import (
     LogisticaInventarioRelatorioAjuste,
     RELATORIO_AJUSTE_DEPOSITO_TIPOS,
     RELATORIO_AJUSTE_MOTIVOS,
+    RELATORIO_AJUSTE_MOTIVOS_POR_TIPO,
     RELATORIO_AJUSTE_TIPOS,
 )
 from ..services.logistica_inventario_relatorio_pdf import gerar_relatorio_ajuste_pdf
@@ -1348,6 +1349,22 @@ def consultar_cadastro_produto():
     return jsonify({"disponivel": True, "encontrado": True, **cadastro})
 
 
+@logistica_inventario_bp.route("/api/logistica/inventario-inicial/depositos", methods=["GET"])
+@permission_required(PERMISSION)
+def consultar_depositos_produto():
+    """Depositos fora do 1 com saldo do codigo, pra contagem marcada como
+    transferencia de deposito. So' codigo e nome: a contagem e' cega."""
+    codigo = (request.args.get("codigo") or "").strip().upper()
+    if not codigo:
+        return jsonify({"error": "Informe o codigo."}), 400
+    try:
+        depositos = ajuste_svc.depositos_fora_do_principal(codigo)
+    except Exception as exc:  # noqa: BLE001
+        current_app.logger.warning("Falha ao consultar depositos no GRV (código=%s): %s", codigo, exc)
+        return jsonify({"disponivel": False, "depositos": []})
+    return jsonify({"disponivel": True, "depositos": [{"codigo": d["codigo"], "nome": d["nome"]} for d in depositos]})
+
+
 @logistica_inventario_bp.route("/api/logistica/inventario-inicial/contagem-recente", methods=["GET"])
 @permission_required(PERMISSION)
 def consultar_contagem_recente():
@@ -1547,6 +1564,24 @@ def criar_inventario_inicial():
         if cadastro["controla_lote"] and not lote:
             return jsonify({"error": "Item controlado por lote no GRV: informe o lote."}), 400
 
+    # Transferencia de deposito: o saldo do outro deposito e' lido de novo
+    # aqui (a tela so' mandou o codigo do deposito). Sem o GRV a contagem nao
+    # salva, senao a transferencia se perderia sem ninguem saber.
+    transferencia = None
+    if payload.get("transferencia_deposito") not in (None, ""):
+        try:
+            dep_codigo = int(payload.get("transferencia_deposito"))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Depósito de origem inválido."}), 400
+        try:
+            depositos = ajuste_svc.depositos_fora_do_principal(codigo_produto)
+        except Exception as exc:  # noqa: BLE001
+            current_app.logger.warning("Falha ao consultar depositos no GRV (código=%s): %s", codigo_produto, exc)
+            return jsonify({"error": "Não consegui consultar os depósitos no GRV. Tente de novo."}), 400
+        transferencia = next((d for d in depositos if d["codigo"] == dep_codigo), None)
+        if not transferencia:
+            return jsonify({"error": f"{codigo_produto} não tem saldo no depósito {dep_codigo}."}), 400
+
     row = LogisticaInventarioInicial(
         local_codigo=local_codigo,
         codigo_produto=codigo_produto,
@@ -1578,6 +1613,7 @@ def criar_inventario_inicial():
     # calcular o impacto financeiro (R$) - nao falha a contagem se o GRV
     # estiver indisponivel, so fica sem snapshot e sem ajuste.
     ajuste_aberto = None
+    transferencia_resp = None
     try:
         estoque_grv = buscar_estoque_grv()
         qtde_grv = qtde_grv_para(row.codigo_produto, row.local_codigo, estoque_grv)
@@ -1587,9 +1623,14 @@ def criar_inventario_inicial():
         row.grv_consultado_em = agora_br()
         db.session.commit()
         descricao_produto = descricao_para(row.codigo_produto, estoque_grv)
-        ajuste = ajuste_svc.detectar_divergencia(row, qtde_grv, custo_medio, descricao_produto)
+        ajuste = ajuste_svc.detectar_divergencia(row, qtde_grv, custo_medio, descricao_produto, transferencia)
         if ajuste:
             ajuste_aberto = {"id": ajuste.id, "diferenca": ajuste.diferenca}
+        if transferencia:
+            transferencia_resp = (
+                {"qtde": ajuste.transf_deposito_qtde, "deposito": ajuste.transf_deposito_codigo}
+                if ajuste and ajuste.transf_deposito_codigo else None
+            )
         if ajuste:
             # Aviso no Teams pro gestor validar - assincrono, nao afeta a contagem.
             base = str(current_app.config.get("PUBLIC_BASE_URL") or "").strip().rstrip("/") or request.url_root.rstrip("/")
@@ -1615,6 +1656,9 @@ def criar_inventario_inicial():
         "sucesso": True,
         "registro": _fmt_registro(row),
         "ajuste_aberto": ajuste_aberto,
+        # Pedida e nao registrada: sem sobra no deposito 1, ajuste ja aberto
+        # pro item ou GRV fora do ar. A tela avisa.
+        **({"transferencia": transferencia_resp} if transferencia else {}),
     }), 201
 
 
@@ -1671,7 +1715,8 @@ def _fmt_ajuste(a) -> dict:
     # derivado). Fica None se o GRV nao tinha custo pro codigo naquele
     # momento (custo_medio None) - a tela mostra "—" nesse caso, sem tentar
     # adivinhar um valor.
-    diferenca_valor = (a.diferenca * a.custo_medio) if a.custo_medio is not None else None
+    # A parte que e' transferencia de deposito nao e' ganho: fica fora do R$.
+    diferenca_valor = ((a.diferenca - (a.transf_deposito_qtde or 0)) * a.custo_medio) if a.custo_medio is not None else None
     return {
         "id": a.id,
         "codigo_produto": a.codigo_produto,
@@ -1705,6 +1750,9 @@ def _fmt_ajuste(a) -> dict:
         "saida_avulsa_numero": a.saida_avulsa_numero,
         "saida_avulsa_em": a.saida_avulsa_em.strftime("%d/%m/%Y %H:%M") if a.saida_avulsa_em else None,
         "saida_avulsa_por": a.saida_avulsa_por,
+        "transf_deposito_codigo": a.transf_deposito_codigo,
+        "transf_deposito_nome": a.transf_deposito_nome,
+        "transf_qtde": a.transf_qtde_vigente,
         "finance_observacao": a.finance_observacao,
         "finance_documento_grv": a.finance_documento_grv,
         "finance_concluido_em": a.finance_concluido_em.strftime("%d/%m/%Y %H:%M") if a.finance_concluido_em else None,
@@ -1844,7 +1892,7 @@ def exportar_inventario_ajustes_excel():
     COL_DIFERENCA_VALOR = 10  # J
 
     for a in ajustes:
-        diferenca_valor = (a.diferenca * a.custo_medio) if a.custo_medio is not None else None
+        diferenca_valor = ((a.diferenca - (a.transf_deposito_qtde or 0)) * a.custo_medio) if a.custo_medio is not None else None
         linha = ws.max_row + 1
         ws.append([
             a.criado_em.strftime("%d/%m/%Y %H:%M:%S") if a.criado_em else "",
@@ -2025,6 +2073,7 @@ def api_relatorio_ajuste_opcoes():
     return jsonify({
         "tipos_ajuste": RELATORIO_AJUSTE_TIPOS,
         "motivos_ajuste": RELATORIO_AJUSTE_MOTIVOS,
+        "motivos_por_tipo": RELATORIO_AJUSTE_MOTIVOS_POR_TIPO,
         "deposito_tipos": RELATORIO_AJUSTE_DEPOSITO_TIPOS,
     })
 

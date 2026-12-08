@@ -1353,6 +1353,11 @@ def initialize_database(app: Flask) -> None:
             pass
 
         try:
+            _ensure_inventario_ajuste_transferencia_columns()
+        except Exception:
+            pass
+
+        try:
             _ensure_inventario_ciclico_divergencia_mantida_columns()
         except Exception:
             pass
@@ -2002,6 +2007,27 @@ def _ensure_inventario_ajuste_saida_avulsa_columns() -> None:
             ("saida_avulsa_numero", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN saida_avulsa_numero VARCHAR(60)"),
             ("saida_avulsa_em", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN saida_avulsa_em DATETIME"),
             ("saida_avulsa_por", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN saida_avulsa_por VARCHAR(100)"),
+        ]
+        for column_name, ddl in missing_columns:
+            if column_name not in cols:
+                conn.execute(db.text(ddl))
+                conn.commit()
+    finally:
+        conn.close()
+
+
+def _ensure_inventario_ajuste_transferencia_columns() -> None:
+    if not _has_table("logistica_inventario_ajuste"):
+        return
+    conn = db.engine.connect()
+    try:
+        cols = _get_column_names("logistica_inventario_ajuste")
+        missing_columns = [
+            ("transf_deposito_codigo", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN transf_deposito_codigo INTEGER"),
+            ("transf_deposito_nome", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN transf_deposito_nome VARCHAR(120)"),
+            ("transf_deposito_qtde", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN transf_deposito_qtde FLOAT"),
+            ("qtde_disponivel", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN qtde_disponivel FLOAT"),
+            ("qtde_reservada", "ALTER TABLE logistica_inventario_ajuste ADD COLUMN qtde_reservada FLOAT"),
         ]
         for column_name, ddl in missing_columns:
             if column_name not in cols:

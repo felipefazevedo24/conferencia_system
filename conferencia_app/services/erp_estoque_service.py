@@ -816,6 +816,24 @@ def qtde_grv_para(codigo_produto: str, local_codigo: str, estoque: dict[str, Any
     return float(agregado.get("qtde_total") or 0)
 
 
+def saldos_grv_para(codigo_produto: str, local_codigo: str, estoque: dict[str, Any]) -> dict[str, float] | None:
+    """Total, disponivel e reservada do GRV, com o mesmo casamento do
+    qtde_grv_para (local primeiro, senao o codigo todo). None se o codigo
+    nao existir no GRV."""
+    codigo = str(codigo_produto or "").strip().upper()
+    local = str(local_codigo or "").strip().upper()
+    if not codigo:
+        return None
+    chave_local = f"{codigo}|{local}"
+    if local and chave_local in estoque.get("por_local", {}):
+        fonte = estoque["por_local"][chave_local]
+    else:
+        fonte = estoque.get("por_codigo", {}).get(codigo)
+    if fonte is None:
+        return None
+    return {k: float(fonte.get(k) or 0) for k in ("qtde_total", "qtde_disponivel", "qtde_reservada")}
+
+
 def descricao_para(codigo_produto: str, estoque: dict[str, Any]) -> str | None:
     """Descricao do produto (tproduto.nome, campo "item" do GRV) pra um
     codigo do inventario. A descricao nao varia por localizacao, entao

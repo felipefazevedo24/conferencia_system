@@ -2321,6 +2321,25 @@ SQL_ESTOQUE_DEPOSITOS = """
 SELECT to_jsonb(d) AS deposito FROM public.tdeposito d;
 """
 
+# Inventario: saldo de UM codigo nos depositos fora do 1, para a contagem
+# marcada como transferencia de deposito saber de onde o material vem.
+SQL_ESTOQUE_SALDO_DEPOSITOS_CODIGO = """
+SELECT d.cod_deposito                                     AS codigo,
+       COALESCE(MAX(t.nome), '')                          AS nome,
+       SUM(COALESCE(d.qtde_total, 0))::double precision   AS qtde
+FROM   public.tproduto p
+JOIN   public.tproduto_deposito d
+       ON d.cod_empresa = p.cod_empresa AND d.cod_produto = p.codigo
+LEFT JOIN public.tdeposito t
+       ON t.cod_empresa = d.cod_empresa AND t.codigo = d.cod_deposito
+WHERE  p.cod_empresa = %(cod_empresa)s
+  AND  UPPER(TRIM(p.codigo_interno)) = %(codigo)s
+  AND  d.cod_deposito <> 1
+GROUP  BY d.cod_deposito
+HAVING SUM(COALESCE(d.qtde_total, 0)) > 0.000001
+ORDER  BY d.cod_deposito;
+"""
+
 # Entradas em cada deposito (fora o 1) desde `desde`: a variacao do saldo
 # que o GRV grava na linha do kardex (qtde_total depois dela) - o mesmo
 # criterio do Cardex, que ignora linha que so' anota reserva. O Sync casa
