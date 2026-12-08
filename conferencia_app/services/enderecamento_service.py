@@ -297,12 +297,20 @@ def _movimentar_quantidade(sku, atuais, origem, destino, q, unidade):
         reg.quantidade, reg.conferido = max(_q(info.get('qtde_total')), Decimal(0)), True
     # Sem origem e com um endereço só, a quantidade sai dele (divide o material).
     sai_de = origem or (vigentes[0] if len(vigentes) == 1 else None)
+    conferido_destino = True
+    if q is None:
+        # Quantidade não informada (opcional desde 08/12/2026): a transferência
+        # leva o que a origem tinha; sem isso conhecido, o destino fica a conferir.
+        reg = Saldo.query.filter_by(sku=sku, endereco=origem).first() if origem else None
+        conferido_destino = bool(reg and reg.conferido)
+        q = reg.quantidade if conferido_destino else Decimal(0)
+        sai_de = origem
     if sai_de:
         reg = _linha(sku, sai_de, unidade_grv)
         reg.quantidade = max(reg.quantidade - q, Decimal(0))
     reg_destino = _linha(sku, destino, unidade_grv)
     if destino not in vigentes:
-        reg_destino.quantidade, reg_destino.conferido = Decimal(0), True
+        reg_destino.quantidade, reg_destino.conferido = Decimal(0), conferido_destino
     reg_destino.quantidade += q
     db.session.flush()
     origem_com_sobra = origem and Saldo.query.filter(Saldo.sku == sku, Saldo.endereco == origem,
@@ -320,7 +328,8 @@ def registrar(dados, usuario):
     sku = texto(dados.get('sku'), 'o SKU', 80)
     chave = 'operacao:' + texto(dados.get('chave'), 'a identificação da operação', 64)
     unidade = texto(dados.get('unidade'), 'a unidade', 20).upper()
-    q = quantidade(dados.get('quantidade'))
+    # Quantidade é opcional: sem ela, ver _movimentar_quantidade. No histórico fica 0.
+    q = quantidade(dados.get('quantidade')) if str(dados.get('quantidade') or '').strip() else None
     destino = normalizar(texto(dados.get('destino'), 'o destino', 80))
     informada = str(dados.get('origem') or '').strip()
     # Sem origem o material passa a constar também no destino, sem sair de onde está.
@@ -349,7 +358,7 @@ def registrar(dados, usuario):
             local(origem, recebe=False)
         depois = _movimentar_quantidade(sku, atuais, origem, destino, q, unidade)
         mov = Movimento(chave=chave, sku=sku, unidade=unidade, tipo='Movimentação',
-            origem=origem, destino=destino, quantidade=q, usuario=usuario, motivo=motivo,
+            origem=origem, destino=destino, quantidade=q or 0, usuario=usuario, motivo=motivo,
             detalhes={'pedido': assinatura, 'antes': atuais, 'depois': depois})
         db.session.add(mov)
         db.session.flush()
@@ -434,6 +443,8 @@ def abrir_inventario(mov_id, usuario):
     if detalhes.get('inventario'):
         # Mesma operação reenviada: não conta nem avisa o gestor duas vezes.
         return {**detalhes['inventario'], 'repetido': True}
+    if not mov.quantidade:
+        return None  # sem quantidade informada não há contagem
     codigo = mov.sku.strip().upper()
     estoque = erp_estoque_service.buscar_estoque_grv()
     agregado = (estoque.get('por_codigo') or {}).get(codigo)

@@ -439,7 +439,10 @@
     function ehPerda(a) { return Number(a.diferenca_vigente) < 0; }
     function codigoComDescricaoHtml(a) {
         const dica = a.descricao_produto ? ` title="${escapeHtml(a.descricao_produto)}" style="cursor:help;"` : "";
-        return `<span${dica}>${escapeHtml(a.codigo_produto)}</span>`;
+        const transf = a.transf_qtde > 0
+            ? `<div class="ia-hist"><i class="fas fa-right-left"></i> ${fmtQtd(a.transf_qtde)} ${escapeHtml(a.unidade_medida)} do depósito ${escapeHtml(a.transf_deposito_codigo)}${a.transf_deposito_nome ? " – " + escapeHtml(a.transf_deposito_nome) : ""} para o 1</div>`
+            : "";
+        return `<span${dica}>${escapeHtml(a.codigo_produto)}</span>${transf}`;
     }
     function badgeStatus(a) {
         const cor = CORES_STATUS[a.status_modulo] || "#475569";
@@ -1232,13 +1235,29 @@
         opcoesRelatorio = await api("/api/logistica/inventario-ajustes/relatorio/opcoes");
         preencherSelect($("ia-rel-tipo-ajuste"), opcoesRelatorio.tipos_ajuste);
         $("ia-rel-tipo-ajuste").insertAdjacentHTML("afterbegin", '<option value="">Selecione…</option>');
-        preencherSelect($("ia-rel-motivo"), opcoesRelatorio.motivos_ajuste);
         preencherSelect($("ia-rel-deposito-tipo"), opcoesRelatorio.deposito_tipos);
         return opcoesRelatorio;
     }
 
+    // Motivo depende do Tipo: so' entram os que combinam com ele.
+    function atualizarMotivos() {
+        const tipo = $("ia-rel-tipo-ajuste").value;
+        const sel = $("ia-rel-motivo");
+        if (!tipo) {
+            sel.innerHTML = '<option value="">Escolha o tipo primeiro</option>';
+            sel.disabled = true;
+            return;
+        }
+        const motivos = (opcoesRelatorio.motivos_por_tipo || {})[tipo] || opcoesRelatorio.motivos_ajuste;
+        preencherSelect(sel, motivos);
+        sel.insertAdjacentHTML("afterbegin", '<option value="">Selecione…</option>');
+        sel.value = "";
+        sel.disabled = false;
+    }
+
     $("ia-rel-tipo-ajuste").addEventListener("change", () => {
         $("ia-rel-tipo-detalhe-wrap").style.display = $("ia-rel-tipo-ajuste").value === "Outros" ? "" : "none";
+        atualizarMotivos();
     });
 
     $("ia-bulk-gerar").addEventListener("click", async () => {
@@ -1277,7 +1296,7 @@
         $("ia-rel-tipo-ajuste").value = "";
         $("ia-rel-tipo-detalhe").value = "";
         $("ia-rel-tipo-detalhe-wrap").style.display = $("ia-rel-tipo-ajuste").value === "Outros" ? "" : "none";
-        $("ia-rel-motivo").value = opcoesRelatorio.motivos_ajuste[0] || "";
+        atualizarMotivos();
         $("ia-rel-deposito-tipo").value = opcoesRelatorio.deposito_tipos[0] || "";
         $("ia-rel-deposito-local").value = "";
         $("ia-rel-responsavel").value = "";

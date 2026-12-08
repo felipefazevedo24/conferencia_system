@@ -2154,6 +2154,27 @@ class LogisticaInventarioAjuste(db.Model):
     saida_avulsa_em = db.Column(db.DateTime)
     saida_avulsa_por = db.Column(db.String(100))
 
+    # Contagem marcada como transferencia de deposito (pedido da Logistica em
+    # 08/12/2026): o material contado esta' no deposito 1, mas o GRV o tem em
+    # outro. O Sync so' registra; quem lanca a transferencia e' o Financeiro.
+    # A quantidade e' a sobra contada, limitada ao saldo do outro deposito na
+    # hora da contagem - o que passar disso e' divergencia normal.
+    transf_deposito_codigo = db.Column(db.Integer)
+    transf_deposito_nome = db.Column(db.String(120))
+    transf_deposito_qtde = db.Column(db.Float)
+    # Disponivel e Reservada do GRV na mesma consulta do Total vigente
+    # (contagem, recontagem ou atualizacao de saldo). None quando nao deu pra
+    # ler junto (PDF mostra "—").
+    qtde_disponivel = db.Column(db.Float)
+    qtde_reservada = db.Column(db.Float)
+
+    @property
+    def transf_qtde_vigente(self) -> float:
+        """Recontagem pode diminuir a sobra: nunca transfere mais que ela."""
+        if not self.transf_deposito_codigo:
+            return 0.0
+        return max(0.0, min(float(self.transf_deposito_qtde or 0), float(self.diferenca_vigente or 0)))
+
     # Imagem de apoio da justificativa (ex.: foto do material, da avaria,
     # da prateleira vazia) - guardada direto no banco, mesmo padrao do
     # ComexDocumento (sem Google Drive nem disco do servidor). Uma so' por
@@ -2186,21 +2207,43 @@ class LogisticaInventarioAjuste(db.Model):
 # Inventario) - mesmo texto/ordem do modelo em Excel usado ate hoje em
 # papel (DOC_INVENT_2025_Rev_00), pra o PDF gerado bater com o documento
 # que a empresa ja usa.
+# "Transferência de Código" saiu em 08/12/2026 (pedido da Logistica); os
+# formularios antigos com ele continuam saindo marcados (ver o PDF).
 RELATORIO_AJUSTE_TIPOS = [
     "Inventário Cíclico",
     "Inventário Geral",
     "Item sem Saldo",
-    "Transferência de Código",
+    "Transferência de Depósito",
     "Outros",
 ]
-RELATORIO_AJUSTE_MOTIVOS = [
+# Perdas e ganhos (antes so' havia perdas). "Erro de contagem" virou
+# "Erro de contagem anterior" em 08/12/2026.
+_MOTIVOS_PERDA = [
     "Perda por quebra/avaria",
     "Vencimento de produtos",
-    "Erro de contagem",
     "Furto/Extravio",
-    "Devolução não Registrada",
-    "Outros",
+    "Consumo/baixa não registrada",
 ]
+_MOTIVOS_GANHO = [
+    "Entrada não registrada",
+    "Devolução não Registrada",
+    "Baixa indevida/em duplicidade",
+]
+_MOTIVOS_TRANSFERENCIA = [
+    "Retorno de terceiro não registrado",
+    "Material no depósito errado no GRV",
+]
+RELATORIO_AJUSTE_MOTIVOS = (
+    _MOTIVOS_PERDA + _MOTIVOS_GANHO + ["Erro de contagem anterior"] + _MOTIVOS_TRANSFERENCIA + ["Outros"]
+)
+# O formulario so' oferece os motivos que fazem sentido pro Tipo escolhido.
+RELATORIO_AJUSTE_MOTIVOS_POR_TIPO = {
+    "Inventário Cíclico": _MOTIVOS_PERDA + _MOTIVOS_GANHO + ["Erro de contagem anterior", "Outros"],
+    "Inventário Geral": _MOTIVOS_PERDA + _MOTIVOS_GANHO + ["Erro de contagem anterior", "Outros"],
+    "Item sem Saldo": _MOTIVOS_GANHO + ["Outros"],
+    "Transferência de Depósito": _MOTIVOS_TRANSFERENCIA + ["Outros"],
+    "Outros": RELATORIO_AJUSTE_MOTIVOS,
+}
 RELATORIO_AJUSTE_DEPOSITO_TIPOS = [
     "Depósito - Principal",
     "Depósito - Em Poder de Terceiros (Fornecedor)",
@@ -6468,3 +6511,19 @@ class ProjetoTarefaDependencia(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     tarefa_id = db.Column(db.Integer, db.ForeignKey("projeto_tarefa.id"), nullable=False, index=True)
     depende_de_id = db.Column(db.Integer, db.ForeignKey("projeto_tarefa.id"), nullable=False, index=True)
+
+
+class CompraImportadoAviso(db.Model):
+    """Linha de solicitação de compra de item importado já avisada no grupo
+    de Supply Chain do Teams (07/12/2026). A rotina de hora em hora
+    (scripts/aviso_solicitacao_importado.py) avisa só o que não está aqui.
+    Importado = última NF de entrada do item com CFOP 3.xxx."""
+
+    __tablename__ = "compra_importado_aviso"
+    __table_args__ = (db.UniqueConstraint("cod_solicitacao", "guid_linha", name="uq_compra_importado_aviso"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    cod_solicitacao = db.Column(db.Integer, nullable=False)
+    guid_linha = db.Column(db.String(64), nullable=False)
+    codigo = db.Column(db.String(60))
+    avisado_em = db.Column(db.DateTime, default=agora_br, nullable=False)

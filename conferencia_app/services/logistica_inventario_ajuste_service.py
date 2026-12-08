@@ -30,6 +30,7 @@ from ..models import (
     LogisticaInventarioRelatorioAjuste,
     RELATORIO_AJUSTE_DEPOSITO_TIPOS,
     RELATORIO_AJUSTE_MOTIVOS,
+    RELATORIO_AJUSTE_MOTIVOS_POR_TIPO,
     RELATORIO_AJUSTE_TIPOS,
 )
 from ..tempo import agora_br
@@ -79,11 +80,49 @@ def ajuste_aberto_para(codigo_produto: str, local_codigo: str) -> LogisticaInven
     )
 
 
+def gravar_saldos_grv(ajuste: LogisticaInventarioAjuste, total) -> None:
+    """Disponivel e Reservada do GRV pro FORM-08.52, lidas na mesma consulta
+    do Total. So' grava quando o GRV agora tem esse mesmo Total (o do
+    ajuste); se o saldo ja' mudou, ficam vazias e o PDF mostra "—"."""
+    ajuste.qtde_disponivel = ajuste.qtde_reservada = None
+    try:
+        from . import erp_estoque_service as erp
+
+        try:
+            estoque = erp.buscar_estoque_produtos_grv([ajuste.codigo_produto])
+        except LookupError:
+            estoque = erp.buscar_estoque_grv()
+        saldos = erp.saldos_grv_para(ajuste.codigo_produto, ajuste.local_codigo, estoque)
+    except Exception:
+        return
+    if saldos and abs(saldos["qtde_total"] - float(total or 0)) <= TOLERANCIA_DIVERGENCIA:
+        ajuste.qtde_disponivel = saldos["qtde_disponivel"]
+        ajuste.qtde_reservada = saldos["qtde_reservada"]
+
+
+def depositos_fora_do_principal(codigo_produto: str) -> list[dict]:
+    """Depositos (fora o 1) onde o GRV tem saldo do codigo: codigo, nome e
+    qtde. Vai pelo catalogo de SQL da bridge; quem chama trata a falha."""
+    from ..compras import db as grv
+    from ..compras import queries
+    from ..compras.config import get_settings
+
+    linhas = grv.fetch_all(queries.SQL_ESTOQUE_SALDO_DEPOSITOS_CODIGO, {
+        "cod_empresa": get_settings().PG_COD_EMPRESA,
+        "codigo": str(codigo_produto or "").strip().upper(),
+    })
+    return [
+        {"codigo": int(l["codigo"]), "nome": str(l.get("nome") or "").strip(), "qtde": float(l.get("qtde") or 0)}
+        for l in linhas
+    ]
+
+
 def detectar_divergencia(
     contagem: LogisticaInventarioInicial,
     qtde_grv: float | None,
     custo_medio: float | None = None,
     descricao_produto: str | None = None,
+    transferencia: dict | None = None,
 ) -> LogisticaInventarioAjuste | None:
     """Chamado logo apos salvar uma contagem (Modulo 01). Se `qtde_grv` for
     None (codigo nao encontrado no GRV, ou API do GRV fora do ar), nao ha
@@ -127,6 +166,13 @@ def detectar_divergencia(
         status_modulo="Validacao",
         status_slug=status_slug("Validacao"),
     )
+    # Transferencia de deposito (`transferencia`: codigo, nome, qtde do outro
+    # deposito): so' sobra no 1 vem de outro deposito.
+    if transferencia and diferenca > TOLERANCIA_DIVERGENCIA:
+        ajuste.transf_deposito_codigo = int(transferencia["codigo"])
+        ajuste.transf_deposito_nome = (transferencia.get("nome") or "")[:120] or None
+        ajuste.transf_deposito_qtde = min(diferenca, float(transferencia.get("qtde") or 0))
+    gravar_saldos_grv(ajuste, qtde_grv)
     db.session.add(ajuste)
     db.session.commit()
     return ajuste
@@ -185,6 +231,9 @@ def atualizar_saldo_grv(
     # `diferenca` NAO e' recalculada de proposito - e' o dado que precisa
     # sobreviver ate' a validacao do gestor.
     ajuste.custo_medio = custo_medio
+    # Disponivel/Reservada acompanham o Total vigente (com recontagem, vale a dela).
+    if not ajuste.recontagem_em:
+        gravar_saldos_grv(ajuste, novo_saldo)
     return movimento
 
 
@@ -269,6 +318,8 @@ def registrar_recontagem(
     ajuste.recontagem_diferenca = recontada - estoque
     ajuste.recontagem_em = agora_br()
     ajuste.recontagem_por = usuario
+    # A recontagem vira o Total vigente: Disponivel/Reservada passam a ser as dela.
+    gravar_saldos_grv(ajuste, estoque)
     # A diferenca se manteve? E' isso que valida a contagem original.
     ajuste.recontagem_divergente = (
         abs((ajuste.recontagem_diferenca or 0) - (ajuste.diferenca or 0)) > TOLERANCIA_DIFERENCA
@@ -567,8 +618,8 @@ def gerar_relatorio_ajuste(
         raise ValueError("Detalhe o Tipo de Ajuste quando selecionar 'Outros'.")
 
     motivo_ajuste = (motivo_ajuste or "").strip()
-    if motivo_ajuste not in RELATORIO_AJUSTE_MOTIVOS:
-        raise ValueError("Selecione um Motivo do Ajuste válido.")
+    if motivo_ajuste not in RELATORIO_AJUSTE_MOTIVOS_POR_TIPO.get(tipo_ajuste, RELATORIO_AJUSTE_MOTIVOS):
+        raise ValueError(f"Selecione um Motivo do Ajuste que combine com {tipo_ajuste}.")
     motivo_ajuste_detalhe = (motivo_ajuste_detalhe or "").strip()
 
     deposito_tipo = (deposito_tipo or "").strip()
@@ -601,6 +652,10 @@ def gerar_relatorio_ajuste(
 
     for ajuste in ajustes:
         ajuste.relatorio_id = relatorio.id
+        # Ajuste aberto antes de Disponivel/Reservada existirem: tenta agora, so' se
+        # o GRV ainda tiver o mesmo Total (senao o PDF sai com "—").
+        if ajuste.qtde_reservada is None:
+            gravar_saldos_grv(ajuste, ajuste.qtde_estoque_vigente)
         # Justificativa final (atrelada a ESSE item, ver bloco acima) -
         # atualiza gestor_justificativa com o texto que efetivamente vai
         # pro PDF, seja o original da aprovacao ou uma edicao feita agora.

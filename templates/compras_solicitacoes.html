@@ -14,10 +14,8 @@
 
     .sc-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 18px; }
     .sc-tools .eui-toolbar__search { max-width: 380px; flex: 1 1 240px; }
-    .sc-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
-    .sc-filtro { border: 1px solid var(--eui-border); background: var(--eui-surface); color: var(--eui-text-soft); border-radius: 999px; font-size: 12px; font-weight: 600; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
-    .sc-filtro b { margin-left: 4px; }
-    .sc-filtro.is-active { background: var(--eui-primary-soft); border-color: var(--eui-primary); color: var(--eui-primary-soft-text); }
+    .sc-filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sc-filtros .eui-select { width: auto; min-width: 150px; }
     .sc-info { margin-left: auto; font-size: 12px; color: var(--eui-muted); text-align: right; line-height: 1.5; }
 
     .sc-tabela-wrap { overflow-x: auto; border-top: 1px solid var(--eui-border); }
@@ -28,7 +26,12 @@
     .sc-muted { color: var(--eui-muted); font-size: 12px; }
     .sc-cod { white-space: nowrap; font-weight: 600; }
     .sc-desc { min-width: 200px; max-width: 280px; }
-    .sc-veredito { min-width: 230px; max-width: 340px; }
+    .sc-veredito { min-width: 220px; max-width: 300px; }
+    .sc-uc { min-width: 170px; max-width: 220px; }
+    .sc-atraso { color: var(--eui-danger); font-weight: 700; }
+    .sc-tag { margin-top: 4px; }
+    .sc-grupos-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; flex-wrap: wrap; }
+    .sc-grupos-head h2 { margin: 0; font-size: 15px; }
     .sc-motivo { display: block; margin-top: 6px; color: var(--eui-text-soft); font-size: 12.5px; line-height: 1.45; }
     .sc-vazio { text-align: center; color: var(--eui-muted); padding: 28px 12px !important; }
     .sc-total td { font-weight: 700; background: var(--eui-surface-2); }
@@ -67,7 +70,7 @@
         <div>
             <div class="eui-page-header__eyebrow">Compras</div>
             <h1 class="eui-page-header__title"><i class="fas fa-clipboard-check"></i> Solicitações de compra</h1>
-            <p class="eui-page-header__sub">Solicitações abertas no GRV comparadas com o planejamento do Estoque.</p>
+            <p class="eui-page-header__sub">Solicitações abertas no GRV.</p>
         </div>
         <div class="sc-head-actions">
             <a class="eui-btn eui-btn--ghost" id="sc-btn-excel" href="/api/compras/solicitacoes.xlsx"><i class="fas fa-file-excel"></i> Excel</a>
@@ -93,23 +96,40 @@
         <div class="eui-stats">
             <div class="eui-stat"><div class="eui-stat__icon"><i class="fas fa-list"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Solicitações abertas</span><span class="eui-stat__value" id="sc-k-linhas">—</span><span class="eui-stat__hint" id="sc-k-linhas-hint"></span></div></div>
             <div class="eui-stat"><div class="eui-stat__icon"><i class="fas fa-cart-shopping"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Valor pedido</span><span class="eui-stat__value" id="sc-k-pedido">—</span><span class="eui-stat__hint" id="sc-k-pedido-hint"></span></div></div>
-            <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-scale-balanced"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Valor certo</span><span class="eui-stat__value" id="sc-k-certo">—</span><span class="eui-stat__hint">das que dá para avaliar</span></div></div>
+            <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-earth-americas"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Importados</span><span class="eui-stat__value" id="sc-k-imp">—</span><span class="eui-stat__hint" id="sc-k-imp-hint"></span></div></div>
             <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-hand-holding-dollar"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Pedido a mais</span><span class="eui-stat__value" id="sc-k-excesso">—</span><span class="eui-stat__hint" id="sc-k-excesso-hint"></span></div></div>
         </div>
 
         <section class="eui-card">
             <div class="sc-tools">
-                <div class="sc-filtros" id="sc-filtros"></div>
+                <div class="sc-filtros" id="sc-filtros">
+                    <select class="eui-select" id="sc-f-origem" aria-label="Origem"><option value="">Importado e nacional</option><option value="importado">Importado</option><option value="nacional">Nacional</option><option value="sem_compra">Sem compra</option></select>
+                    <select class="eui-select" id="sc-f-destino" aria-label="Destino"><option value="">OS e estoque</option><option value="OS">Para OS</option><option value="Estoque">Para estoque</option><option value="atrasadas">Atrasadas</option></select>
+                    <select class="eui-select" id="sc-f-veredito" aria-label="Análise de estoque"></select>
+                </div>
                 <div class="eui-toolbar__search"><i class="fas fa-magnifying-glass"></i><input type="search" class="eui-input" id="sc-busca" placeholder="Buscar código, descrição, solicitação ou solicitante" autocomplete="off"></div>
                 <div class="sc-info" id="sc-info"></div>
             </div>
             <div class="sc-tabela-wrap"><table class="erp-table sc-table">
                 <thead><tr>
-                    <th>Veredito</th><th>Solicitação</th><th>Material</th>
-                    <th class="sc-num">Pedido</th><th class="sc-num">Certo</th>
-                    <th class="sc-num">Valor pedido</th><th class="sc-num">Valor certo</th><th class="sc-num">Diferença</th>
+                    <th>Solicitação</th><th>Material</th><th>Destino</th>
+                    <th class="sc-num">Pedido</th><th class="sc-num">Valor pedido</th><th>Última compra</th>
+                    <th>Estoque</th><th class="sc-num">A mais</th>
                 </tr></thead>
                 <tbody id="sc-tb"></tbody>
+            </table></div>
+        </section>
+
+        <section class="eui-card">
+            <div class="sc-grupos-head">
+                <h2>Resumo</h2>
+                <select class="eui-select" id="sc-agrupar" aria-label="Agrupar por" style="width:auto">
+                    <option value="por_solicitante">Por solicitante</option><option value="por_familia">Por família</option><option value="por_grupo">Por grupo</option>
+                </select>
+            </div>
+            <div class="sc-tabela-wrap"><table class="erp-table sc-table">
+                <thead><tr><th id="sc-g-titulo">Solicitante</th><th class="sc-num">Solicitações</th><th class="sc-num">Valor pedido</th><th class="sc-num">A mais</th></tr></thead>
+                <tbody id="sc-g-tb"></tbody>
             </table></div>
         </section>
     </div>
@@ -119,11 +139,11 @@
 (function () {
     const $ = (id) => document.getElementById(id);
     const FILTROS = [
-        ['todos', 'Todas'], ['nao_precisa', 'Não precisa'], ['acima', 'Acima'],
+        ['', 'Toda análise de estoque'], ['nao_precisa', 'Não precisa'], ['acima', 'Acima'],
         ['abaixo', 'Abaixo'], ['ok', 'Faz sentido'], ['sem_base', 'Sem base'],
     ];
+    const ORIGEM = { importado: ['Importado', 'eui-badge--violet'], nacional: ['Nacional', 'eui-badge--neutral'] };
     let dados = null;
-    let filtro = 'todos';
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = (v) => {
@@ -146,20 +166,35 @@
 
     function filtrados() {
         const termo = norm($('sc-busca').value);
+        const origem = $('sc-f-origem').value, destino = $('sc-f-destino').value, veredito = $('sc-f-veredito').value;
         return dados.itens.filter((x) => {
-            if (filtro !== 'todos' && x.veredito !== filtro) return false;
+            if (veredito && x.veredito !== veredito) return false;
+            if (origem && (x.origem || 'sem_compra') !== origem) return false;
+            if (destino === 'atrasadas' ? !x.dias_atraso : (destino && x.destino !== destino)) return false;
             if (!termo) return true;
-            return norm([x.codigo, x.descricao, x.solicitacao, x.solicitante, x.familia].join(' ')).includes(termo);
+            return norm([x.codigo, x.descricao, x.solicitacao, x.solicitante, x.familia, x.grupo, x.os, x.uc_fornecedor].join(' ')).includes(termo);
         });
     }
 
     function desenharFiltros() {
         const cont = dados.resumo.por_veredito;
-        $('sc-filtros').innerHTML = FILTROS.map(([v, rotulo]) => {
-            const n = v === 'todos' ? dados.resumo.linhas : (cont[v] || 0);
-            if (v !== 'todos' && !n) return '';
-            return `<button type="button" class="sc-filtro${filtro === v ? ' is-active' : ''}" data-v="${v}">${rotulo}<b>${n}</b></button>`;
+        const atual = $('sc-f-veredito').value;
+        $('sc-f-veredito').innerHTML = FILTROS.map(([v, rotulo]) => {
+            const n = v ? (cont[v] || 0) : dados.resumo.linhas;
+            if (v && !n && v !== atual) return '';
+            return `<option value="${v}"${v === atual ? ' selected' : ''}>${rotulo} (${n})</option>`;
         }).join('');
+    }
+
+    function desenharGrupos() {
+        const sel = $('sc-agrupar');
+        $('sc-g-titulo').textContent = sel.options[sel.selectedIndex].text.replace('Por ', '').replace(/^./, (c) => c.toUpperCase());
+        const grupos = dados.resumo[sel.value] || [];
+        $('sc-g-tb').innerHTML = grupos.length ? grupos.map((g) => `<tr>
+            <td>${esc(g.nome)}</td><td class="sc-num" data-label="Solicitações">${g.linhas}</td>
+            <td class="sc-num" data-label="Valor pedido">${brl(g.valor_pedido)}</td>
+            <td class="sc-num${g.excesso_valor > 0.005 ? ' sc-excesso' : ''}" data-label="A mais">${brl(g.excesso_valor)}</td></tr>`).join('')
+            : '<tr><td colspan="4" class="sc-vazio">Nenhuma solicitação.</td></tr>';
     }
 
     function desenharTabela() {
@@ -168,27 +203,29 @@
             $('sc-tb').innerHTML = '<tr><td colspan="8" class="sc-vazio">Nenhuma solicitação aqui.</td></tr>';
             return;
         }
-        let pedido = 0, certo = 0, dif = 0;
+        let pedido = 0, dif = 0;
         const linhas = itens.map((x) => {
             const diferenca = x.valor_pedido != null && x.valor_certo != null ? x.valor_pedido - x.valor_certo : null;
             pedido += x.valor_pedido || 0;
-            certo += x.valor_certo || 0;
             dif += diferenca || 0;
             const cls = diferenca > 0.005 ? 'sc-excesso' : (diferenca < -0.005 ? 'sc-falta' : '');
-            const sit = x.situacao === 'APROVADO' ? 'Aprovada, sem OC' : 'Pendente';
+            const sit = x.situacao === 'APROVADO' ? 'Aprovada' : 'Pendente';
             const un = esc(x.unidade);
+            const tempo = x.dias_aberto == null ? '' : (x.dias_aberto ? `há ${x.dias_aberto} dia${x.dias_aberto > 1 ? 's' : ''}` : 'hoje');
+            const origem = ORIGEM[x.origem];
+            const certo = x.certo == null ? '' : `<br><span class="sc-muted">Certo: <b>${num(x.certo)} ${un}</b></span>`;
             return `<tr>
-                <td class="sc-veredito"><span class="sc-v sc-v--${x.veredito}">${esc(x.veredito_label)}</span><span class="sc-motivo">${esc(x.motivo)}${x.grv_minimo || x.grv_lote ? `<br><span class="sc-muted">No GRV: mínimo ${num(x.grv_minimo)}, lote ${num(x.grv_lote)}.</span>` : ''}</span></td>
-                <td class="sc-cod">${esc(x.solicitacao)}<span class="sc-muted sc-sit">${sit} · ${data(x.data)}</span><span class="sc-muted sc-sit">${esc(x.solicitante)}</span></td>
-                <td class="sc-desc"><span class="sc-cod">${esc(x.codigo)}</span><br>${esc(x.descricao)}<br><span class="sc-muted">${esc(x.familia)}</span></td>
+                <td class="sc-cod">${esc(x.solicitacao)}<span class="sc-muted sc-sit">${sit} · ${data(x.data)}${tempo ? ' · ' + tempo : ''}</span><span class="sc-muted sc-sit">${esc(x.solicitante)}</span>${x.dias_atraso ? `<span class="sc-sit sc-atraso">Atrasada ${x.dias_atraso} dia${x.dias_atraso > 1 ? 's' : ''}</span>` : (x.necessidade ? `<span class="sc-muted sc-sit">Precisa em ${data(x.necessidade)}</span>` : '')}</td>
+                <td class="sc-desc"><span class="sc-cod">${esc(x.codigo)}</span><br>${esc(x.descricao)}<br><span class="sc-muted">${esc(x.familia)}${x.grupo ? ' · ' + esc(x.grupo) : ''}</span>${origem ? `<div class="sc-tag"><span class="eui-badge ${origem[1]}">${origem[0]}</span></div>` : ''}</td>
+                <td>${x.destino === 'OS' ? `<b>OS ${esc(x.os)}</b>` : 'Estoque'}</td>
                 <td class="sc-num" data-label="Pedido"><span>${num(x.pedido)} ${un}${x.custo ? `<span class="sc-muted sc-un">${brl(x.custo)}/${un}</span>` : ''}</span></td>
-                <td class="sc-num sc-certo" data-label="Certo">${x.certo == null ? '—' : `${num(x.certo)} ${un}`}</td>
                 <td class="sc-num" data-label="Valor pedido">${brl(x.valor_pedido)}</td>
-                <td class="sc-num" data-label="Valor certo">${brl(x.valor_certo)}</td>
-                <td class="sc-num ${cls}" data-label="Diferença">${diferenca == null ? '—' : brl(diferenca)}</td>
+                <td class="sc-uc">${x.uc_data ? `${data(x.uc_data)}${x.uc_preco ? ` · <b>${brl(x.uc_preco)}/${un}</b>` : ''}<br><span class="sc-muted">${esc(x.uc_fornecedor)}${x.uc_nf ? ' · NF ' + esc(x.uc_nf) : ''}</span>` : '<span class="sc-muted">Nunca comprado</span>'}</td>
+                <td class="sc-veredito"><span class="sc-v sc-v--${x.veredito}">${esc(x.veredito_label)}</span><span class="sc-motivo">${esc(x.motivo)}${certo}${x.grv_minimo || x.grv_lote ? `<br><span class="sc-muted">No GRV: mínimo ${num(x.grv_minimo)}, lote ${num(x.grv_lote)}.</span>` : ''}</span></td>
+                <td class="sc-num ${cls}" data-label="A mais">${diferenca == null ? '—' : brl(diferenca)}</td>
             </tr>`;
         });
-        linhas.push(`<tr class="sc-total"><td colspan="5">Total (${itens.length})</td><td class="sc-num" data-label="Valor pedido">${brl(pedido)}</td><td class="sc-num" data-label="Valor certo">${brl(certo)}</td><td class="sc-num" data-label="Diferença">${brl(dif)}</td></tr>`);
+        linhas.push(`<tr class="sc-total"><td colspan="4">Total (${itens.length})</td><td class="sc-num" data-label="Valor pedido">${brl(pedido)}</td><td colspan="2"></td><td class="sc-num" data-label="A mais">${brl(dif)}</td></tr>`);
         $('sc-tb').innerHTML = linhas.join('');
     }
 
@@ -196,12 +233,13 @@
         const r = dados.resumo;
         const pv = r.por_veredito;
         $('sc-k-linhas').textContent = r.linhas;
-        $('sc-k-linhas-hint').textContent = `${pv.nao_precisa + pv.acima} com pedido a mais`;
+        $('sc-k-linhas-hint').textContent = `${r.para_os} para OS · ${r.atrasadas} atrasada${r.atrasadas === 1 ? '' : 's'} · ${r.dias_aberto_medio} dia${r.dias_aberto_medio === 1 ? "" : "s"} em média`;
         $('sc-k-pedido').textContent = brl(r.valor_pedido);
         $('sc-k-pedido-hint').textContent = r.sem_custo ? `${r.sem_custo} sem custo no GRV` : 'pelo custo médio';
-        $('sc-k-certo').textContent = brl(r.valor_certo);
+        $('sc-k-imp').textContent = r.por_origem.importado;
+        $('sc-k-imp-hint').textContent = `${brl(r.valor_importado)} · ${r.por_origem.nacional} naciona${r.por_origem.nacional === 1 ? "l" : "is"}${r.por_origem.sem_compra ? ` · ${r.por_origem.sem_compra} sem compra` : ''}`;
         $('sc-k-excesso').textContent = brl(r.excesso_valor);
-        $('sc-k-excesso-hint').textContent = r.valor_pedido_avaliado ? `${Math.round(r.excesso_valor / r.valor_pedido_avaliado * 100)}% do pedido avaliado` : '';
+        $('sc-k-excesso-hint').textContent = `${pv.nao_precisa + pv.acima} pela análise de estoque`;
 
         const fotos = Object.values(dados.fotos || {});
         const sem = fotos.filter((f) => f.vazio).map((f) => f.label);
@@ -219,6 +257,7 @@
 
         desenharFiltros();
         desenharTabela();
+        desenharGrupos();
         $('sc-vazio').hidden = true;
         $('sc-conteudo').hidden = false;
     }
@@ -243,13 +282,8 @@
         }
     }
 
-    $('sc-filtros').addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-v]');
-        if (!b) return;
-        filtro = b.dataset.v;
-        desenharFiltros();
-        desenharTabela();
-    });
+    $('sc-filtros').addEventListener('change', desenharTabela);
+    $('sc-agrupar').addEventListener('change', desenharGrupos);
     $('sc-busca').addEventListener('input', desenharTabela);
     $('sc-btn-atualizar').addEventListener('click', carregar);
     $('sc-vazio-tentar').addEventListener('click', carregar);

@@ -13,6 +13,8 @@
     .invc-hint.ok { color: var(--eui-success-soft-text); }
     .invc-hint.warn { color: var(--eui-danger-soft-text); }
     .invc-req { color: var(--eui-danger-soft-text); }
+    .invc-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .invc-check input { width: 16px; height: 16px; margin: 0; }
     .invc-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
     /* Varios lotes na mesma contagem: linhas extras abaixo do 1o lote. */
     .invc-lotes { display: grid; gap: 8px; }
@@ -89,6 +91,9 @@
                 </div>
             </div>
             <div class="invc-field" style="grid-column: 1 / -1;">
+                <label class="invc-check"><input type="checkbox" id="inv-transf"> Transferência de depósito <span class="invc-hint">(está em outro depósito no GRV; trazer para o 1)</span></label>
+            </div>
+            <div class="invc-field" style="grid-column: 1 / -1;">
                 <label for="inv-obs">Observações</label>
                 <textarea id="inv-obs" class="eui-input" rows="3" placeholder="Comentários livres"></textarea>
             </div>
@@ -111,6 +116,21 @@
         <div class="invc-actions">
             <button type="button" class="eui-btn eui-btn--subtle" id="inv-recente-cancelar">Cancelar</button>
             <button type="button" class="eui-btn eui-btn--primary" id="inv-recente-ok"><i class="fas fa-rotate"></i> Contar mesmo assim</button>
+        </div>
+    </div>
+</div>
+
+<!-- Transferencia de deposito: mostra de onde vem antes de salvar. -->
+<div class="scan-modal" id="inv-transf-modal">
+    <div class="scan-box" style="width:min(460px, 100%);">
+        <div class="scan-head">
+            <h3><i class="fas fa-right-left"></i> Transferência de depósito</h3>
+        </div>
+        <p id="inv-transf-texto" style="margin:0 0 10px; font-size:13px; line-height:1.5;"></p>
+        <select id="inv-transf-dep" class="eui-input" hidden></select>
+        <div class="invc-actions">
+            <button type="button" class="eui-btn eui-btn--subtle" id="inv-transf-cancelar">Cancelar</button>
+            <button type="button" class="eui-btn eui-btn--primary" id="inv-transf-ok"><i class="fas fa-check"></i> Confirmar</button>
         </div>
     </div>
 </div>
@@ -220,6 +240,7 @@
         document.getElementById('inv-quantidade').value = '';
         document.getElementById('inv-lote').value = '';
         document.getElementById('inv-obs').value = '';
+        document.getElementById('inv-transf').checked = false;
         document.getElementById('inv-lotes-extra').innerHTML = '';
         atualizarLotes();
         consultaSeq++;
@@ -309,6 +330,42 @@
         });
     }
 
+    // Depositos onde o GRV tem o codigo fora do 1. Devolve o codigo do
+    // escolhido, ou null se cancelou / nao achou (ai' ja' mostra o motivo).
+    async function escolherDepositoOrigem(codigo) {
+        let r;
+        try {
+            r = await api(`/api/logistica/inventario-inicial/depositos?codigo=${encodeURIComponent(codigo)}`);
+        } catch (_) {
+            r = { disponivel: false };
+        }
+        if (!r.disponivel) { showStatus('Não consegui consultar os depósitos no GRV. Tente de novo.', 'err'); return null; }
+        const deps = r.depositos || [];
+        if (!deps.length) { showStatus(`O GRV não tem ${codigo} em outro depósito.`, 'err'); return null; }
+
+        const modalT = document.getElementById('inv-transf-modal');
+        const sel = document.getElementById('inv-transf-dep');
+        const nome = (d) => `${d.codigo}${d.nome ? ' – ' + d.nome : ''}`;
+        sel.innerHTML = deps.map((d) => `<option value="${esc(d.codigo)}">${esc(nome(d))}</option>`).join('');
+        sel.hidden = deps.length < 2;
+        document.getElementById('inv-transf-texto').textContent = deps.length < 2
+            ? `${codigo} está no depósito ${nome(deps[0])}. Transferir o contado para o depósito 1?`
+            : `${codigo} está em ${deps.length} depósitos. De qual vem para o depósito 1?`;
+        modalT.classList.add('open');
+        return new Promise((resolve) => {
+            const fechar = (valor) => {
+                modalT.classList.remove('open');
+                document.getElementById('inv-transf-ok').onclick = null;
+                document.getElementById('inv-transf-cancelar').onclick = null;
+                modalT.onclick = null;
+                resolve(valor);
+            };
+            document.getElementById('inv-transf-ok').onclick = () => fechar(Number(sel.value));
+            document.getElementById('inv-transf-cancelar').onclick = () => fechar(null);
+            modalT.onclick = (ev) => { if (ev.target === modalT) fechar(null); };
+        });
+    }
+
     async function salvarRegistro() {
         const localCodigo = (document.getElementById('inv-local').value || '').trim();
         const codigoProduto = (document.getElementById('inv-codigo').value || '').trim();
@@ -353,7 +410,12 @@
         try {
             const recente = await contagemRecente(codigoProduto);
             if (recente && !(await confirmarRecontagem(codigoProduto, recente))) return;
-            await api('/api/logistica/inventario-inicial', {
+            let transferenciaDeposito = null;
+            if (document.getElementById('inv-transf').checked) {
+                transferenciaDeposito = await escolherDepositoOrigem(codigoProduto);
+                if (transferenciaDeposito === null) return;
+            }
+            const resp = await api('/api/logistica/inventario-inicial', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -364,9 +426,14 @@
                     lote,
                     observacao,
                     ...(lotes ? { lotes } : {}),
+                    ...(transferenciaDeposito !== null ? { transferencia_deposito: transferenciaDeposito } : {}),
                 }),
             });
-            showStatus('Registro salvo com sucesso.', 'ok');
+            if (transferenciaDeposito !== null && !resp.transferencia) {
+                showStatus('Registro salvo, mas sem transferência: não sobrou nada no depósito 1 ou o item já tem ajuste aberto.', 'info');
+            } else {
+                showStatus(transferenciaDeposito !== null ? 'Registro salvo com transferência de depósito.' : 'Registro salvo com sucesso.', 'ok');
+            }
             limparFormulario();
         } catch (err) {
             showStatus(`Falha ao salvar: ${err.message}`, 'err');

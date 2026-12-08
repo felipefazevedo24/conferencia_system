@@ -48,6 +48,11 @@ COR_AZUL_TABELA = colors.HexColor("#3E6D93")
 COR_CINZA_CLARO = colors.HexColor("#F2F2F2")
 COR_TEXTO = colors.HexColor("#1C1C1C")
 COR_MUTED = colors.HexColor("#6B7280")
+# Destaque de Qtd. Fisica e Diferenca na tabela de itens.
+COR_DESTAQUE = colors.HexColor("#DCE8F5")
+COR_GANHO = colors.HexColor("#15803D")
+COR_PERDA = colors.HexColor("#B91C1C")
+COL_FISICA, COL_DIFERENCA = 7, 8
 
 _styles = getSampleStyleSheet()
 
@@ -198,7 +203,9 @@ def _canvas_numerado(numero_documento: str):
 def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
     """Gera o PDF do FORM-08.52 pra um relatorio (LogisticaInventarioRelatorioAjuste)
     e o lote de ajustes vinculados a ele."""
-    from ..models import RELATORIO_AJUSTE_DEPOSITO_TIPOS, RELATORIO_AJUSTE_MOTIVOS, RELATORIO_AJUSTE_TIPOS
+    from ..models import (
+        RELATORIO_AJUSTE_DEPOSITO_TIPOS, RELATORIO_AJUSTE_MOTIVOS, RELATORIO_AJUSTE_MOTIVOS_POR_TIPO, RELATORIO_AJUSTE_TIPOS,
+    )
 
     buf = BytesIO()
     largura = 174 * mm
@@ -267,47 +274,46 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
     el.append(_p(f"Documento: <b>{relatorio.numero_documento}</b>", size=10, align=TA_CENTER))
     el.append(Spacer(1, 12))
 
-    # ---- Bloco: dados gerais (esquerda) + Tipo de Ajuste (direita) ----
-    largura_esq = largura * 0.55
+    # ---- Duas colunas empilhadas ----
+    # Esquerda: dados gerais + Tipo. Direita: Motivo + Deposito. As duas
+    # ficam com altura parecida, sem buraco embaixo de nenhuma.
+    largura_esq = largura * 0.45
     largura_dir = largura - largura_esq
 
-    dados_gerais = [
-        [_p("Responsável:", size=8, bold=True), _p(relatorio.responsavel, size=8.5)],
-        [_p("Solicitante:", size=8, bold=True), _p(relatorio.solicitante, size=8.5)],
-        [_p("Depto:", size=8, bold=True), _p(relatorio.depto, size=8.5)],
-    ]
-    tabela_dados_gerais = Table(dados_gerais, colWidths=[28 * mm, largura_esq - 28 * mm])
-    tabela_dados_gerais.setStyle(TableStyle([
+    dados_gerais = Table(
+        [
+            [_p("Responsável:", size=8, bold=True), _p(relatorio.responsavel, size=8.5)],
+            [_p("Solicitante:", size=8, bold=True), _p(relatorio.solicitante, size=8.5)],
+            [_p("Depto:", size=8, bold=True), _p(relatorio.depto, size=8.5)],
+        ],
+        colWidths=[28 * mm, largura_esq - 28 * mm],
+    )
+    dados_gerais.setStyle(TableStyle([
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 2),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
     ]))
 
-    bloco_topo = Table(
-        [[
-            tabela_dados_gerais,
-            [_p("Tipo de Ajuste", size=8, bold=True, color=COR_MUTED), _lista_opcoes(RELATORIO_AJUSTE_TIPOS, relatorio.tipo_ajuste, largura_dir)],
-        ]],
-        colWidths=[largura_esq, largura_dir],
-    )
-    bloco_topo.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-    ]))
-    el.append(bloco_topo)
-    if relatorio.tipo_ajuste == "Outros" and relatorio.tipo_ajuste_detalhe:
-        el.append(Spacer(1, 3))
-        el.append(_p(f"<i>Detalhe:</i> {relatorio.tipo_ajuste_detalhe}", size=8))
-    el.append(Spacer(1, 10))
+    # O Motivo lista so' os que combinam com o Tipo (como no formulario da
+    # tela). Formulario antigo com tipo/motivo que saiu da lista continua
+    # saindo marcado: a opcao gravada entra na lista.
+    def _com_gravada(opcoes, gravada):
+        return list(opcoes) + ([gravada] if gravada and gravada not in opcoes else [])
 
-    # ---- Bloco: Motivo do Ajuste (esquerda) + Depósito/Local (direita) ----
+    tipo_bloco = [
+        _p("Tipo de Ajuste:", size=8, bold=True, color=COR_MUTED),
+        _lista_opcoes(_com_gravada(RELATORIO_AJUSTE_TIPOS, relatorio.tipo_ajuste), relatorio.tipo_ajuste, largura_esq),
+    ]
+    if relatorio.tipo_ajuste == "Outros" and relatorio.tipo_ajuste_detalhe:
+        tipo_bloco += [Spacer(1, 3), _p(f"<i>Detalhe:</i> {relatorio.tipo_ajuste_detalhe}", size=8)]
+
     # O motivo detalhado de verdade e' por ITEM (ver tabela de itens
     # abaixo, logo apos cada linha) - aqui so a classificacao geral do
     # lote (mesma caixinha do formulario em papel).
+    motivos = RELATORIO_AJUSTE_MOTIVOS_POR_TIPO.get(relatorio.tipo_ajuste, RELATORIO_AJUSTE_MOTIVOS)
     motivo_bloco = [
         _p("Motivo do Ajuste:", size=8, bold=True, color=COR_MUTED),
-        _lista_opcoes(RELATORIO_AJUSTE_MOTIVOS, relatorio.motivo_ajuste, largura_esq),
+        _lista_opcoes(_com_gravada(motivos, relatorio.motivo_ajuste), relatorio.motivo_ajuste, largura_dir),
     ]
     if relatorio.motivo_ajuste_detalhe:
         motivo_bloco += [Spacer(1, 3), _p(f"<i>Observação geral:</i> {relatorio.motivo_ajuste_detalhe}", size=8)]
@@ -318,7 +324,13 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
     if relatorio.deposito_local:
         deposito_bloco += [Spacer(1, 3), _p(f"<i>Local:</i> {relatorio.deposito_local}", size=8)]
 
-    bloco_motivo = Table([[motivo_bloco, deposito_bloco]], colWidths=[largura_esq, largura_dir])
+    bloco_motivo = Table(
+        [[
+            [dados_gerais, Spacer(1, 10)] + tipo_bloco,
+            motivo_bloco + [Spacer(1, 10)] + deposito_bloco,
+        ]],
+        colWidths=[largura_esq, largura_dir],
+    )
     bloco_motivo.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -340,11 +352,12 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
         _p("Item", size=7.5, bold=True, color=colors.white, align=TA_CENTER),
         _p("Código", size=7.5, bold=True, color=colors.white),
         _p("Descrição", size=7.5, bold=True, color=colors.white),
-        _p("Local", size=7.5, bold=True, color=colors.white),
         _p("UN", size=7.5, bold=True, color=colors.white, align=TA_CENTER),
-        _p("Qtd Contábil", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
-        _p("Qtd Física", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
-        _p("Diferença", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
+        _p("Qtd.<br/>Total", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
+        _p("Qtd.<br/>Disponível", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
+        _p("Qtd.<br/>Reservada", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
+        _p("Qtd.<br/>Física", size=8, bold=True, color=colors.white, align=TA_RIGHT),
+        _p("Diferença", size=8, bold=True, color=colors.white, align=TA_RIGHT),
         _p("Vlr. Unit.", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
         _p("Vlr. Total", size=7.5, bold=True, color=colors.white, align=TA_RIGHT),
     ]
@@ -353,7 +366,7 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
     # opcionalmente a foto de apoio) - por isso monta o fundo alternado
     # manualmente (BACKGROUND por item) em vez de ROWBACKGROUNDS ciclico,
     # que so funciona certo com contagem fixa de linhas por item.
-    span_comandos = []  # linhas de justificativa/imagem ocupam as 10 colunas (SPAN)
+    span_comandos = []  # linhas de justificativa/imagem ocupam as 11 colunas (SPAN)
     bg_comandos = []
     valor_total_geral = 0.0
     largura_max_imagem = largura * 0.35
@@ -361,19 +374,23 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
         # Usa os valores VIGENTES: quando houve recontagem na validacao, e'
         # ela que vale - o relatorio sai com o estoque mais atual, nao com o
         # do dia da contagem (que pode ter dias de diferenca).
-        valor_total_item = (a.diferenca_vigente or 0) * a.custo_medio if a.custo_medio is not None else None
+        # Transferencia de deposito nao e' ganho: so' o que passa dela vale R$.
+        valor_total_item = ((a.diferenca_vigente or 0) - a.transf_qtde_vigente) * a.custo_medio if a.custo_medio is not None else None
         if valor_total_item is not None:
             valor_total_geral += valor_total_item
         linha_inicio = len(linhas)
+        diferenca = a.diferenca_vigente or 0
+        cor_dif = COR_GANHO if diferenca > 0 else (COR_PERDA if diferenca < 0 else COR_TEXTO)
         linhas.append([
             _p(str(idx), size=8, align=TA_CENTER),
             _p(a.codigo_produto, size=8),
             _p(a.descricao_produto or "—", size=8),
-            _p(a.local_codigo, size=8),
             _p(a.unidade_medida, size=8, align=TA_CENTER),
             _p(_fmt_qtd(a.qtde_estoque_vigente), size=8, align=TA_RIGHT),
-            _p(_fmt_qtd(a.qtde_contada_vigente), size=8, align=TA_RIGHT),
-            _p(_fmt_qtd(a.diferenca_vigente), size=8, align=TA_RIGHT),
+            _p(_fmt_qtd(a.qtde_disponivel), size=8, align=TA_RIGHT),
+            _p(_fmt_qtd(a.qtde_reservada), size=8, align=TA_RIGHT),
+            _p(_fmt_qtd(a.qtde_contada_vigente), size=9, bold=True, align=TA_RIGHT),
+            _p(_fmt_qtd(a.diferenca_vigente), size=9, bold=True, color=cor_dif, align=TA_RIGHT),
             _p(_fmt_valor(a.custo_medio), size=8, align=TA_RIGHT),
             _p(_fmt_valor(valor_total_item), size=8, align=TA_RIGHT),
         ])
@@ -384,7 +401,13 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
         texto_item = f"<i>Justificativa:</i> {a.gestor_justificativa or '—'}"
         if a.saida_avulsa_numero:
             texto_item += f"<br/><b>Baixado por saída avulsa — nº {xml_escape(a.saida_avulsa_numero)}</b>"
-        linhas.append([_p(texto_item, size=7.5)] + [""] * 9)
+        if a.transf_qtde_vigente > 0:
+            origem = f"{a.transf_deposito_codigo}" + (f" – {a.transf_deposito_nome}" if a.transf_deposito_nome else "")
+            texto_item += (
+                f"<br/><b>Transferência de depósito: {_fmt_qtd(a.transf_qtde_vigente)} {xml_escape(a.unidade_medida or '')}"
+                f" do depósito {xml_escape(origem)} para o 1 – PRINCIPAL</b>"
+            )
+        linhas.append([_p(texto_item, size=7.5)] + [""] * 10)
         span_comandos.append(("SPAN", (0, linha_justificativa), (-1, linha_justificativa)))
 
         # Foto de apoio (opcional) - anexada enquanto o item ainda estava
@@ -393,30 +416,29 @@ def gerar_relatorio_ajuste_pdf(relatorio, ajustes: list) -> bytes:
             flow_imagem = _imagem_flowable(a.justificativa_imagem, largura_max_imagem, 60 * mm)
             if flow_imagem:
                 linha_imagem = len(linhas)
-                linhas.append([flow_imagem] + [""] * 9)
+                linhas.append([flow_imagem] + [""] * 10)
                 span_comandos.append(("SPAN", (0, linha_imagem), (-1, linha_imagem)))
                 span_comandos.append(("ALIGN", (0, linha_imagem), (-1, linha_imagem), "LEFT"))
 
         cor_item = colors.white if idx % 2 == 1 else COR_CINZA_CLARO
         bg_comandos.append(("BACKGROUND", (0, linha_inicio), (-1, len(linhas) - 1), cor_item))
+        # Fisica e Diferenca sao o que importa no ajuste: fundo de destaque
+        # so' na linha de dados (a da justificativa ocupa a largura toda).
+        bg_comandos.append(("BACKGROUND", (COL_FISICA, linha_inicio), (COL_DIFERENCA, linha_inicio), COR_DESTAQUE))
 
     # Colunas fixas - a Descricao ocupa o resto da largura da pagina, pra
     # caber nome de produto grande sem estourar (e quebra em varias linhas
     # quando precisa).
-    # Ordem: Item, Codigo, Descricao, Local, UN, Qtd Contabil, Qtd Fisica,
-    # Diferenca, Vlr Unit., Vlr Total.
-    larguras_fixas_mm = [10, 20, 16, 8, 16, 16, 15, 17, 19]  # tudo exceto Descricao
+    # Ordem: Item, Codigo, Descricao, UN, Qtd Total, Qtd Disponivel,
+    # Qtd Reservada, Qtd Fisica, Diferenca, Vlr Unit., Vlr Total.
+    larguras_fixas_mm = [9, 19, 8, 13, 17, 17, 14, 16, 17, 18]  # tudo exceto Descricao
     largura_desc = largura - sum(larguras_fixas_mm) * mm
-    col_widths = [
-        larguras_fixas_mm[0] * mm, larguras_fixas_mm[1] * mm, largura_desc,
-        larguras_fixas_mm[2] * mm, larguras_fixas_mm[3] * mm, larguras_fixas_mm[4] * mm,
-        larguras_fixas_mm[5] * mm, larguras_fixas_mm[6] * mm, larguras_fixas_mm[7] * mm,
-        larguras_fixas_mm[8] * mm,
-    ]
+    col_widths = [larguras_fixas_mm[0] * mm, larguras_fixas_mm[1] * mm, largura_desc] + [w * mm for w in larguras_fixas_mm[2:]]
 
     tabela_itens = Table(linhas, colWidths=col_widths, repeatRows=1)
     tabela_itens.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), COR_AZUL_TABELA),
+        ("BACKGROUND", (COL_FISICA, 0), (COL_DIFERENCA, 0), COR_AZUL_ESCURA),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D1D5DB")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         *bg_comandos,

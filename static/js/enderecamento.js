@@ -175,7 +175,9 @@
      'Saída não baixada':()=>`${number(m.quantidade)} ${m.unidade} · saída do GRV não baixada`,
      'Contagem de endereço':()=>`${number(m.quantidade)} ${m.unidade} contados em ${m.destino}`,
     }[m.tipo];
-    card.append(node('p',texto?texto():`${number(m.quantidade)} ${m.unidade} · ${m.origem||(m.tipo==='Recebimento'?'Entrada / contagem':'Sem origem')} → ${m.destino||'Endereços do recebimento'}`));
+    // Movimentação sem quantidade (opcional) fica gravada como 0.
+    const qtd=m.tipo==='Movimentação'&&!Number(m.quantidade)?'Sem quantidade':`${number(m.quantidade)} ${m.unidade}`;
+    card.append(node('p',texto?texto():`${qtd} · ${m.origem||(m.tipo==='Recebimento'?'Entrada / contagem':'Sem origem')} → ${m.destino||'Endereços do recebimento'}`));
     if(m.detalhes?.depois)card.append(node('p',`Endereços do material após a operação: ${m.detalhes.depois.join(' · ')}`));
     if(m.detalhes?.alocacoes)card.append(node('p',m.detalhes.alocacoes.map(a=>`${a.endereco}: ${number(a.quantidade)} ${m.unidade}`).join(' · ')));
     if(m.detalhes?.diferenca!=null)card.append(node('p',`Saldo anterior: ${number(m.detalhes.destino_antes)} · Ajuste: ${number(m.detalhes.diferenca)} ${m.unidade}`));
@@ -386,7 +388,7 @@
   // pergunta de novo se o material já está em análise, nem na repetição da
   // mesma tentativa (a resposta anterior continua valendo).
   const informado=Number(data.quantidade.replace(',','.'));
-  const comparavel=material&&material.sku===data.sku&&material.saldo!=null&&!material.em_inventario&&Number.isFinite(informado)&&norm(material.unidade)===norm(data.unidade);
+  const comparavel=data.quantidade!==''&&material&&material.sku===data.sku&&material.saldo!=null&&!material.em_inventario&&Number.isFinite(informado)&&norm(material.unidade)===norm(data.unidade);
   if(!submitted)respostaInventario=!!(comparavel&&Math.abs(informado-material.saldo)>0.001&&await dialogRecebimento({titulo:'Quantidade diferente do GRV',mensagem:`Você informou ${number(informado)} ${data.unidade} e o saldo no GRV é ${number(material.saldo)} ${material.unidade}.\n\nDeseja abrir um inventário para este material?`,confirmar:'Sim, abrir inventário',cancelar:'Não'}));
   if(respostaInventario)data.abrir_inventario=true;
   // Resultado de rede incerto: repetir exatamente a mesma chave e conteúdo.
