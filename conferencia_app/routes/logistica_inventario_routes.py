@@ -109,12 +109,19 @@ ESTOQUE_VISOES = {
     # Material no terceiro para industrializar: so' saldo, de todos os
     # depositos (estoque_em_processo_service), sem planejamento.
     "em_processo": {"label": "Produtos em processo", "familia": "PRODUTO EM PROCESSO", "familia_nome": True},
+    # Dez/2026: a contabilidade conta como estoque. So' saldo e valor, sem
+    # planejamento (fora de VISOES_PLANEJAMENTO), como o produto acabado.
+    "pecas_maquina": {"label": "Peças de máquinas", "familia": "N - 21 - PEÇAS DE MÁQUINAS"},
+    "material_especifico": {"label": "Material específico", "familia": "N - 42 - MATÉRIA-PRIMA - MATERIAL ESPECÍFICO"},
 }
 # Visoes de material comprado e consumido: tem planejamento (minimo/lote) e OC.
 # Produto acabado e produtos em processo ficam de fora - nao sao comprados.
 VISOES_PLANEJAMENTO = {"materia_prima", "revenda", "insumos", "uso_consumo", "embalagem"}
 # EPI e uniformes e' despesa, nao custo da mercadoria: fica fora do CMV.
 VISOES_CMV = [v for v in ESTOQUE_VISOES if v != "uso_consumo"]
+# Valor do estoque no painel = o da contabilidade (dez/2026): produto em
+# processo e' WIP, nao e' estoque da logistica. A aba continua pra consulta.
+VISOES_PAINEL = [v for v in ESTOQUE_VISOES if v != "em_processo"]
 # A foto da tela guarda a serie dos ultimos 37 meses: a maior janela aceita
 # (36) mais o mes corrente.
 ESTOQUE_FOTO_MESES_SERIE = 37
@@ -486,6 +493,8 @@ def _coletar_visao(visao: str, anterior: dict | None, janela_meses: int) -> dict
             "localizacoes": sorted(set(str(x or "").strip() for x in item.get("localizacoes") or [] if str(x or "").strip())),
             "sem_controle_estoque": sem_controle,
             "custo_medio": item.get("custo_medio"),
+            # Valor do estoque: custo fiscal, o da contabilidade. None = bridge antiga.
+            "custo_fiscal": item.get("custo_fiscal"),
         })
     codigos = [linha["codigo"] for linha in linhas]
     parcial = []
@@ -794,7 +803,7 @@ def _n(valor, casas: int = 2) -> str:
 
 def _filtros_painel(args) -> tuple[list[str], set[str]]:
     """Visoes e curvas escolhidas no painel. Nada escolhido = tudo."""
-    visoes = [v for v in str(args.get("visoes") or "").split(",") if v in ESTOQUE_VISOES] or list(ESTOQUE_VISOES)
+    visoes = [v for v in str(args.get("visoes") or "").split(",") if v in VISOES_PAINEL] or list(VISOES_PAINEL)
     curvas = {c for c in str(args.get("curvas") or "").upper().split(",") if c in {"A", "B", "C"}}
     return visoes, curvas
 
@@ -840,13 +849,19 @@ def _base_painel(visoes: list[str], curvas: set[str], parametros: dict, meses: l
         for row in resposta["items"]:
             plano = row.get("planejamento")
             # Ativo da empresa cadastrado como produto: nao e' estoque (a
-            # planilha de outubro tambem tirava do total).
-            if (row.get("ajuste") or {}).get("fora_analise"):
+            # planilha de outubro tambem tirava do total). Desconsiderado da
+            # contabilidade tambem sai do valor, mas segue no planejamento.
+            ajuste_item = row.get("ajuste") or {}
+            if ajuste_item.get("fora_analise"):
                 continue
             if curvas and (not plano or plano.get("classe_abc") not in curvas):
                 continue
             custo = float((plano or {}).get("custo_unitario") or row.get("custo_medio") or 0)
-            valor += max(0.0, float(row.get("saldo_total") or 0)) * custo
+            # Valor pelo custo fiscal, como a contabilidade (dez/2026). O
+            # consumo abaixo segue no custo do planejamento.
+            custo_valor = custo if row.get("custo_fiscal") is None else float(row["custo_fiscal"] or 0)
+            if not ajuste_item.get("desconsiderar_contabilidade"):
+                valor += max(0.0, float(row.get("saldo_total") or 0)) * custo_valor
             if not plano or visao not in VISOES_PLANEJAMENTO:
                 continue
             base["planos"].append({"visao": visao, "rotulo": cfg["label"], "row": row, "plano": plano, "custo": custo})
@@ -955,7 +970,7 @@ def estoque_painel():
     # carga (ou bridge sem a consulta), a soma antiga, das fotos.
     consumo_partes = consumo_svc.por_mes(
         meses + [mes_atual],
-        (set(visoes) & VISOES_PLANEJAMENTO) | ({consumo_svc.OUTRAS} if set(visoes) == set(ESTOQUE_VISOES) else set()),
+        (set(visoes) & VISOES_PLANEJAMENTO) | ({consumo_svc.OUTRAS} if set(visoes) == set(VISOES_PAINEL) else set()),
         {planejamento_svc.chave_codigo(i["row"]["codigo"]) for i in planos} if curvas else None,
         {planejamento_svc.chave_codigo(c) for c, a in planejamento_svc.obter_ajustes().items() if a.get("fora_analise")},
         planejamento_svc.chave_codigo,
@@ -1023,7 +1038,7 @@ def estoque_painel():
     slow = planejamento_svc.resumir_slow_mover([i["plano"] for i in planos])
     return jsonify({
         "fotos": base["fotos"],
-        "visoes_disponiveis": {v: cfg["label"] for v, cfg in ESTOQUE_VISOES.items()},
+        "visoes_disponiveis": {v: ESTOQUE_VISOES[v]["label"] for v in VISOES_PAINEL},
         "filtro": {"visoes": visoes, "curvas": sorted(curvas)},
         "parametros": parametros,
         "kpis": {
@@ -1085,10 +1100,10 @@ def estoque_consumo_atualizar():
 @permission_required(PERMISSION_ESTOQUE_VALOR)
 def estoque_valor_mensal():
     try:
-        valores = foto_svc.valores_do_mes(request.args.get("mes"), list(ESTOQUE_VISOES))
+        valores = foto_svc.valores_do_mes(request.args.get("mes"), list(VISOES_PAINEL))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    return jsonify({"visoes": [{"visao": v, "label": ESTOQUE_VISOES[v]["label"], **valores[v]} for v in ESTOQUE_VISOES]})
+    return jsonify({"visoes": [{"visao": v, "label": ESTOQUE_VISOES[v]["label"], **valores[v]} for v in VISOES_PAINEL]})
 
 
 @logistica_inventario_bp.route("/api/logistica/estoque/valor-mensal", methods=["PUT"])
@@ -1096,7 +1111,7 @@ def estoque_valor_mensal():
 def estoque_valor_mensal_salvar():
     p = request.get_json(silent=True) or {}
     try:
-        foto_svc.informar_valores(p.get("mes"), p.get("valores"), list(ESTOQUE_VISOES), session.get("username") or "")
+        foto_svc.informar_valores(p.get("mes"), p.get("valores"), list(VISOES_PAINEL), session.get("username") or "")
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"sucesso": True})

@@ -2096,6 +2096,9 @@ def _ensure_estoque_parametro_item_columns() -> None:
         if "multiplo_compra" not in cols:
             conn.execute(db.text("ALTER TABLE estoque_parametro_item ADD COLUMN multiplo_compra FLOAT"))
             conn.commit()
+        if "desconsiderar_contabilidade" not in cols:
+            conn.execute(db.text("ALTER TABLE estoque_parametro_item ADD COLUMN desconsiderar_contabilidade BOOLEAN NOT NULL DEFAULT 0"))
+            conn.commit()
     finally:
         conn.close()
 

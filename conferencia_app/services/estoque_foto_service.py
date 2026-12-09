@@ -138,7 +138,9 @@ def falhar(visao: str, erro: str) -> None:
 def registrar_valor(visao: str, dados: dict[str, Any]) -> None:
     """Grava o valor do estoque da visão no dia (EstoqueValorDiario). Item
     fora da análise (ativo da empresa) não entra, igual ao painel."""
-    fora = {c for c, a in planejamento_svc.obter_ajustes().items() if a.get("fora_analise")}
+    # Desconsiderado da contabilidade também fica fora do valor (dez/2026).
+    fora = {c for c, a in planejamento_svc.obter_ajustes().items()
+            if a.get("fora_analise") or a.get("desconsiderar_contabilidade")}
     valor = 0.0
     itens = 0
     for linha in dados.get("linhas") or []:
@@ -147,7 +149,9 @@ def registrar_valor(visao: str, dados: dict[str, Any]) -> None:
         saldo = float(linha.get("saldo_total") or 0)
         if saldo > 0:
             itens += 1
-            valor += saldo * float(linha.get("custo_medio") or 0)
+            # Custo fiscal (o da contabilidade); foto da bridge antiga, o de antes.
+            custo = linha.get("custo_fiscal") if linha.get("custo_fiscal") is not None else linha.get("custo_medio")
+            valor += saldo * float(custo or 0)
     hoje = agora_br().date()
     registro = ValorDiario.query.filter_by(data=hoje, visao=visao).first()
     if not registro:

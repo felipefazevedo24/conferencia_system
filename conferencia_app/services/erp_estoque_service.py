@@ -196,6 +196,9 @@ def _agregar_itens(itens: list[dict[str, Any]]) -> dict[str, Any]:
             "tipo_controle": item.get("tipo_controle"),
             # None = bridge antiga, sem o campo: aí vale só a regra por família.
             "controla_estoque": item.get("controla_estoque"),
+            # Custo fiscal do cadastro (valor do estoque, igual a contabilidade).
+            # None = bridge antiga, sem o campo.
+            "custo_fiscal": item.get("custo_fiscal"),
             "localizacoes": [],
             "_custo_total": 0.0,  # acumulador interno pra media ponderada - nao exposto
         })

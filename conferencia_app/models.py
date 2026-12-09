@@ -4985,6 +4985,9 @@ class EstoqueParametroItem(db.Model):
     # Múltiplo de compra na unidade do item (18/11/2026): barra só vem em
     # 6.000 mm. Vazio = o lido da descrição ("6M", "X 1000MM"), se houver.
     multiplo_compra = db.Column(db.Float)
+    # Desconsiderar da contabilidade (dez/2026): sai do valor do estoque, como
+    # na planilha da contabilidade, mas segue no planejamento de compra.
+    desconsiderar_contabilidade = db.Column(db.Boolean, nullable=False, default=False)
     observacao = db.Column(db.String(300))
     atualizado_por = db.Column(db.String(100))
     atualizado_em = db.Column(db.DateTime, default=agora_br, onupdate=agora_br)

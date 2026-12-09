@@ -214,6 +214,7 @@ def obter_ajustes() -> dict[str, dict[str, Any]]:
             "fora_analise": bool(linha.fora_analise),
             "nao_comprar": bool(linha.nao_comprar),
             "multiplo_compra": linha.multiplo_compra,
+            "desconsiderar_contabilidade": bool(linha.desconsiderar_contabilidade),
             "observacao": linha.observacao or "",
             "atualizado_por": linha.atualizado_por,
             "atualizado_em": linha.atualizado_em.isoformat() if linha.atualizado_em else None,
@@ -255,10 +256,11 @@ def salvar_ajuste(codigo: str, dados: dict[str, Any], usuario: str) -> dict[str,
             raise ValueError("Múltiplo de compra: use um valor maior que zero.")
     fora = bool(dados.get("fora_analise"))
     nao_comprar = bool(dados.get("nao_comprar"))
+    desconsiderar = bool(dados.get("desconsiderar_contabilidade"))
     observacao = str(dados.get("observacao") or "").strip()[:300]
 
     linha = EstoqueParametroItem.query.filter_by(codigo=chave).first()
-    if cobertura is None and multiplo is None and not fora and not nao_comprar and not observacao:
+    if cobertura is None and multiplo is None and not fora and not nao_comprar and not desconsiderar and not observacao:
         if linha:
             db.session.delete(linha)
             db.session.commit()
@@ -270,6 +272,7 @@ def salvar_ajuste(codigo: str, dados: dict[str, Any], usuario: str) -> dict[str,
     linha.cobertura_lote_meses = cobertura
     linha.fora_analise = fora
     linha.nao_comprar = nao_comprar
+    linha.desconsiderar_contabilidade = desconsiderar
     linha.multiplo_compra = multiplo
     linha.observacao = observacao or None
     linha.atualizado_por = usuario
@@ -293,7 +296,7 @@ def salvar_ajuste_em_massa(codigos: list[Any], dados: dict[str, Any], usuario: s
             chaves.setdefault(chave, str(codigo).strip()[:60])
     if not chaves:
         raise ValueError("Selecione os itens.")
-    campos = [c for c in ("cobertura_lote_meses", "nao_comprar", "fora_analise") if c in dados]
+    campos = [c for c in ("cobertura_lote_meses", "nao_comprar", "fora_analise", "desconsiderar_contabilidade") if c in dados]
     if not campos:
         raise ValueError("Escolha o que alterar.")
     cobertura = _ler_cobertura(dados.get("cobertura_lote_meses"))
@@ -309,14 +312,16 @@ def salvar_ajuste_em_massa(codigos: list[Any], dados: dict[str, Any], usuario: s
             "cobertura_lote_meses": linha.cobertura_lote_meses if linha else None,
             "nao_comprar": bool(linha.nao_comprar) if linha else False,
             "fora_analise": bool(linha.fora_analise) if linha else False,
+            "desconsiderar_contabilidade": bool(linha.desconsiderar_contabilidade) if linha else False,
         }
         if "cobertura_lote_meses" in campos:
             novo["cobertura_lote_meses"] = cobertura
-        for flag in ("nao_comprar", "fora_analise"):
+        for flag in ("nao_comprar", "fora_analise", "desconsiderar_contabilidade"):
             if flag in campos:
                 novo[flag] = bool(dados.get(flag))
         vazio = (
             novo["cobertura_lote_meses"] is None and not novo["nao_comprar"] and not novo["fora_analise"]
+            and not novo["desconsiderar_contabilidade"]
             and (linha is None or (linha.multiplo_compra is None and not linha.observacao))
         )
         if vazio:
@@ -329,6 +334,7 @@ def salvar_ajuste_em_massa(codigos: list[Any], dados: dict[str, Any], usuario: s
         linha.cobertura_lote_meses = novo["cobertura_lote_meses"]
         linha.nao_comprar = novo["nao_comprar"]
         linha.fora_analise = novo["fora_analise"]
+        linha.desconsiderar_contabilidade = novo["desconsiderar_contabilidade"]
         linha.atualizado_por = usuario
         linha.atualizado_em = agora
     db.session.commit()

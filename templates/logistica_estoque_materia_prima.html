@@ -310,6 +310,8 @@
         <button class="mp-view-btn" type="button" data-visao="insumos"><i class="fas fa-flask"></i> Insumos</button>
         <button class="mp-view-btn" type="button" data-visao="uso_consumo"><i class="fas fa-helmet-safety"></i> EPI e uniformes</button>
         <button class="mp-view-btn" type="button" data-visao="embalagem"><i class="fas fa-box-open"></i> Embalagem</button>
+        <button class="mp-view-btn" type="button" data-visao="pecas_maquina"><i class="fas fa-gears"></i> Peças de máquinas</button>
+        <button class="mp-view-btn" type="button" data-visao="material_especifico"><i class="fas fa-ruler-combined"></i> Material específico</button>
         <button class="mp-view-btn" type="button" data-visao="em_processo"><i class="fas fa-industry"></i> Em processo</button>
         {% if can_access('MANAGE_ESTOQUE_MINIMO_LOTE_GRV') %}<button class="mp-view-btn" type="button" data-visao="minimo_lote"><i class="fas fa-arrows-rotate"></i> Mín. e lote</button>{% endif %}
         <span class="mp-tabs__sep" aria-hidden="true"></span>
@@ -598,6 +600,8 @@
                     <select class="eui-input" id="mp-m-nao-comprar" style="width:100%;"><option value="">Não alterar</option><option value="1">Marcar</option><option value="0">Desmarcar</option></select></div>
                 <div><label for="mp-m-fora">Fora da análise</label>
                     <select class="eui-input" id="mp-m-fora" style="width:100%;"><option value="">Não alterar</option><option value="1">Marcar</option><option value="0">Desmarcar</option></select></div>
+                <div><label for="mp-m-contab">Desconsiderar da contabilidade</label>
+                    <select class="eui-input" id="mp-m-contab" style="width:100%;"><option value="">Não alterar</option><option value="1">Marcar</option><option value="0">Desmarcar</option></select></div>
             </div>
             <p class="mp-muted" style="margin:0;">Múltiplo e observação de cada item não mudam.</p>
             <p class="mp-erro" id="mp-massa-erro" role="alert" style="margin:0;"></p>
@@ -1187,17 +1191,21 @@
 
     // Ajuste do item por cima do geral: só Admin vê (a rota confere de novo).
     function ajusteHtml(item) {
-        if (!podeEditar || !item.planejamento) return '';
+        if (!podeEditar) return '';
         const a = item.ajuste || {};
         const geral = (parametros || {}).cobertura_lote_meses;
-        return `<div class="mp-secao"><p class="mp-secao__titulo">Ajuste do item (Admin)</p>
-            <form id="mp-ajuste-form" data-codigo="${esc(item.codigo)}" style="display:grid;gap:10px;">
+        // Sem planejamento (produto acabado...) só as marcas; o que não aparece vai como está.
+        const camposPlano = item.planejamento ? `
                 <div><label class="mp-secao__titulo" for="mp-aj-cob" style="display:block;margin-bottom:4px;">Cobertura máxima do lote (meses)</label>
                     <input class="eui-input" id="mp-aj-cob" type="number" step="0.5" min="0.5" max="24" value="${a.cobertura_lote_meses ?? ''}" placeholder="Geral: ${fmt(geral, 1)}"></div>
                 <div><label class="mp-secao__titulo" for="mp-aj-mult" style="display:block;margin-bottom:4px;">Múltiplo de compra (${esc(item.unidade || '')})</label>
                     <input class="eui-input" id="mp-aj-mult" type="number" step="any" min="0" value="${a.multiplo_compra ?? ''}" placeholder="${item.planejamento.multiplo_origem === 'descricao' ? `Da descrição: ${fmt(item.planejamento.multiplo_compra)}` : 'Ex.: 6000 para barra de 6 m'}"></div>
-                <label class="mp-check-linha"><input type="checkbox" id="mp-aj-nao-comprar"${a.nao_comprar ? ' checked' : ''}> Não comprar mais (descontinuado: nunca pede compra; o saldo que restar é excedente)</label>
+                <label class="mp-check-linha"><input type="checkbox" id="mp-aj-nao-comprar"${a.nao_comprar ? ' checked' : ''}> Não comprar mais (descontinuado: nunca pede compra; o saldo que restar é excedente)</label>` : '';
+        return `<div class="mp-secao"><p class="mp-secao__titulo">Ajuste do item (Admin)</p>
+            <form id="mp-ajuste-form" data-codigo="${esc(item.codigo)}" data-cob="${a.cobertura_lote_meses ?? ''}" data-mult="${a.multiplo_compra ?? ''}" data-nao-comprar="${a.nao_comprar ? '1' : ''}" style="display:grid;gap:10px;">
+                ${camposPlano}
                 <label class="mp-check-linha"><input type="checkbox" id="mp-aj-fora"${a.fora_analise ? ' checked' : ''}> Fora da análise (ativo da empresa: sai do slow mover e do excedente)</label>
+                <label class="mp-check-linha"><input type="checkbox" id="mp-aj-contab"${a.desconsiderar_contabilidade ? ' checked' : ''}> Desconsiderar da contabilidade (sai do valor do estoque; segue no planejamento)</label>
                 <div><label class="mp-secao__titulo" for="mp-aj-obs" style="display:block;margin-bottom:4px;">Observação</label>
                     <input class="eui-input" id="mp-aj-obs" type="text" maxlength="300" value="${esc(a.observacao || '')}"></div>
                 <div style="display:flex;gap:10px;align-items:center;">
@@ -1788,10 +1796,11 @@
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     codigo: form.dataset.codigo,
-                    cobertura_lote_meses: $('mp-aj-cob').value,
-                    multiplo_compra: $('mp-aj-mult').value,
+                    cobertura_lote_meses: $('mp-aj-cob') ? $('mp-aj-cob').value : form.dataset.cob,
+                    multiplo_compra: $('mp-aj-mult') ? $('mp-aj-mult').value : form.dataset.mult,
                     fora_analise: $('mp-aj-fora').checked,
-                    nao_comprar: $('mp-aj-nao-comprar').checked,
+                    nao_comprar: $('mp-aj-nao-comprar') ? $('mp-aj-nao-comprar').checked : form.dataset.naoComprar === '1',
+                    desconsiderar_contabilidade: $('mp-aj-contab').checked,
                     observacao: $('mp-aj-obs').value,
                 }),
             });
@@ -1808,7 +1817,7 @@
         const n = selecao.size;
         if (!n) return;
         $('mp-massa-titulo').innerHTML = `<i class="fas fa-pen-to-square"></i> Ajustar ${n} ${n === 1 ? 'item' : 'itens'}`;
-        ['mp-m-cob-modo', 'mp-m-nao-comprar', 'mp-m-fora'].forEach((id) => { $(id).value = ''; });
+        ['mp-m-cob-modo', 'mp-m-nao-comprar', 'mp-m-fora', 'mp-m-contab'].forEach((id) => { $(id).value = ''; });
         $('mp-m-cob').value = '';
         $('mp-m-cob').disabled = true;
         $('mp-m-cob').placeholder = `Geral: ${fmt((parametros || {}).cobertura_lote_meses, 1)}`;
@@ -1834,6 +1843,7 @@
         if (modo === 'geral') corpo.cobertura_lote_meses = null;
         if ($('mp-m-nao-comprar').value) corpo.nao_comprar = $('mp-m-nao-comprar').value === '1';
         if ($('mp-m-fora').value) corpo.fora_analise = $('mp-m-fora').value === '1';
+        if ($('mp-m-contab').value) corpo.desconsiderar_contabilidade = $('mp-m-contab').value === '1';
         $('mp-massa-erro').textContent = '';
         $('mp-massa-save').disabled = true;
         try {
@@ -1891,12 +1901,13 @@
     };
     function renderAjustesItens(ajustes) {
         $('mp-param-ajustes').innerHTML = (ajustes || []).length
-            ? `<table class="mp-tab"><thead><tr><th>Item</th><th class="num">Cobertura do lote</th><th class="num">Múltiplo</th><th>Não comprar</th><th>Fora da análise</th><th>Observação</th></tr></thead><tbody>${ajustes.map((a) => `<tr>
+            ? `<table class="mp-tab"><thead><tr><th>Item</th><th class="num">Cobertura do lote</th><th class="num">Múltiplo</th><th>Não comprar</th><th>Fora da análise</th><th>Desconsiderar da contab.</th><th>Observação</th></tr></thead><tbody>${ajustes.map((a) => `<tr>
                 <td><b>${esc(a.codigo)}</b></td>
                 <td class="num">${a.cobertura_lote_meses != null ? `${fmt(a.cobertura_lote_meses, 1)} meses` : 'geral'}</td>
                 <td class="num">${a.multiplo_compra != null ? fmt(a.multiplo_compra) : '—'}</td>
                 <td>${a.nao_comprar ? 'Sim' : '—'}</td>
                 <td>${a.fora_analise ? 'Sim' : '—'}</td>
+                <td>${a.desconsiderar_contabilidade ? 'Sim' : '—'}</td>
                 <td>${esc(a.observacao || '')}</td></tr>`).join('')}</tbody></table>`
             : 'Nenhum. Para ajustar um item, abra o item na lista.';
     }

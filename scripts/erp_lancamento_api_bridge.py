@@ -931,6 +931,8 @@ ESTOQUE_SQL_BASE = """
             else coalesce(nullif(d.lote_economico, 0), p.lote_economico, 0)
         end as lote_economico,
         p.preco_custo as custo_medio,
+        -- Valor do estoque igual ao da contabilidade (custo fiscal).
+        p.preco_custo_fiscal as custo_fiscal,
         p.localizacao_estoque,
         coalesce(f.nome, '') as familia,
         coalesce(p.cod_grupo::text, '') as grupo,
