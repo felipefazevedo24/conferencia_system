@@ -141,6 +141,11 @@
   .content.c-tres .pill { min-width: 6.8vw; }
   .content.c-board { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .content.c-map { grid-template-columns: minmax(0, 1fr); }
+  .content.c-fila-inv { grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr); }
+  /* Movimentacao: o tipo selecionado (no toque ou no rodizio) filtra a lista ao lado. */
+  .mov-tipo { cursor: pointer; transition: background .2s; }
+  .mov-tipo.sel { background: var(--surface-2); }
+  .mov-tipo.sel::before { background: var(--info); }
   .pane {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);
     display: flex; flex-direction: column; min-height: 0; overflow: hidden;
@@ -375,14 +380,14 @@
     <section class="slide" data-slide="movimentacao">
       <div class="slide-head"><h2>Movimentação de estoque</h2><span class="ctx" id="mov-ctx">Depósito 1</span></div>
       <div class="kpis" id="mov-kpis"></div>
-      <div class="content c-fila">
-        <div class="pane">
-          <div class="pane-head"><h3>Últimos movimentos</h3><span class="count" id="mov-feed-count">0</span></div>
-          <div class="scroll" id="mov-feed" data-historico><div class="empty small"><b>Carregando…</b></div></div>
-        </div>
+      <div class="content c-fila-inv">
         <div class="pane">
           <div class="pane-head"><h3>Hoje por tipo</h3><span class="count" id="mov-tipos-count">0</span></div>
-          <div class="scroll" id="mov-tipos"></div>
+          <div class="scroll" id="mov-tipos" data-manual></div>
+        </div>
+        <div class="pane">
+          <div class="pane-head"><h3 id="mov-feed-titulo">Últimos movimentos</h3><span class="count" id="mov-feed-count">0</span></div>
+          <div class="scroll" id="mov-feed" data-historico><div class="empty small"><b>Carregando…</b></div></div>
         </div>
       </div>
     </section>
@@ -578,7 +583,7 @@
   // Auto-scroll das listas que nao cabem na tela (rola sozinho na TV).
   // Marca _doneScroll quando chega ao fim (ou nao precisa rolar).
   function autoScroll() {
-    document.querySelectorAll(".slide.is-active .scroll").forEach((el) => {
+    document.querySelectorAll(".slide.is-active .scroll:not([data-manual])").forEach((el) => {
       const max = el.scrollHeight - el.clientHeight;
       if (max <= 4) { el._doneScroll = true; return; }
       const now = Date.now();
@@ -803,7 +808,7 @@
     if (SHOW_FROTA && atual === "frota") { pollFrota(); setTimeout(() => frotaMap && frotaMap.invalidateSize(), 80); }
     if (SHOW_PLANEJAMENTO && atual === "planejamento") pollPlanejamento();
     if (SHOW_COMEX && atual === "comex") pollComex();
-    if (SHOW_MOVIMENTACAO && atual === "movimentacao") pollMovimentacao();
+    if (SHOW_MOVIMENTACAO && atual === "movimentacao") { movIdx = 0; movCiclo = false; renderMovimentacao(); pollMovimentacao(); }
     resetSlideTiming();
   }
 
@@ -814,6 +819,8 @@
     const elapsed = now - slideShownAt;
     if (elapsed >= SLIDE_MAX_MS) return true;
     if (elapsed < SLIDE_MIN_MS) return false;
+    // Movimentacao: so' sai depois de passar por todos os tipos.
+    if (SLIDES[slideIdx] === "movimentacao" && !movCiclo) return false;
     const lists = activeScrollers().filter((el) => !el.hasAttribute("data-historico"));
     return lists.length === 0 || lists.every((el) => el._doneScroll || (el.scrollHeight - el.clientHeight) <= 4);
   }
@@ -1089,15 +1096,54 @@
     if (v >= 1e3) return "R$ " + (v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil";
     return "R$ " + v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
   }
+  // Tipo escolhido no toque (fixo) ou, sem escolha, o do rodizio (MOV_GIRO_MS cada).
+  const MOV_GIRO_MS = 8000;
+  let movData = null, movSel = "", movIdx = 0, movCiclo = false;
+
+  function movTipos() { return ((movData || {}).resumo || {}).por_tipo || []; }
+  function movTipoAtual() {
+    const tipos = movTipos();
+    if (movSel) return tipos.find((t) => t.tipo + "|" + t.sentido === movSel) || null;
+    return tipos.length ? tipos[movIdx % tipos.length] : null;
+  }
+
+  function renderMovimentacao() {
+    if (!movData || !$("mov-tipos")) return;
+    const tipos = movTipos();
+    const atual = movTipoAtual();
+    const chave = (t) => t.tipo + "|" + t.sentido;
+    setText("mov-tipos-count", tipos.length);
+    renderList("mov-tipos", tipos.map((t) =>
+      '<div class="row no-pill mov-tipo" data-tipo="' + esc(t.tipo) + '"><div class="main"><div class="t">' + esc(t.tipo) +
+      '</div><div class="s">' + (t.sentido === "entrada" ? "entrada · " : "saída · ") + plural(t.movimentos, "movimento", "movimentos") +
+      '</div></div><div class="m ' + (t.sentido === "entrada" ? "ok" : "crit") + '"><b>' + esc(brlCurto(t.valor)) + "</b><span></span></div></div>"
+    ).join(""), vazioSimples("Nada ainda hoje"));
+    document.querySelectorAll("#mov-tipos .mov-tipo").forEach((el, i) => {
+      const sel = !!atual && chave(tipos[i]) === chave(atual);
+      el.classList.toggle("sel", sel);
+      if (sel) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    const movs = ((movData || {}).movimentos || []).filter((m) => !atual || (m.tipo === atual.tipo && m.sentido === atual.sentido));
+    setText("mov-feed-titulo", atual ? atual.tipo : "Últimos movimentos");
+    setText("mov-feed-count", movs.length);
+    renderList("mov-feed", movs.map((m) => feedRow({
+      hora: fmtHora(m.data),
+      t: (m.sentido === "entrada" ? "<em>" : '<em style="color:var(--crit)">') + esc(m.codigo) + "</em> " + esc(m.descricao),
+      s: (m.qtde > 0 ? "+" : "") + Number(m.qtde).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + (m.unidade || "") +
+        " · " + brlCurto(m.valor) + (m.documento ? " · " + m.documento : "") + (m.usuario ? " · " + m.usuario : ""),
+    })).join(""), vazioSimples("Nenhuma movimentação ainda hoje"));
+  }
+
   let movAt = 0;
   async function pollMovimentacao() {
     if (!SHOW_MOVIMENTACAO || !$("mov-feed")) return;
-    if (Date.now() - movAt < 55000 && $("mov-feed")._sig) return;
+    if (Date.now() - movAt < 55000 && movData) return;
     movAt = Date.now();
     try {
       const r = await fetch("/api/painel/movimentacao", { cache: "no-store" });
       const d = await r.json();
       if (!d.disponivel) throw new Error("GRV");
+      movData = d;
       const res = d.resumo || {}, ent = res.entradas || {}, sai = res.saidas || {};
       setText("mov-ctx", "Depósito 1 · " + atualizado(d.gerado_em));
       renderKpis("mov-kpis", [
@@ -1105,25 +1151,41 @@
         { label: "Saídas", value: sai.movimentos || 0, tone: "crit", sub: brlCurto(sai.valor) },
         { label: "Pessoas movimentando", value: (res.usuarios || []).length, tone: "info" },
       ]);
-      const movs = d.movimentos || [];
-      setText("mov-feed-count", (ent.movimentos || 0) + (sai.movimentos || 0));
-      renderList("mov-feed", movs.map((m) => feedRow({
-        hora: fmtHora(m.data),
-        t: (m.sentido === "entrada" ? "<em>" : '<em style="color:var(--crit)">') + esc(m.tipo) + "</em> " + esc(m.codigo) + " " + esc(m.descricao),
-        s: (m.qtde > 0 ? "+" : "") + Number(m.qtde).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + (m.unidade || "") +
-          " · " + brlCurto(m.valor) + (m.documento ? " · " + m.documento : "") + (m.usuario ? " · " + m.usuario : ""),
-      })).join(""), vazioSimples("Nenhuma movimentação ainda hoje"));
-      const tipos = res.por_tipo || [];
-      setText("mov-tipos-count", tipos.length);
-      // Sem etiqueta: o nome do tipo precisa da largura; a cor do valor diz o sentido.
-      renderList("mov-tipos", tipos.map((t) => row({
-        t: t.tipo, s: (t.sentido === "entrada" ? "entrada · " : "saída · ") + plural(t.movimentos, "movimento", "movimentos"),
-        mb: brlCurto(t.valor), mtone: t.sentido === "entrada" ? "ok" : "crit",
-      })).join(""), vazioSimples("Nada ainda hoje"));
+      if (!movTipos().length) movCiclo = true;
+      renderMovimentacao();
     } catch (e) {
+      movCiclo = true;
       $("mov-feed")._sig = "";
       $("mov-feed").innerHTML = vazioSimples("GRV indisponível");
     }
+  }
+
+  function giraMovimentacao() {
+    if (movSel || SLIDES[slideIdx] !== "movimentacao") return;
+    const n = movTipos().length;
+    if (!n) { movCiclo = true; return; }
+    movIdx = (movIdx + 1) % n;
+    if (movIdx === 0) movCiclo = true;
+    renderMovimentacao();
+  }
+
+  // Toque num tipo: filtra e segura a TV nesse slide; tocar de novo volta ao rodizio.
+  if ($("mov-tipos")) {
+    $("mov-tipos").addEventListener("click", (e) => {
+      const el = e.target.closest(".mov-tipo");
+      if (!el) return;
+      const tipos = movTipos();
+      const idx = Array.from(el.parentNode.children).indexOf(el);
+      const t = tipos[idx];
+      if (!t) return;
+      if (movSel === t.tipo + "|" + t.sentido) {
+        movSel = ""; movIdx = idx;
+      } else {
+        movSel = t.tipo + "|" + t.sentido;
+        manualHold = true; renderSlideDots();
+      }
+      renderMovimentacao();
+    });
   }
 
   ["click", "touchstart", "keydown", "pointerdown"].forEach((evt) => {
@@ -1157,7 +1219,7 @@
   if (SHOW_FROTA) setInterval(pollFrota, 8000);
   if (SHOW_PLANEJAMENTO) setInterval(pollPlanejamento, 30000);
   if (SHOW_COMEX) setInterval(pollComex, 30000);
-  if (SHOW_MOVIMENTACAO) { pollMovimentacao(); setInterval(pollMovimentacao, 60000); }
+  if (SHOW_MOVIMENTACAO) { pollMovimentacao(); setInterval(pollMovimentacao, 60000); setInterval(giraMovimentacao, MOV_GIRO_MS); }
 })();
 </script>
 </body>

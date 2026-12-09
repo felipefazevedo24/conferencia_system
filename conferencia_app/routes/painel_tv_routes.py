@@ -837,7 +837,8 @@ def _coletar_ocs_atrasadas() -> dict:
 @painel_tv_bp.route("/api/painel/movimentacao")
 def painel_tv_movimentacao():
     """Movimentacao de estoque do dia (deposito 1) pro slide da TV: totais por
-    tipo e os ultimos movimentos. O service guarda 1 min em cache."""
+    tipo e os movimentos (a TV filtra por tipo, por isso vai o dia todo). O
+    service guarda 1 min em cache."""
     hoje = agora_br().date()
     dados = movimentacao_svc.consultar(hoje, hoje)
     campos = ("data", "tipo", "sentido", "codigo", "descricao", "qtde", "unidade", "valor", "documento", "usuario")
@@ -845,7 +846,7 @@ def painel_tv_movimentacao():
         "disponivel": dados.get("disponivel", False),
         "gerado_em": dados.get("gerado_em"),
         "resumo": dados.get("resumo") or {},
-        "movimentos": [{c: m.get(c) for c in campos} for m in (dados.get("movimentos") or [])[:80]],
+        "movimentos": [{c: m.get(c) for c in campos} for m in (dados.get("movimentos") or [])[:2000]],
     })
 
 
