@@ -18,6 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from ..extensions import db
 from ..models import ExpedicaoOrdemFat, ExpedicaoOrdemST, ItemNota, PlannerBoard
 from ..tempo import agora_br
+from ..services import estoque_movimentacao_service as movimentacao_svc
 
 painel_tv_bp = Blueprint("painel_tv", __name__)
 
@@ -650,7 +651,7 @@ def _coletar_comex() -> dict:
 
 @painel_tv_bp.route("/painel")
 def painel_tv_page():
-    return render_template("painel_tv.html", show_compras=True, show_frota=True)
+    return render_template("painel_tv.html", show_compras=True, show_frota=True, show_movimentacao=True)
 @painel_tv_bp.route("/painel/recebimento-expedicao")
 def painel_tv_rec_exp_page():
     return render_template(
@@ -831,6 +832,21 @@ def _coletar_ocs_atrasadas() -> dict:
         "semana": {"total": len(semana), "lista": semana[:150]},
         "gerado_em": agora_br().isoformat(),
     }
+
+
+@painel_tv_bp.route("/api/painel/movimentacao")
+def painel_tv_movimentacao():
+    """Movimentacao de estoque do dia (deposito 1) pro slide da TV: totais por
+    tipo e os ultimos movimentos. O service guarda 1 min em cache."""
+    hoje = agora_br().date()
+    dados = movimentacao_svc.consultar(hoje, hoje)
+    campos = ("data", "tipo", "sentido", "codigo", "descricao", "qtde", "unidade", "valor", "documento", "usuario")
+    return jsonify({
+        "disponivel": dados.get("disponivel", False),
+        "gerado_em": dados.get("gerado_em"),
+        "resumo": dados.get("resumo") or {},
+        "movimentos": [{c: m.get(c) for c in campos} for m in (dados.get("movimentos") or [])[:80]],
+    })
 
 
 @painel_tv_bp.route("/api/painel/compras")

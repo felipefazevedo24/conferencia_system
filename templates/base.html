@@ -326,7 +326,7 @@
                         {% if can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_INVENTARIO_VALIDACAO')
                             or can_access('PAGE_LOGISTICA_INVENTARIO_FINANCE') or can_access('PAGE_LOGISTICA_INVENTARIO_FISCAL')
                             or can_access('PAGE_LOGISTICA_INVENTARIO_ANALISE_CAUSA') or can_access('PAGE_LOGISTICA_INVENTARIO_PAINEL')
-                            or can_access('PAGE_LOGISTICA_ESTOQUE') or can_access('PAGE_LOGISTICA_CARDEX')
+                            or can_access('PAGE_LOGISTICA_ESTOQUE') or can_access('PAGE_LOGISTICA_CARDEX') or can_access('PAGE_LOGISTICA_MOVIMENTACAO')
                             or can_access('PAGE_INVENTARIO_GERAL_CONTAGEM') or can_access('PAGE_INVENTARIO_GERAL_GESTAO')
                             or can_access('PAGE_INVENTARIO_CICLICO_CONTAGEM') or can_access('PAGE_INVENTARIO_CICLICO_GESTAO') %}
                         <div class="submenu-subgroup" data-subgroup="inventario">
@@ -347,6 +347,9 @@
                                 {% endif %}
                                 {% if can_access('PAGE_LOGISTICA_CARDEX') %}
                                 <a href="/logistica/cardex" class="list-group-item list-group-item-action"><i class="fas fa-book"></i> Cardex</a>
+                                {% endif %}
+                                {% if can_access('PAGE_LOGISTICA_MOVIMENTACAO') %}
+                                <a href="/logistica/movimentacao-estoque" class="list-group-item list-group-item-action"><i class="fas fa-right-left"></i> Movimentação de estoque</a>
                                 {% endif %}
                             </div>
                         </div>

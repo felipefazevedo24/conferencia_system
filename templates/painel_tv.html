@@ -370,6 +370,23 @@
       <div class="content c-board" id="comex-board"><div class="empty small"><b>Carregando…</b></div></div>
     </section>
     {% endif %}
+
+    {% if show_movimentacao|default(false) %}
+    <section class="slide" data-slide="movimentacao">
+      <div class="slide-head"><h2>Movimentação de estoque</h2><span class="ctx" id="mov-ctx">Depósito 1</span></div>
+      <div class="kpis" id="mov-kpis"></div>
+      <div class="content c-fila">
+        <div class="pane">
+          <div class="pane-head"><h3>Últimos movimentos</h3><span class="count" id="mov-feed-count">0</span></div>
+          <div class="scroll" id="mov-feed" data-historico><div class="empty small"><b>Carregando…</b></div></div>
+        </div>
+        <div class="pane">
+          <div class="pane-head"><h3>Hoje por tipo</h3><span class="count" id="mov-tipos-count">0</span></div>
+          <div class="scroll" id="mov-tipos"></div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
   </main>
 
   <div id="toasts"></div>
@@ -390,6 +407,7 @@
   const SHOW_FROTA = {{ (show_frota|default(true))|tojson }};
   const SHOW_PLANEJAMENTO = {{ (show_planejamento|default(true))|tojson }};
   const SHOW_COMEX = {{ (show_comex|default(true))|tojson }};
+  const SHOW_MOVIMENTACAO = {{ (show_movimentacao|default(false))|tojson }};
   // Quando setado (ex.: /painel/comex), o carrossel fica travado nesse
   // unico slide - as outras secoes continuam no DOM (o poll segue
   // funcionando), so nunca ficam visiveis.
@@ -743,7 +761,7 @@
   const SLIDES = ONLY_SLIDE && TODOS_SLIDES.includes(ONLY_SLIDE) ? [ONLY_SLIDE] : TODOS_SLIDES;
   const SLIDE_LABEL = {
     recebimento: SHOW_COMPRAS ? "Recebimento e compras" : "Recebimento", expedicao: "Expedição",
-    frota: "Frota", planejamento: "Planejamento", comex: "Comex",
+    frota: "Frota", planejamento: "Planejamento", comex: "Comex", movimentacao: "Estoque",
   };
   let slideIdx = 0;
   let manualHold = false;         // true = rotacao automatica pausada
@@ -785,6 +803,7 @@
     if (SHOW_FROTA && atual === "frota") { pollFrota(); setTimeout(() => frotaMap && frotaMap.invalidateSize(), 80); }
     if (SHOW_PLANEJAMENTO && atual === "planejamento") pollPlanejamento();
     if (SHOW_COMEX && atual === "comex") pollComex();
+    if (SHOW_MOVIMENTACAO && atual === "movimentacao") pollMovimentacao();
     resetSlideTiming();
   }
 
@@ -1063,6 +1082,50 @@
   $("cx-itens-fechar").addEventListener("click", fecharItensComex);
   $("cx-itens-overlay").addEventListener("click", (e) => { if (e.target === $("cx-itens-overlay")) fecharItensComex(); });
 
+  // ----- Movimentacao de estoque (deposito 1, hoje) -----
+  function brlCurto(v) {
+    v = Math.abs(Number(v) || 0);
+    if (v >= 1e6) return "R$ " + (v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi";
+    if (v >= 1e3) return "R$ " + (v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil";
+    return "R$ " + v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+  }
+  let movAt = 0;
+  async function pollMovimentacao() {
+    if (!SHOW_MOVIMENTACAO || !$("mov-feed")) return;
+    if (Date.now() - movAt < 55000 && $("mov-feed")._sig) return;
+    movAt = Date.now();
+    try {
+      const r = await fetch("/api/painel/movimentacao", { cache: "no-store" });
+      const d = await r.json();
+      if (!d.disponivel) throw new Error("GRV");
+      const res = d.resumo || {}, ent = res.entradas || {}, sai = res.saidas || {};
+      setText("mov-ctx", "Depósito 1 · " + atualizado(d.gerado_em));
+      renderKpis("mov-kpis", [
+        { label: "Entradas", value: ent.movimentos || 0, tone: "ok", sub: brlCurto(ent.valor) },
+        { label: "Saídas", value: sai.movimentos || 0, tone: "crit", sub: brlCurto(sai.valor) },
+        { label: "Pessoas movimentando", value: (res.usuarios || []).length, tone: "info" },
+      ]);
+      const movs = d.movimentos || [];
+      setText("mov-feed-count", (ent.movimentos || 0) + (sai.movimentos || 0));
+      renderList("mov-feed", movs.map((m) => feedRow({
+        hora: fmtHora(m.data),
+        t: (m.sentido === "entrada" ? "<em>" : '<em style="color:var(--crit)">') + esc(m.tipo) + "</em> " + esc(m.codigo) + " " + esc(m.descricao),
+        s: (m.qtde > 0 ? "+" : "") + Number(m.qtde).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + (m.unidade || "") +
+          " · " + brlCurto(m.valor) + (m.documento ? " · " + m.documento : "") + (m.usuario ? " · " + m.usuario : ""),
+      })).join(""), vazioSimples("Nenhuma movimentação ainda hoje"));
+      const tipos = res.por_tipo || [];
+      setText("mov-tipos-count", tipos.length);
+      // Sem etiqueta: o nome do tipo precisa da largura; a cor do valor diz o sentido.
+      renderList("mov-tipos", tipos.map((t) => row({
+        t: t.tipo, s: (t.sentido === "entrada" ? "entrada · " : "saída · ") + plural(t.movimentos, "movimento", "movimentos"),
+        mb: brlCurto(t.valor), mtone: t.sentido === "entrada" ? "ok" : "crit",
+      })).join(""), vazioSimples("Nada ainda hoje"));
+    } catch (e) {
+      $("mov-feed")._sig = "";
+      $("mov-feed").innerHTML = vazioSimples("GRV indisponível");
+    }
+  }
+
   ["click", "touchstart", "keydown", "pointerdown"].forEach((evt) => {
     document.addEventListener(evt, tryUnlockAudio, { passive: true });
   });
@@ -1094,6 +1157,7 @@
   if (SHOW_FROTA) setInterval(pollFrota, 8000);
   if (SHOW_PLANEJAMENTO) setInterval(pollPlanejamento, 30000);
   if (SHOW_COMEX) setInterval(pollComex, 30000);
+  if (SHOW_MOVIMENTACAO) { pollMovimentacao(); setInterval(pollMovimentacao, 60000); }
 })();
 </script>
 </body>

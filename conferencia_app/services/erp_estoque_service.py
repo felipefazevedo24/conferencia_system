@@ -665,6 +665,31 @@ def buscar_cardex_grv(
         return {"disponivel": False, "erro": f"Não foi possível consultar o GRV: {exc}"}
 
 
+def buscar_movimentos_estoque(inicio, fim, empresa: int = 1) -> dict[str, Any]:
+    """Movimentação do depósito 1 no período (ver /api/erp/estoque/movimentos
+    na bridge). Nunca lança: devolve {"disponivel": False, "erro": ...}."""
+    try:
+        cfg = _bridge_config()
+        if not cfg["api_url"]:
+            return {"disponivel": False, "erro": "Consulta ao GRV não configurada (ERP_LANCAMENTO_API_URL ausente)."}
+        resp = requests.post(
+            f"{cfg['api_url']}/api/erp/estoque/movimentos",
+            headers=_headers(cfg),
+            json={"empresa": empresa, "inicio": inicio.isoformat(), "fim": fim.isoformat()},
+            timeout=max(cfg["timeout"], 60),
+        )
+        if resp.status_code == 404:
+            return {"disponivel": False, "erro": "Bridge do ERP desatualizada: falta o endpoint de movimentação. Atualize e reinicie a bridge na VM."}
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, dict) or not data.get("sucesso"):
+            return {"disponivel": False, "erro": str((data or {}).get("erro") or "Resposta inválida da bridge.")}
+        return {"disponivel": True, "movimentos": data.get("movimentos") or [], "depositos": data.get("depositos") or {}}
+    except Exception as exc:
+        current_app.logger.warning("Nao foi possivel consultar a movimentacao de estoque no GRV.", exc_info=True)
+        return {"disponivel": False, "erro": f"Não foi possível consultar o GRV: {exc}"}
+
+
 def diagnosticar_chapa_lote(saida_numero: str, codigo: str, empresa: int = 1) -> dict[str, Any]:
     """Chama o diagnostico da bridge pra descobrir, no GRV real, a tabela que
     amarra a SAIDA ao LOTE e as reservas por OS. So leitura de metadados."""

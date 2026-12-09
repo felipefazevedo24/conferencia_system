@@ -1783,6 +1783,39 @@ SQL_CARDEX_NF_ITENS = """
 """
 
 
+# Movimentacao de estoque do dia (Logistica > Inventario > Movimentacao). So'
+# o deposito 1 e so' o que mexe em quantidade: 0 entrada, 1 saida, 2
+# transferencia (sai de um deposito e entra no outro) e 9 transformacao.
+# Reserva/solicitacao (3-6), custo (7) e retroativo (8) ficam de fora. A
+# classificacao (NF, producao, saida p/ OS...) e' feita no Sync.
+SQL_ESTOQUE_MOVIMENTOS = """
+    select k.id::text as id,
+           k.dt_hora_movimentacao as data,
+           k.tipo_movimento as tipo,
+           coalesce(k.qtde_movimentada, 0)::double precision as qtde,
+           k.qtde_total::double precision as saldo,
+           upper(coalesce(k.tabela_link, '')) as tabela,
+           coalesce(k.chave_primaria_link::text, '') as chave,
+           coalesce(k.obs, '') as obs,
+           coalesce(k.usuario, '') as usuario,
+           coalesce(nullif(k.vl_custo_fiscal, 0), nullif(k.vl_custo, 0), p.preco_custo_fiscal, p.preco_custo, 0)::double precision as custo,
+           trim(p.codigo_interno::text) as codigo,
+           coalesce(p.nome, '') as descricao,
+           coalesce(nullif(p.unidade, ''), 'UN') as unidade,
+           coalesce(f.nome, '') as familia
+    from public.tproduto_cardex k
+    join public.tproduto p on p.cod_empresa = k.cod_empresa and p.codigo = k.cod_produto
+    left join public.tfamilia f on f.cod_empresa = p.cod_empresa and f.codigo = p.cod_familia
+    where k.cod_empresa = %(empresa)s
+      and k.cod_deposito = 1
+      and k.tipo_movimento in (0, 1, 2, 9)
+      and k.dt_hora_movimentacao >= %(inicio)s::date
+      and k.dt_hora_movimentacao < %(fim)s::date + 1
+      and abs(coalesce(k.qtde_movimentada, 0)) > 0.000001
+    order by k.dt_hora_movimentacao, k.id
+"""
+
+
 def _cardex_grv(
     cur,
     *,
@@ -3632,6 +3665,43 @@ def create_app() -> Flask:
             return jsonify(_json_safe(out))
         except Exception as exc:
             app.logger.exception("Falha no diagnostico do cardex")
+            return jsonify({"sucesso": False, "erro": str(exc)}), 500
+
+    @app.post("/api/erp/estoque/movimentos")
+    def consultar_estoque_movimentos():
+        """Movimentacao do deposito 1 num periodo (Logistica > Inventario >
+        Movimentacao de estoque e TV). Entrada: {"inicio": "2026-12-08", "fim": "2026-12-08"}."""
+        cfg = _config()
+        if not _authorized(cfg):
+            return jsonify({"erro": "nao_autorizado"}), 401
+        if not cfg["host"] or not cfg["database"] or not cfg["user"]:
+            return jsonify({"erro": "postgres_nao_configurado"}), 500
+        payload = request.get_json(silent=True) or {}
+        try:
+            inicio = _parse_data(payload.get("inicio"))
+            fim = _parse_data(payload.get("fim")) or inicio
+        except ValueError:
+            return jsonify({"sucesso": False, "erro": "data_invalida"}), 400
+        if not inicio or fim < inicio or (fim - inicio).days > 31:
+            return jsonify({"sucesso": False, "erro": "periodo_invalido"}), 400
+        try:
+            empresa = int(payload.get("empresa") or 1)
+        except (TypeError, ValueError):
+            empresa = 1
+        try:
+            with _conectar(cfg, readonly=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(SQL_ESTOQUE_MOVIMENTOS, {"empresa": empresa, "inicio": inicio, "fim": fim})
+                    cols = [c[0] for c in cur.description]
+                    movimentos = [dict(zip(cols, r)) for r in cur.fetchall()]
+                    cur.execute(
+                        "select codigo, coalesce(nome, '') from public.tdeposito where cod_empresa = %(empresa)s",
+                        {"empresa": empresa},
+                    )
+                    depositos = {str(r[0]): r[1] for r in cur.fetchall()}
+            return jsonify({"sucesso": True, "movimentos": _json_safe(movimentos), "depositos": depositos})
+        except Exception as exc:
+            app.logger.exception("Falha ao consultar a movimentacao de estoque no ERP")
             return jsonify({"sucesso": False, "erro": str(exc)}), 500
 
     @app.post("/api/erp/conserto")

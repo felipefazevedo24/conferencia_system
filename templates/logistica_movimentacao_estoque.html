@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Movimentação de estoque{% endblock %}
+{% block shell_title %}Movimentação de estoque{% endblock %}
+
+{% block extra_head %}
+<style>
+    .mv-wrap { display: grid; gap: 18px; }
+    .mv-muted { color: var(--eui-muted); font-size: 12.5px; }
+    .mv-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .mv-campo { display: grid; gap: 5px; }
+    .mv-campo > label { font-size: 12px; font-weight: 700; color: var(--eui-text); }
+    .mv-campo .eui-input, .mv-campo .eui-select { width: auto; min-width: 150px; }
+    .mv-tipos { display: flex; flex-wrap: wrap; gap: 8px; }
+    .mv-tipo { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--eui-border); background: var(--eui-surface); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; color: var(--eui-text); cursor: pointer; }
+    .mv-tipo .n { color: var(--eui-muted); font-weight: 500; }
+    .mv-tipo.ativo { border-color: var(--eui-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--eui-primary) 20%, transparent); }
+    .mv-tipo i { font-size: 11px; }
+    .mv-ent { color: var(--eui-success); }
+    .mv-sai { color: var(--eui-danger); }
+    .mv-table-wrap { overflow-x: auto; max-height: 620px; overflow-y: auto; }
+    .mv-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .mv-nowrap { white-space: nowrap; }
+    .mv-empty { padding: 28px 16px; text-align: center; color: var(--eui-muted); font-weight: 600; }
+    .mv-aviso { border-left: 4px solid var(--eui-warning, #fab219); padding: 10px 14px; background: var(--eui-surface); border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mv-wrap">
+    <header class="eui-page-header">
+        <div>
+            <div class="eui-page-header__eyebrow">Logística · Inventário</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-right-left"></i> Movimentação de estoque</h1>
+            <p class="eui-page-header__sub">Tudo que entrou e saiu do depósito 1 no GRV. Valor = quantidade × custo do movimento.</p>
+        </div>
+    </header>
+
+    <div class="eui-card" style="padding:16px;">
+        <div class="mv-filtros">
+            <div class="mv-campo"><label for="mv-inicio">De</label><input type="date" class="eui-input" id="mv-inicio" value="{{ hoje }}" max="{{ hoje }}"></div>
+            <div class="mv-campo"><label for="mv-fim">Até</label><input type="date" class="eui-input" id="mv-fim" value="{{ hoje }}" max="{{ hoje }}"></div>
+            <div class="mv-campo"><label for="mv-sentido">Sentido</label>
+                <select class="eui-select" id="mv-sentido"><option value="">Entradas e saídas</option><option value="entrada">Só entradas</option><option value="saida">Só saídas</option></select></div>
+            <div class="mv-campo"><label for="mv-usuario">Usuário</label><select class="eui-select" id="mv-usuario"><option value="">Todos</option></select></div>
+            <div class="mv-campo" style="flex:1; min-width:220px;"><label for="mv-busca">Buscar</label><input type="search" class="eui-input" id="mv-busca" placeholder="Código, descrição, NF, OS…" style="width:100%;"></div>
+        </div>
+    </div>
+
+    <div id="mv-aviso" class="mv-aviso hidden"></div>
+
+    <div class="eui-stats">
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-arrow-down"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Entradas</span><span class="eui-stat__value" id="mv-k-ent">—</span><span class="eui-stat__hint" id="mv-k-ent-n"></span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-arrow-up"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Saídas</span><span class="eui-stat__value" id="mv-k-sai">—</span><span class="eui-stat__hint" id="mv-k-sai-n"></span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-scale-balanced"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Saldo</span><span class="eui-stat__value" id="mv-k-saldo">—</span><span class="eui-stat__hint" id="mv-k-hora"></span></div></div>
+    </div>
+
+    <div class="mv-tipos" id="mv-tipos"></div>
+
+    <div class="eui-card" style="padding:0;">
+        <div class="mv-table-wrap">
+            <table class="erp-table">
+                <thead><tr><th>Quando</th><th>Tipo</th><th>Código</th><th>Descrição</th><th class="mv-num">Qtde</th><th>Un.</th><th class="mv-num">Valor</th><th>Documento</th><th>De/para</th><th>Usuário</th></tr></thead>
+                <tbody id="mv-tbody"><tr><td colspan="10" class="mv-empty"><i class="fas fa-spinner fa-spin"></i> Consultando o GRV…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const brl = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const qtd = (v) => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3, signDisplay: "exceptZero" });
+    const HOJE = "{{ hoje }}";
+    const MAX_TELA = 2000;
+    let dados = null;
+    let tipoSel = "";
+
+    function quando(iso) {
+        if (!iso) return "—";
+        const [d, h] = iso.split("T");
+        const hora = (h || "").slice(0, 5);
+        return d === HOJE ? hora : d.split("-").reverse().slice(0, 2).join("/") + " " + hora;
+    }
+
+    function visiveis() {
+        const sentido = $("mv-sentido").value, usuario = $("mv-usuario").value;
+        const busca = $("mv-busca").value.trim().toLowerCase();
+        return (dados ? dados.movimentos : []).filter((l) =>
+            (!sentido || l.sentido === sentido) && (!usuario || l.usuario === usuario) && (!tipoSel || l.tipo === tipoSel) &&
+            (!busca || [l.codigo, l.descricao, l.documento, l.tipo].join(" ").toLowerCase().includes(busca)));
+    }
+
+    function renderTipos() {
+        const tipos = (dados.resumo || {}).por_tipo || [];
+        $("mv-tipos").innerHTML = tipos.map((t) => `<button type="button" class="mv-tipo${t.tipo === tipoSel ? " ativo" : ""}" data-tipo="${esc(t.tipo)}">
+            <i class="fas ${t.sentido === "entrada" ? "fa-arrow-down mv-ent" : "fa-arrow-up mv-sai"}"></i>${esc(t.tipo)}
+            <span class="n">${t.movimentos} · ${brl(t.valor)}</span></button>`).join("");
+    }
+
+    function renderTabela() {
+        const linhas = visiveis();
+        const soma = (s) => linhas.filter((l) => l.sentido === s);
+        const ent = soma("entrada"), sai = soma("saida");
+        const vEnt = ent.reduce((a, l) => a + Math.abs(l.valor), 0), vSai = sai.reduce((a, l) => a + Math.abs(l.valor), 0);
+        $("mv-k-ent").textContent = brl(vEnt); $("mv-k-ent-n").textContent = `${ent.length} movimentos`;
+        $("mv-k-sai").textContent = brl(vSai); $("mv-k-sai-n").textContent = `${sai.length} movimentos`;
+        $("mv-k-saldo").textContent = brl(vEnt - vSai);
+        if (!linhas.length) {
+            $("mv-tbody").innerHTML = '<tr><td colspan="10" class="mv-empty">Nenhuma movimentação.</td></tr>';
+            return;
+        }
+        $("mv-tbody").innerHTML = linhas.slice(0, MAX_TELA).map((l) => `<tr title="${esc(l.obs)}">
+            <td class="mv-nowrap">${quando(l.data)}</td>
+            <td class="mv-nowrap"><span class="eui-badge eui-badge--${l.sentido === "entrada" ? "success" : "danger"}">${esc(l.tipo)}</span></td>
+            <td class="mv-nowrap">${esc(l.codigo)}</td><td>${esc(l.descricao)}</td>
+            <td class="mv-num ${l.sentido === "entrada" ? "mv-ent" : "mv-sai"}">${qtd(l.qtde)}</td><td>${esc(l.unidade)}</td>
+            <td class="mv-num">${brl(Math.abs(l.valor))}</td><td class="mv-nowrap">${esc(l.documento)}</td>
+            <td>${esc(l.deposito_outro)}</td><td class="mv-nowrap">${esc(l.usuario)}</td></tr>`).join("")
+            + (linhas.length > MAX_TELA ? `<tr><td colspan="10" class="mv-empty">Mostrando ${MAX_TELA} de ${linhas.length}. Use os filtros.</td></tr>` : "");
+    }
+
+    function renderUsuarios() {
+        const sel = $("mv-usuario"), atual = sel.value;
+        const usuarios = (dados.resumo || {}).usuarios || [];
+        sel.innerHTML = '<option value="">Todos</option>' + usuarios.map((u) => `<option${u === atual ? " selected" : ""}>${esc(u)}</option>`).join("");
+    }
+
+    async function consultar(silencioso) {
+        const inicio = $("mv-inicio").value, fim = $("mv-fim").value || inicio;
+        if (!silencioso) $("mv-tbody").innerHTML = '<tr><td colspan="10" class="mv-empty"><i class="fas fa-spinner fa-spin"></i> Consultando o GRV…</td></tr>';
+        try {
+            const r = await fetch(`/api/logistica/movimentacao-estoque?inicio=${inicio}&fim=${fim}`);
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || "Falha na consulta.");
+            dados = d;
+            const aviso = d.disponivel ? "" : (d.erro || "GRV indisponível.");
+            $("mv-aviso").textContent = aviso; $("mv-aviso").classList.toggle("hidden", !aviso);
+            $("mv-k-hora").textContent = d.gerado_em ? "atualizado às " + d.gerado_em.slice(11, 16) : "";
+            if (tipoSel && !((d.resumo || {}).por_tipo || []).some((t) => t.tipo === tipoSel)) tipoSel = "";
+            renderUsuarios(); renderTipos(); renderTabela();
+        } catch (e) {
+            $("mv-aviso").textContent = e.message; $("mv-aviso").classList.remove("hidden");
+            if (!silencioso) $("mv-tbody").innerHTML = '<tr><td colspan="10" class="mv-empty">—</td></tr>';
+        }
+    }
+
+    ["mv-inicio", "mv-fim"].forEach((id) => $(id).addEventListener("change", () => {
+        if ($("mv-fim").value < $("mv-inicio").value) $("mv-fim").value = $("mv-inicio").value;
+        consultar();
+    }));
+    ["mv-sentido", "mv-usuario"].forEach((id) => $(id).addEventListener("change", renderTabela));
+    $("mv-busca").addEventListener("input", renderTabela);
+    $("mv-tipos").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-tipo]");
+        if (!b) return;
+        tipoSel = tipoSel === b.dataset.tipo ? "" : b.dataset.tipo;
+        renderTipos(); renderTabela();
+    });
+    // Olhando hoje, a tela se atualiza sozinha a cada minuto.
+    setInterval(() => { if (!document.hidden && $("mv-fim").value >= HOJE) consultar(true); }, 60000);
+    consultar();
+})();
+</script>
+{% endblock %}
