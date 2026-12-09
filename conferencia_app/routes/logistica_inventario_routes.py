@@ -1978,7 +1978,6 @@ def api_confirmar_ajuste(ajuste_id):
             session.get("username", "desconhecido"),
             payload.get("justificativa"),
             solicitar_analise_causa=bool(payload.get("solicitar_analise_causa")),
-            recontagem_justificativa=payload.get("recontagem_justificativa"),
             saida_avulsa_numero=payload.get("saida_avulsa_numero"),
         )
     except ValueError as exc:
@@ -1986,52 +1985,6 @@ def api_confirmar_ajuste(ajuste_id):
     mensagem = "Divergência confirmada - segue para Emissão do Formulário (FORM-08.52)."
     if payload.get("solicitar_analise_causa"):
         mensagem += " Análise de causa raiz solicitada."
-    return jsonify({"message": mensagem, "ajuste": _fmt_ajuste(ajuste)})
-
-
-@logistica_inventario_bp.route("/api/logistica/inventario-ajustes/<int:ajuste_id>/saldo-atual", methods=["GET"])
-@permission_required_any(PERMISSION, PERMISSION_VALIDACAO)
-def api_saldo_atual_ajuste(ajuste_id):
-    """Saldo do item no GRV agora - pre-preenche a recontagem. Devolve
-    null (sem erro) quando o ERP nao responde: o gestor digita na mao."""
-    ajuste = db.session.get(LogisticaInventarioAjuste, ajuste_id)
-    if not ajuste:
-        return jsonify({"error": "Ajuste não encontrado."}), 404
-    return jsonify({"saldo_sistemico_atual": ajuste_svc.saldo_sistemico_atual(ajuste)})
-
-
-@logistica_inventario_bp.route("/api/logistica/inventario-ajustes/<int:ajuste_id>/recontagem", methods=["POST"])
-@permission_required_any(PERMISSION, PERMISSION_VALIDACAO)
-def api_registrar_recontagem(ajuste_id):
-    """Recontagem fisica no dia da validacao + saldo sistemico do momento.
-    Compara a diferenca com a apurada originalmente: se bater, comprova que
-    a contagem original estava certa."""
-    if not has_permission(PERMISSION_VALIDACAO):
-        return jsonify({"error": "Você não tem permissão pra validar divergências - fale com a gerência."}), 403
-    ajuste = db.session.get(LogisticaInventarioAjuste, ajuste_id)
-    if not ajuste:
-        return jsonify({"error": "Ajuste não encontrado."}), 404
-    payload = request.get_json(silent=True) or {}
-    try:
-        ajuste = ajuste_svc.registrar_recontagem(
-            ajuste,
-            payload.get("qtde_recontada"),
-            session.get("username", "desconhecido"),
-            qtde_estoque_atual=payload.get("qtde_estoque_atual"),
-        )
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-
-    if ajuste.recontagem_divergente:
-        mensagem = (
-            f"Recontagem registrada, mas a diferença mudou: apurada {ajuste.diferenca:g}, "
-            f"recontada {ajuste.recontagem_diferenca:g}. Justifique para adotar a nova ou descarte o item."
-        )
-    else:
-        mensagem = (
-            f"Recontagem confere - a diferença de {ajuste.diferenca:g} se manteve. "
-            "Pode confirmar a divergência."
-        )
     return jsonify({"message": mensagem, "ajuste": _fmt_ajuste(ajuste)})
 
 
