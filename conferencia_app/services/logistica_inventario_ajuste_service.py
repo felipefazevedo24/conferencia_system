@@ -280,6 +280,14 @@ def confirmar_divergencia(
     if ajuste.status_modulo != "Validacao":
         raise ValueError("Este ajuste não está em Validação de Suprimentos.")
 
+    # A recontagem saiu da validacao: recontagem antiga de item ainda nao
+    # confirmado nao vale mais - segue a diferenca apurada na contagem.
+    if ajuste.recontagem_em:
+        ajuste.recontagem_qtde = ajuste.recontagem_estoque = ajuste.recontagem_diferenca = None
+        ajuste.recontagem_em = ajuste.recontagem_por = ajuste.recontagem_justificativa = None
+        ajuste.recontagem_divergente = False
+        gravar_saldos_grv(ajuste, ajuste.qtde_estoque_no_momento)
+
     if (saida_avulsa_numero or "").strip():
         _aplicar_saida_avulsa(ajuste, usuario, _validar_numero_baixa(saida_avulsa_numero))
 
