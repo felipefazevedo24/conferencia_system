@@ -3295,6 +3295,28 @@ class FacilitiesChamado(db.Model):
     concluido_em = db.Column(db.DateTime)
 
 
+class WhatsAppEnvio(db.Model):
+    """WhatsApp do aviso/lembrete de coleta FOB (Meta Cloud API, por
+    template), ligado ao log do e-mail da mesma NF. Ignorado = nao tentou
+    (desligado, sem celular no cadastro...); Falha = a Meta recusou, com o
+    motivo. Tabela a parte pra nao precisar de migration em email_nf_enviado."""
+
+    __tablename__ = "whatsapp_envio"
+
+    id = db.Column(db.Integer, primary_key=True)
+    email_log_id = db.Column(db.Integer, index=True)
+    numero_nf = db.Column(db.String(60), index=True)
+    tipo = db.Column(db.String(30), nullable=False)  # aviso_coleta | lembrete_coleta
+    template = db.Column(db.String(80))
+    destino = db.Column(db.String(20))  # para onde foi de fato (no modo teste, o numero de teste)
+    destino_real = db.Column(db.String(20))  # telefone do cadastro do cliente
+    modo_teste = db.Column(db.Boolean, nullable=False, default=False)
+    status = db.Column(db.String(20), nullable=False)  # Enviado | Falha | Ignorado
+    motivo = db.Column(db.String(500))
+    provider_id = db.Column(db.String(120))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
+
+
 class EmailNFEnviado(db.Model):
     """Log/idempotencia de envio de NF-e (XML + DANFE) por e-mail ao cliente/destinatario."""
     __tablename__ = "email_nf_enviado"

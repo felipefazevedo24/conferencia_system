@@ -22,6 +22,19 @@ from ..services.erp_nfe_emitidas_service import buscar_email_cadastro_erp, lista
 nfe_email_bp = Blueprint("nfe_email", __name__)
 
 
+
+
+def _whatsapp_por_log(ids: list[int]) -> dict[int, dict]:
+    """Ultimo WhatsApp de cada log de e-mail (aviso/lembrete de coleta FOB)."""
+    from ..models import WhatsAppEnvio
+    if not ids:
+        return {}
+    resultado: dict[int, dict] = {}
+    for w in WhatsAppEnvio.query.filter(WhatsAppEnvio.email_log_id.in_(ids)).order_by(WhatsAppEnvio.id).all():
+        resultado[w.email_log_id] = {"status": w.status, "destino": w.destino, "destino_real": w.destino_real,
+                                     "modo_teste": w.modo_teste, "motivo": w.motivo}
+    return resultado
+
 @nfe_email_bp.route("/api/nfe/email/destinatario-sugerido", methods=["POST"])
 @roles_required("Fiscal", "Admin", "Conferente")
 def api_nfe_email_destinatario_sugerido():
@@ -144,7 +157,9 @@ def api_nfe_email_historico():
                 EmailNFEnviado.origem.like(f"{PREFIXO_ORIGEM_AVISO}%"),
                 ~EmailNFEnviado.origem.like("%-%"),
             )
-        for r in q.order_by(desc(EmailNFEnviado.criado_em)).limit(limite).all():
+        linhas_email = q.order_by(desc(EmailNFEnviado.criado_em)).limit(limite).all()
+        whats = _whatsapp_por_log([r.id for r in linhas_email])
+        for r in linhas_email:
             chave_tipo, rotulo = _tipo_envio(r.origem)
             registros.append({
                 "id": r.id,
@@ -168,6 +183,7 @@ def api_nfe_email_historico():
                 "criado_em": _iso(r.criado_em),
                 "enviado_em": _iso(r.enviado_em),
                 "pode_reenviar": chave_tipo == "nfe",
+                "whatsapp": whats.get(r.id),
             })
 
     if tipo in ("", "chapa"):

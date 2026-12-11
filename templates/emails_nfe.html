@@ -453,10 +453,20 @@ function renderHistorico() {
       <td>${esc(r.destinatario_nome || '–')}</td>
       <td>${paraHtml}</td>
       <td>${celulaCopia(r)}</td>
-      <td>${badgeStatus(r.status)}${r.erro_mensagem ? `<div class="em-erro">${esc(r.erro_mensagem)}</div>` : ''}</td>
+      <td>${badgeStatus(r.status)}${r.erro_mensagem ? `<div class="em-erro">${esc(r.erro_mensagem)}</div>` : ''}${linhaWhatsapp(r.whatsapp)}</td>
       <td style="text-align:right">${acao}</td>
     </tr>`;
   }).join('');
+}
+
+// WhatsApp do aviso/lembrete de coleta FOB, embaixo do status do e-mail.
+function linhaWhatsapp(w) {
+  if (!w) return '';
+  const cor = w.status === 'Enviado' ? '#15803d' : (w.status === 'Falha' ? '#b91c1c' : '#64748b');
+  const para = w.destino ? ` para ${esc(w.destino)}` : '';
+  const teste = w.modo_teste ? ` <span class="eui-badge eui-badge--warning">teste</span>` : '';
+  const motivo = w.motivo ? `<div class="em-sub">${esc(w.motivo)}</div>` : '';
+  return `<div style="margin-top:4px;font-size:12px;color:${cor};"><i class="fab fa-whatsapp"></i> WhatsApp: ${esc(w.status)}${para}${teste}</div>${motivo}`;
 }
 
 function chips(lista) {

@@ -388,6 +388,23 @@ class Config:
     NFE_EMAIL_POLL_INTERVAL_SECONDS = int(os.environ.get("NFE_EMAIL_POLL_INTERVAL_SECONDS", "300"))
     # E-mails sempre em copia em qualquer envio de NF-e (separados por virgula)
     NFE_EMAIL_CC = os.environ.get("NFE_EMAIL_CC", "")
+
+    # WhatsApp (Meta Cloud API) junto do aviso e do lembrete de coleta FOB.
+    # Token e Phone number ID so' no WSGI. Aviso iniciado pela empresa sai
+    # por TEMPLATE aprovado no WhatsApp Manager (texto livre a Meta recusa).
+    # Modo teste (padrao): tudo vai para WHATSAPP_TESTE_DESTINO.
+    WHATSAPP_FOB_ENABLED = os.environ.get("WHATSAPP_FOB_ENABLED", "0") == "1"
+    WHATSAPP_MODO_TESTE = os.environ.get("WHATSAPP_MODO_TESTE", "1") == "1"
+    WHATSAPP_TESTE_DESTINO = os.environ.get("WHATSAPP_TESTE_DESTINO", "")
+    WHATSAPP_PROVIDER = os.environ.get("WHATSAPP_PROVIDER", "META_CLOUD")
+    WHATSAPP_META_ACCESS_TOKEN = os.environ.get("WHATSAPP_META_ACCESS_TOKEN", "")
+    WHATSAPP_META_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_META_PHONE_NUMBER_ID", "")
+    WHATSAPP_META_API_VERSION = os.environ.get("WHATSAPP_META_API_VERSION", "v21.0")
+    WHATSAPP_DEFAULT_COUNTRY_CODE = os.environ.get("WHATSAPP_DEFAULT_COUNTRY_CODE", "55")
+    WHATSAPP_TIMEOUT_SECONDS = int(os.environ.get("WHATSAPP_TIMEOUT_SECONDS", "15"))
+    WHATSAPP_TEMPLATE_IDIOMA = os.environ.get("WHATSAPP_TEMPLATE_IDIOMA", "pt_BR")
+    WHATSAPP_TEMPLATE_AVISO_COLETA = os.environ.get("WHATSAPP_TEMPLATE_AVISO_COLETA", "aviso_coleta_fob")
+    WHATSAPP_TEMPLATE_LEMBRETE_COLETA = os.environ.get("WHATSAPP_TEMPLATE_LEMBRETE_COLETA", "lembrete_coleta_fob")
     # Copia por CFOP (regra unica antiga): quando algum item da NF tiver um destes
     # CFOPs, o destinatario recebe normalmente e NFE_EMAIL_DESTINATARIOS_ESPECIAIS
     # entra em copia. Ambas as listas sao separadas por virgula.

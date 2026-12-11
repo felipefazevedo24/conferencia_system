@@ -1034,27 +1034,6 @@ def _montar_corpo_html_aviso_pronto_envio(
         </html>"""
 
 
-def _montar_texto_whatsapp_aviso_pronto(
-    *,
-    numero_nf: str,
-    nome_cliente: str,
-    qtde_volumes: int,
-    peso: float,
-    modalidade: str = "CIF",
-) -> str:
-    cliente = (nome_cliente or "Cliente").strip()
-    acao = "a entrega" if str(modalidade or "").upper() == "DAP" else "o envio"
-    return (
-        f"Prezado(a) {cliente},\n\n"
-        f"A mercadoria da NF {numero_nf} esta pronta ({str(modalidade or '').upper()}) "
-        f"e ja estamos programando {acao}.\n"
-        f"Volumes: {int(qtde_volumes or 0)}\n"
-        f"Peso: {_fmt_num_ptbr(peso)} kg\n\n"
-        "Em breve informaremos a previsao de entrega.\n\n"
-        "Logistica Columbia Machine Brasil"
-    )
-
-
 def _montar_corpo_html_saiu_entrega_dap(
     *,
     numero_nf: str,
@@ -1134,74 +1113,51 @@ def _montar_corpo_html_saiu_entrega_dap(
         </html>"""
 
 
-def _montar_texto_whatsapp_saiu_entrega_dap(*, numero_nf: str, nome_cliente: str, data_saida: str) -> str:
-    cliente = (nome_cliente or "Cliente").strip()
-    return (
-        f"Prezado(a) {cliente},\n\n"
-        f"A mercadoria da NF {numero_nf} saiu para entrega em {data_saida} (DAP).\n"
-        "O transporte esta sendo realizado por nossa equipe.\n\n"
-        "Pedimos que haja um responsavel para o recebimento.\n\n"
-        "Logistica Columbia Machine Brasil"
-    )
+def _enviar_whatsapp_fob(*, telefone_real: str, tipo: str, parametros: list, contexto: str,
+                         numero_nf: str, email_log_id: int | None) -> dict:
+    """WhatsApp do aviso/lembrete de coleta FOB, por template (ver
+    whatsapp_service). Modo teste: vai para WHATSAPP_TESTE_DESTINO e o 1o
+    campo (cliente) avisa para quem iria. Toda tentativa fica em
+    WhatsAppEnvio, ligada ao log do e-mail."""
+    from ..models import WhatsAppEnvio
+    from .whatsapp_service import enviar_template_whatsapp
 
-
-def _montar_texto_whatsapp_aviso_fob(
-    *,
-    numero_nf: str,
-    nome_cliente: str,
-    qtde_volumes: int,
-    peso: float,
-    horario_atendimento: str,
-    endereco_retirada: str,
-) -> str:
-    cliente = (nome_cliente or "Cliente").strip()
-    return (
-        f"Prezado(a) {cliente},\n\n"
-        f"A NF {numero_nf} esta disponivel para coleta (FOB).\n"
-        f"Volumes: {int(qtde_volumes or 0)}\n"
-        f"Peso: {_fmt_num_ptbr(peso)} kg\n"
-        f"Endereco de retirada: {endereco_retirada}\n"
-        f"Horario de atendimento: {horario_atendimento}\n\n"
-        "Por favor, nos informe a transportadora e a previsao de coleta.\n\n"
-        "Logistica Columbia Machine Brasil"
-    )
-
-
-def _montar_texto_whatsapp_lembrete_fob(*, numero_nf: str, nome_cliente: str) -> str:
-    cliente = (nome_cliente or "Cliente").strip()
-    return (
-        f"Prezado(a) {cliente},\n\n"
-        f"Lembrete: a NF {numero_nf} segue disponivel para coleta (FOB).\n"
-        "Solicitamos programar a retirada e informar previsao de coleta.\n\n"
-        "Logistica Columbia Machine Brasil"
-    )
-
-
-def _enviar_whatsapp_fob(*, telefone_real: str, texto: str, contexto: str) -> dict:
     app = current_app._get_current_object()
-
-    if not app.config.get("WHATSAPP_FOB_ENABLED", False):
-        return {"sucesso": False, "ignorado": True, "motivo": "WHATSAPP_FOB_ENABLED=0"}
-
     modo_teste = bool(app.config.get("WHATSAPP_MODO_TESTE", True))
-    destino_teste = _somente_digitos(app.config.get("WHATSAPP_TESTE_DESTINO") or "")
     destino_real = _somente_digitos(telefone_real)
-
-    if modo_teste and not destino_teste:
-        return {
-            "sucesso": False,
-            "ignorado": True,
-            "motivo": "WHATSAPP_MODO_TESTE=1 sem WHATSAPP_TESTE_DESTINO configurado.",
-        }
-
-    destino = destino_teste if modo_teste else destino_real
-    if not destino:
-        return {"sucesso": False, "ignorado": True, "motivo": "Telefone de destino indisponivel."}
-
-    from .whatsapp_service import enviar_texto_whatsapp
-
-    return enviar_texto_whatsapp(destino, texto, contexto=contexto)
-
+    template = str(app.config.get("WHATSAPP_TEMPLATE_AVISO_COLETA" if tipo == "aviso_coleta"
+                                  else "WHATSAPP_TEMPLATE_LEMBRETE_COLETA") or "").strip()
+    parametros = list(parametros)
+    if not app.config.get("WHATSAPP_FOB_ENABLED", False):
+        resultado = {"sucesso": False, "ignorado": True, "motivo": "WhatsApp desligado (WHATSAPP_FOB_ENABLED=0)."}
+    elif modo_teste:
+        destino_teste = _somente_digitos(app.config.get("WHATSAPP_TESTE_DESTINO") or "")
+        if not destino_teste:
+            resultado = {"sucesso": False, "ignorado": True,
+                         "motivo": "Modo teste sem WHATSAPP_TESTE_DESTINO configurado."}
+        else:
+            parametros[0] = f"{parametros[0]} [TESTE - iria para {destino_real or 'cliente sem telefone no cadastro'}]"
+            resultado = enviar_template_whatsapp(destino_teste, template, parametros,
+                                                 idioma=app.config.get("WHATSAPP_TEMPLATE_IDIOMA", "pt_BR"), contexto=contexto)
+    elif not destino_real:
+        resultado = {"sucesso": False, "ignorado": True,
+                     "motivo": "Cliente sem telefone no cadastro (Agendamento > clientes)."}
+    else:
+        resultado = enviar_template_whatsapp(destino_real, template, parametros,
+                                             idioma=app.config.get("WHATSAPP_TEMPLATE_IDIOMA", "pt_BR"), contexto=contexto)
+    status = "Enviado" if resultado.get("sucesso") else ("Ignorado" if resultado.get("ignorado") else "Falha")
+    try:
+        db.session.add(WhatsAppEnvio(
+            email_log_id=email_log_id, numero_nf=str(numero_nf or "")[:60], tipo=tipo, template=template[:80] or None,
+            destino=str(resultado.get("destino") or "")[:20] or None, destino_real=destino_real[:20] or None,
+            modo_teste=modo_teste, status=status,
+            motivo=str(resultado.get("motivo") or resultado.get("erro") or "")[:500] or None,
+            provider_id=str(resultado.get("provider_id") or "")[:120] or None))
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - o registro nao derruba o aviso
+        db.session.rollback()
+        app.logger.warning("WhatsApp: falha ao registrar o envio da NF %s", numero_nf, exc_info=True)
+    return resultado
 
 def _montar_corpo_html_lembrete_coleta_fob(
         *,
@@ -1476,28 +1432,20 @@ def enviar_aviso_coleta_fob(
         _send_async(app, msg, smtp_server, smtp_port, sender, password, log.id)
         db.session.refresh(log)
 
+    # WhatsApp so' no aviso de COLETA (FOB/FCA): na entrega por nos (DAP/CIF)
+    # o usuario nao pediu WhatsApp (11/12/2026).
     if aviso_pronto:
-        wa_texto = _montar_texto_whatsapp_aviso_pronto(
-            numero_nf=nota.numero,
-            nome_cliente=nome_cliente or nota.dest_nome,
-            qtde_volumes=int(qtde_volumes or 0),
-            peso=float(peso or 0),
-            modalidade=modalidade_upper,
-        )
+        wa_resultado = {"sucesso": False, "ignorado": True, "motivo": "WhatsApp só no aviso de coleta (FOB)."}
     else:
-        wa_texto = _montar_texto_whatsapp_aviso_fob(
+        wa_resultado = _enviar_whatsapp_fob(
+            telefone_real=telefone_real,
+            tipo="aviso_coleta",
+            parametros=[nome_cliente or nota.dest_nome or "Cliente", nota.numero, int(qtde_volumes or 0),
+                        _fmt_num_ptbr(float(peso or 0)), endereco, horario],
+            contexto=f"{modalidade_upper} aviso NF {nota.numero}",
             numero_nf=nota.numero,
-            nome_cliente=nome_cliente or nota.dest_nome,
-            qtde_volumes=int(qtde_volumes or 0),
-            peso=float(peso or 0),
-            horario_atendimento=horario,
-            endereco_retirada=endereco,
+            email_log_id=log.id,
         )
-    wa_resultado = _enviar_whatsapp_fob(
-        telefone_real=telefone_real,
-        texto=wa_texto,
-        contexto=f"{modalidade_upper} aviso NF {nota.numero}",
-    )
 
     return {
         "sucesso": bool(log.status == "Enviado") if not envio_assincrono else True,
@@ -1637,14 +1585,13 @@ def enviar_lembrete_coleta_fob(
         _send_async(app, msg, smtp_server, smtp_port, sender, password, log.id)
         db.session.refresh(log)
 
-    wa_texto = _montar_texto_whatsapp_lembrete_fob(
-        numero_nf=nota.numero,
-        nome_cliente=nome_cliente or nota.dest_nome,
-    )
     wa_resultado = _enviar_whatsapp_fob(
         telefone_real=telefone_real,
-        texto=wa_texto,
+        tipo="lembrete_coleta",
+        parametros=[nome_cliente or nota.dest_nome or "Cliente", nota.numero],
         contexto=f"FOB lembrete NF {nota.numero}",
+        numero_nf=nota.numero,
+        email_log_id=log.id,
     )
 
     return {
@@ -1805,16 +1752,9 @@ def enviar_aviso_saida_entrega_dap(
         _send_async(app, msg, smtp_server, smtp_port, sender, password, log.id)
         db.session.refresh(log)
 
-    wa_texto = _montar_texto_whatsapp_saiu_entrega_dap(
-        numero_nf=nota.numero,
-        nome_cliente=nome_cliente or nota.dest_nome,
-        data_saida=data_saida,
-    )
-    wa_resultado = _enviar_whatsapp_fob(
-        telefone_real=telefone_real,
-        texto=wa_texto,
-        contexto=f"DAP saida entrega NF {nota.numero}",
-    )
+    # Saida para entrega (DAP): sem WhatsApp - o usuario escolheu so' os
+    # avisos de coleta FOB (11/12/2026).
+    wa_resultado = {"sucesso": False, "ignorado": True, "motivo": "WhatsApp só no aviso e no lembrete de coleta (FOB)."}
 
     return {
         "sucesso": bool(log.status == "Enviado") if not envio_assincrono else True,
