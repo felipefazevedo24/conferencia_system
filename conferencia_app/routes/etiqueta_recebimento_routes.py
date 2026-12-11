@@ -57,13 +57,14 @@ def recebimento_itens():
     if not itens:
         return jsonify({"error": "Nota não encontrada."}), 404
     oss = svc.os_das_ocs(itens)
+    cadastro = svc.descricoes_do_cadastro(itens)
     saida = []
     for i in itens:
         codigo = str(i.codigo_grv or i.codigo or "").strip()
         ocs = list(dict.fromkeys(svc.re.findall(r"\d+", str(i.pedido_compra or ""))))
         saida.append({
             "id": i.id, "codigo": codigo, "sem_codigo_grv": not str(i.codigo_grv or "").strip(),
-            "descricao": i.descricao or "", "quantidade": i.qtd_real, "unidade": i.unidade_comercial or "",
+            "descricao": svc.descricao_etiqueta(i, cadastro), "quantidade": i.qtd_real, "unidade": i.unidade_comercial or "",
             "oc": " / ".join(ocs),
             "os": " / ".join(dict.fromkeys(n for oc in ocs for n in oss.get((oc, svc._norm(codigo)), []))),
         })

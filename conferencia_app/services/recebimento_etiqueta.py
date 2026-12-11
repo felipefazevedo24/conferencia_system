@@ -307,6 +307,25 @@ def os_das_ocs(itens) -> dict[tuple[str, str], list[str]]:
     return saida
 
 
+def descricoes_do_cadastro(itens) -> dict[str, str]:
+    """Código do GRV sem pontuação -> nome no cadastro de materiais. A
+    etiqueta usa a descrição do cadastro, não a do XML (texto do fornecedor).
+    Uma consulta por código com a SQL que a bridge já conhece: SQL nova só
+    funcionaria depois de atualizar a VM da bridge."""
+    saida: dict[str, str] = {}
+    for chave in dict.fromkeys(_norm(i.codigo_grv) for i in itens if str(i.codigo_grv or "").strip()):
+        linha = (_grv("SQL_ETIQUETA_PRODUTO", {"codigo": chave}) or [None])[0]
+        nome = str((linha or {}).get("nome") or "").strip()
+        if nome:
+            saida[chave] = nome
+    return saida
+
+
+def descricao_etiqueta(item, cadastro: dict[str, str]) -> str:
+    """Sem código do GRV ou com o GRV fora, sai a do XML: a etiqueta não deixa de sair."""
+    return cadastro.get(_norm(item.codigo_grv)) or str(item.descricao or "")
+
+
 def etiquetas_recebimento(pedido: list[dict]) -> list[Etiqueta]:
     """`pedido`: [{id, copias, quantidade?}] - um item da NF por linha."""
     from ..models import ItemNota
@@ -318,6 +337,7 @@ def etiquetas_recebimento(pedido: list[dict]) -> list[Etiqueta]:
     if len(itens) != len(set(ids)):
         raise ValueError("Item da nota não encontrado. Recarregue a tela.")
     oss = os_das_ocs(itens.values())
+    cadastro = descricoes_do_cadastro(itens.values())
     etiquetas = []
     for p in pedido:
         item = itens[int(p["id"])]
@@ -328,7 +348,7 @@ def etiquetas_recebimento(pedido: list[dict]) -> list[Etiqueta]:
         ocs = re.findall(r"\d+", str(item.pedido_compra or ""))
         os_item = [n for oc in ocs for n in oss.get((oc, _norm(codigo)), [])]
         et = Etiqueta(
-            codigo=codigo, descricao=str(item.descricao or ""), quantidade=quantidade_br(qtde),
+            codigo=codigo, descricao=descricao_etiqueta(item, cadastro), quantidade=quantidade_br(qtde),
             unidade=str(item.unidade_comercial or "").strip(), nf=str(item.numero_nota or "").strip(),
             oc=" / ".join(dict.fromkeys(ocs)), os=" / ".join(dict.fromkeys(os_item)),
         )

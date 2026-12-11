@@ -150,6 +150,8 @@
         const codigo = $('end-label-code').value.trim();
         if (!codigo || codigo === ultimoCodigo) return;
         ultimoCodigo = codigo;
+        // Código novo: a descrição do código anterior não pode ir junto se este não for achado.
+        $('end-label-desc').value = '';
         aviso('Buscando no GRV...');
         try {
             const resp = await fetch(`/api/etiquetas/avulsa/produto?codigo=${encodeURIComponent(codigo)}`);
