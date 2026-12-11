@@ -360,6 +360,20 @@
             <div><b><i class="fas fa-stopwatch"></i> Modo Preparação</b><small id="ig-config-info"></small></div>
             <button type="button" class="ig-switch" id="ig-switch-prep" role="switch" aria-checked="false" aria-label="Modo Preparação"></button>
         </div></div>
+        <div class="eui-card hidden" id="ig-treino-card"><div class="eui-card__body">
+            <div class="ig-card-head">
+                <h3><i class="fas fa-graduation-cap"></i> Treinamento dos conferentes</h3>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <small id="ig-treino-info" style="color:var(--eui-muted);"></small>
+                    <button type="button" class="ig-switch" id="ig-switch-treino" role="switch" aria-checked="false" aria-label="Exigir treinamento para contar"></button>
+                </div>
+            </div>
+            <div class="ig-scroll" style="max-height:40vh;"><table class="ig-table cartoes">
+                <thead><tr><th>Conferente</th><th>Situação</th><th>Quando</th><th>Quiz</th><th></th></tr></thead>
+                <tbody id="ig-treino-tbody"></tbody>
+            </table></div>
+            <p style="margin:8px 0 0;font-size:11.5px;color:var(--eui-muted);">A trilha "Contar no inventário geral" é feita com a Bia, num inventário de treino que não grava nada. Com a exigência ligada, quem não tem o treinamento não conta no inventário real. <a href="/logistica/inventario-geral?treino=1&amp;trilha=inventario-geral-contar">Ver a trilha</a></p>
+        </div></div>
         <div class="eui-card"><div class="eui-card__body">
             <div class="ig-card-head"><h3><i class="fas fa-clock-rotate-left"></i> Inventários</h3></div>
             <div class="ig-scroll"><table class="ig-table cartoes">
@@ -786,8 +800,10 @@
 {% block extra_js %}
 <script>
 (function () {
-    const PODE_GESTAO = {{ pode_gestao | tojson }};
-    const PODE_CONTAR = {{ pode_contar | tojson }};
+    // Modo treino (trilha da Bia): so' a aba Contar, com dados ficticios.
+    const TREINO = new URLSearchParams(location.search).has("treino");
+    const PODE_GESTAO = !TREINO && {{ pode_gestao | tojson }};
+    const PODE_CONTAR = TREINO || {{ pode_contar | tojson }};
     const H5_URL = {{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode.min.js') | tojson }};
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -803,9 +819,10 @@
     let aba = PODE_GESTAO ? "gestao" : "contar", filtroStatus = "";
     // Numero do inventario que o operador informou na aba Contar (fica na aba do navegador).
     let numeroContagem = "";
-    try { numeroContagem = sessionStorage.getItem("ig-numero-contagem") || ""; } catch (_) { /* sem storage */ }
+    try { numeroContagem = TREINO ? "" : sessionStorage.getItem("ig-numero-contagem") || ""; } catch (_) { /* sem storage */ }
     function guardarNumero(n) {
         numeroContagem = n || "";
+        if (TREINO) return;
         try { if (numeroContagem) sessionStorage.setItem("ig-numero-contagem", numeroContagem); else sessionStorage.removeItem("ig-numero-contagem"); } catch (_) { /* sem storage */ }
     }
     let produto = null;  // item lido, conferido no servidor
@@ -818,7 +835,78 @@
         // No galpao a pessoa olha pra prateleira, nao pra tela: um toque = salvou, dois = erro.
         if (navigator.vibrate && aba === "contar") { try { navigator.vibrate(tipo === "error" ? [90, 70, 90] : 60); } catch (_) { /* bloqueado */ } }
     }
+
+    // ── Modo treino (trilha da Bia): inventario e locais ficticios, nada
+    // vai ao servidor. As rotas da contagem por local sao imitadas aqui.
+    const TR = {
+        inv: { id: -1, numero: "TREINO-01", descricao: "Treinamento", status: "Em contagem", por_local: true, preparacao: false,
+               aberto_em: "", aberto_por: "Bia" },
+        produtos: {
+            "9-99-00001": { codigo_interno: "9-99-00001", descricao: "PARAFUSO SEXTAVADO M8 (TREINO)", unidade: "PC", com_lote: false },
+            "9-99-00002": { codigo_interno: "9-99-00002", descricao: "CHAPA AÇO 1/4 POL (TREINO)", unidade: "KG", com_lote: true },
+        },
+        tarefas: [
+            { id: 1, local: "AL-TR-01-01", status: "Distribuído", etapa: "Contagem", leituras: [] },
+            { id: 2, local: "AL-TR-01-02", status: "Distribuído", etapa: "Contagem", leituras: [] },
+        ],
+        seq: 0,
+    };
+    async function treinoApi(url, opts) {
+        await new Promise((ok) => setTimeout(ok, 120));
+        const metodo = (opts && opts.method) || "GET";
+        const corpo = opts && opts.body ? JSON.parse(opts.body) : {};
+        const u = new URL(url, location.origin), p = u.pathname;
+        const erro = (m) => { throw new Error(m); };
+        const agora = () => new Date().toLocaleString("pt-BR").replace(",", "");
+        if (p === "/api/inventario-geral") return { inventario: TR.inv, gestao: false };
+        if (p === "/api/inventario-geral/contagem") {
+            return { inventario: { id: -1, status: "Em contagem" }, por_local: true, dirigidos: [], minhas: [], minha_lista: [],
+                     meus_locais: TR.tarefas.filter((t) => t.status !== "Contado").map((t) => ({ id: t.id, local: t.local, status: t.status,
+                         etapa: t.etapa, n_leituras: t.leituras.length, leituras: t.status === "Em contagem" ? [...t.leituras].reverse() : [] })) };
+        }
+        if (p === "/api/inventario-geral/conferir-numero") {
+            const n = (u.searchParams.get("numero") || "").trim().toUpperCase();
+            if (!["TREINO-01", "TREINO", "01", "1"].includes(n)) erro(`O inventário ${n || "(vazio)"} não está aberto para contagem. No treino, use TREINO-01.`);
+            return { id: -1, numero: "TREINO-01" };
+        }
+        if (p === "/api/inventario-geral/produto") {
+            const prod = TR.produtos[(u.searchParams.get("codigo") || "").trim().toUpperCase()];
+            if (!prod) erro("Item não encontrado entre os produtos do ERP.");
+            return prod;
+        }
+        let m = p.match(/^\/api\/inventario-geral\/locais\/tarefas\/(\d+)\/(iniciar|finalizar|leituras)$/);
+        if (m) {
+            const t = TR.tarefas.find((x) => x.id === Number(m[1]));
+            if (!t) erro("Local não encontrado.");
+            if (m[2] === "iniciar") { if (t.status === "Distribuído") t.status = "Em contagem"; return { message: `Local ${t.local} em contagem: leia tudo o que está nele.` }; }
+            if (t.status !== "Em contagem") erro(`O local ${t.local} não está em contagem.`);
+            if (m[2] === "finalizar") { t.status = "Contado"; return { message: `Local ${t.local} finalizado.` }; }
+            const prod = TR.produtos[String(corpo.codigo || "").trim().toUpperCase()];
+            if (!prod) erro("Item não encontrado entre os produtos do ERP (código errado, inativo ou fora do depósito).");
+            const pedidos = corpo.lotes && corpo.lotes.length ? corpo.lotes : [{ lote: corpo.lote, quantidade: corpo.quantidade }];
+            const novas = pedidos.map((x) => {
+                const qtd = Number(String(x.quantidade || "").replace(",", "."));
+                if (!(qtd > 0)) erro("Informe a quantidade que você está vendo no local (maior que zero).");
+                const lote = String(x.lote || "").trim();
+                if (prod.com_lote && !lote) erro("Este item é controlado por lote - informe o lote.");
+                return { id: ++TR.seq, codigo_interno: prod.codigo_interno, descricao: prod.descricao, unidade: prod.unidade,
+                         lote: prod.com_lote ? lote.toUpperCase() : null, quantidade: qtd, lido_em: agora() };
+            });
+            t.leituras.push(...novas);
+            return { message: novas.length === 1 ? "Leitura registrada." : `${novas.length} leituras registradas.`, leituras: novas, local: t.local };
+        }
+        m = p.match(/^\/api\/inventario-geral\/locais\/leituras\/(\d+)$/);
+        if (m && metodo === "DELETE") {
+            const t = TR.tarefas.find((x) => x.leituras.some((l) => l.id === Number(m[1])));
+            if (!t || t.status !== "Em contagem") erro("O local já foi finalizado - a leitura não pode mais ser excluída.");
+            t.leituras = t.leituras.filter((l) => l.id !== Number(m[1]));
+            return { message: "Leitura excluída." };
+        }
+        return {};
+    }
+
     async function api(url, opts) {
+        if (TREINO) return treinoApi(url, opts);
         let r;
         try { r = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {})); } catch (_) {
             const erro = new Error("Sem conexão. Tente de novo.");
@@ -855,6 +943,7 @@
             const tarefas = [];
             if (PODE_CONTAR && estado.inventario) tarefas.push(carregarContagem());
             if (aba === "gestao" && PODE_GESTAO) tarefas.push(api("/api/inventario-geral/historico").then((d) => { historico = d.inventarios; }));
+            if (aba === "gestao" && PODE_GESTAO) tarefas.push(api(`/api/bia/trilhas/${TRILHA_CONTAR}/equipe`).then((d) => { treinoEquipe = d; }).catch(() => { treinoEquipe = null; }));
             if (aba === "resultado" && abas.resultado) tarefas.push(carregarItens());
             if (aba === "distribuicao" && abas.distribuicao) tarefas.push(carregarDistribuicao());
             if (aba === "locais" && abas.locais) tarefas.push(carregarLocais());
@@ -902,7 +991,13 @@
         } else if (inv && inv.status !== "Em contagem") {
             $("ig-avisos").innerHTML = `<div class="ig-aviso"><i class="fas fa-lock"></i> Inventário <b>${esc(inv.status)}</b>${inv.finalizado_por ? ` por ${esc(inv.finalizado_por)} em ${esc(inv.finalizado_em || "—")}` : ""} — não aceita mais contagem.</div>`;
         }
-        if (aba === "gestao" && abas.gestao) desenharGestao();
+        if (TREINO) {
+            $("ig-avisos").innerHTML = '<div class="ig-aviso"><i class="fas fa-graduation-cap"></i> <b>MODO TREINO</b> — inventário e locais fictícios: nada é gravado. <a href="/logistica/inventario-geral">Sair do treino</a></div>';
+        } else if (aba === "contar" && contagem && contagem.treino_pendente) {
+            const t = contagem.treino_pendente;
+            $("ig-avisos").innerHTML = `<div class="ig-aviso"><i class="fas fa-graduation-cap"></i> ${esc(t.mensagem)} <a class="eui-btn eui-btn--primary eui-btn--sm" href="${esc(t.link)}">Fazer o treinamento</a></div>`;
+        }
+        if (aba === "gestao" && abas.gestao) { desenharGestao(); desenharTreino(); }
         if (aba === "resultado" && abas.resultado) desenharResultado();
         if (aba === "contar" && abas.contar) desenharContar();
         if (aba === "locais" && abas.locais) desenharLocais();
@@ -1483,6 +1578,46 @@
         try {
             const r = await api("/api/inventario-geral/modo-preparacao", { method: "PUT", body: JSON.stringify({ ligado: ligar }) });
             toast(r.message, "success");
+            await carregar();
+        } catch (e) { toast(e.message, "error"); }
+    }
+
+    // ── Treinamento dos conferentes (trilha da Bia) ─────────────────────
+    const TRILHA_CONTAR = "inventario-geral-contar";
+    let treinoEquipe = null;
+    const ST_TREINO = { "Treinado": "confere", "Dispensado": "confere", "Pendente": "pendente", "Tentou, não passou no quiz": "aguarda" };
+    function desenharTreino() {
+        $("ig-treino-card").classList.toggle("hidden", !treinoEquipe);
+        if (!treinoEquipe) return;
+        const d = treinoEquipe, pend = d.pessoas.filter((p) => !["Treinado", "Dispensado"].includes(p.situacao)).length;
+        $("ig-switch-treino").setAttribute("aria-checked", d.exigida ? "true" : "false");
+        $("ig-treino-info").textContent = (d.exigida ? "Exigido para contar" : "Não exigido") + ` · ${pend} pendente(s)`;
+        $("ig-treino-tbody").innerHTML = d.pessoas.map((p) => `<tr>
+            <td><b>${esc(p.usuario)}</b></td>
+            <td><span class="ig-st ${ST_TREINO[p.situacao] || "pendente"}">${esc(p.situacao)}</span>${p.motivo ? `<br><small style="color:var(--eui-muted);">${esc(p.por || "")}: ${esc(p.motivo)}</small>` : ""}</td>
+            <td>${esc(p.em || "—")}</td><td>${p.acertos ? `${esc(p.acertos)} <small>(${p.tentativas} tentativa(s))</small>` : "—"}</td>
+            <td>${["Treinado", "Dispensado"].includes(p.situacao) ? "" : `<button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-treino-dispensar="${esc(p.usuario)}">Registrar como treinado</button>`}</td></tr>`).join("")
+            || '<tr><td colspan="5" class="ig-vazio">Ninguém com acesso à contagem.</td></tr>';
+    }
+    async function trocarExigenciaTreino() {
+        const ligar = !(treinoEquipe && treinoEquipe.exigida);
+        const pend = treinoEquipe ? treinoEquipe.pessoas.filter((p) => !["Treinado", "Dispensado"].includes(p.situacao)).length : 0;
+        const ok = await dialogo({ titulo: ligar ? "Exigir treinamento para contar" : "Deixar de exigir o treinamento", botao: ligar ? "Exigir" : "Deixar de exigir",
+            texto: ligar ? `Quem não fez a trilha com a Bia (ou não foi registrado como treinado) não conta no inventário real.${pend ? `<br><br><b>${inteiro(pend)}</b> pessoa(s) ainda estão pendentes — registre como treinado quem já conta hoje.` : ""}`
+                : "Qualquer conferente volta a poder contar, com ou sem treinamento." });
+        if (!ok) return;
+        try {
+            toast((await api(`/api/bia/trilhas/${TRILHA_CONTAR}/exigir`, { method: "PUT", body: JSON.stringify({ ligado: ligar }) })).message, "success");
+            await carregar();
+        } catch (e) { toast(e.message, "error"); }
+    }
+    async function dispensarTreino(usuario) {
+        const motivo = await dialogo({ titulo: `Registrar ${esc(usuario)} como treinado`, botao: "Registrar",
+            texto: "Para quem já conta hoje e não precisa fazer a trilha. Fica registrado quem registrou e por quê.",
+            campo: "Motivo *", obrigatorio: true });
+        if (motivo === null) return;
+        try {
+            toast((await api(`/api/bia/trilhas/${TRILHA_CONTAR}/dispensar`, { method: "POST", body: JSON.stringify({ usuario, motivo }) })).message, "success");
             await carregar();
         } catch (e) { toast(e.message, "error"); }
     }
@@ -2191,6 +2326,9 @@
             return;
         }
         if (e.target.closest("#ig-switch-prep")) { trocarModoPreparacao(); return; }
+        if (e.target.closest("#ig-switch-treino")) { trocarExigenciaTreino(); return; }
+        const dispensa = e.target.closest("[data-treino-dispensar]");
+        if (dispensa) { dispensarTreino(dispensa.dataset.treinoDispensar); return; }
         const prepAba = e.target.closest("[data-prep-aba]");
         if (prepAba) { prepDetalhe = prepAba.dataset.prepAba; desenharPreparacao(); return; }
         if (e.target.closest("#ig-limpar")) {

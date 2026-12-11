@@ -3661,6 +3661,41 @@ class BiaMensagem(db.Model):
     created_at = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
 
 
+class BiaTrilhaRegistro(db.Model):
+    """Treinamento numa trilha da Bia (11/12/2026): cada tentativa do quiz no
+    fim da trilha vira uma linha (historico). tipo "dispensa" = a gestao
+    registrou como treinado quem ja' trabalhava antes da exigencia, com o
+    motivo. Treinado = tem linha aprovada. Regras em bia_trilha_service."""
+
+    __tablename__ = "bia_trilha_registro"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), nullable=False, index=True)
+    trilha = db.Column(db.String(60), nullable=False, index=True)
+    versao = db.Column(db.Integer, nullable=False, default=1)
+    tipo = db.Column(db.String(20), nullable=False, default="concluida")  # concluida | dispensa
+    acertos = db.Column(db.Integer)
+    total = db.Column(db.Integer)
+    aprovado = db.Column(db.Boolean, nullable=False, default=False)
+    motivo = db.Column(db.String(300))
+    registrado_por = db.Column(db.String(100))
+    registrado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
+
+
+class BiaTrilhaExigencia(db.Model):
+    """Chave da gestao: ligada, quem nao fez a trilha nao opera a tela que
+    ela libera (ex.: contar no inventario geral). Desligada por padrao pra
+    nao travar no deploy quem ja' trabalha."""
+
+    __tablename__ = "bia_trilha_exigencia"
+
+    id = db.Column(db.Integer, primary_key=True)
+    trilha = db.Column(db.String(60), nullable=False, unique=True)
+    ligado = db.Column(db.Boolean, nullable=False, default=False)
+    atualizado_por = db.Column(db.String(100))
+    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class BiaMensagemLeitura(db.Model):
     """Marca que um usuario ja recebeu/leu uma BiaMensagem (para nao reentregar).
     Uma linha por (mensagem, usuario)."""

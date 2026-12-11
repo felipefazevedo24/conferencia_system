@@ -14,6 +14,7 @@ from ..services import expedicao_romaneio_bia_service as romaneio_bia_svc
 from ..services import bia_mensagem_service as bia_mensagem_svc
 from ..services import bia_cadastro_service as bia_cadastro_svc
 from ..services import bia_estoque_service as bia_estoque_svc
+from ..services import bia_trilha_service as bia_trilha_svc
 from ..services.estoque_minimo_lote_service import PERMISSION as PERMISSION_MINIMO_LOTE
 
 
@@ -106,6 +107,14 @@ def perguntar():
             acao = None
         if acao is not None:
             return jsonify(acao)
+    # Pedido de treinamento ("me treina no inventario geral"): botao da trilha.
+    try:
+        treino = bia_trilha_svc.interpretar(pergunta)
+    except Exception:
+        current_app.logger.warning("Bia trilha: falha ao interpretar.", exc_info=True)
+        treino = None
+    if treino is not None:
+        return jsonify(treino)
     historico = payload.get("historico")
     return jsonify(svc.responder(pergunta, historico))
 

@@ -32,6 +32,15 @@ PERM_CONTAGEM = "PAGE_INVENTARIO_GERAL_CONTAGEM"
 PERM_GESTAO = "PAGE_INVENTARIO_GERAL_GESTAO"
 
 
+# Trilha da Bia que libera a contagem (exigida so' se a gestao ligar).
+TRILHA_CONTAGEM = "inventario-geral-contar"
+
+
+def bloqueio_treino() -> dict | None:
+    from .bia_trilha_routes import bloqueio
+    return bloqueio(TRILHA_CONTAGEM)
+
+
 def _usuario() -> str:
     return session.get("username", "desconhecido")
 
@@ -165,7 +174,8 @@ def api_contagem():
         # Por local: so' os locais dele - nenhuma lista de item.
         from .inventario_geral_local_routes import meus_locais
         return jsonify({"inventario": {"id": inv.id, "status": inv.status}, "por_local": True, "dirigidos": [],
-                        "minhas": [], "minha_lista": [], "meus_locais": meus_locais(inv, _usuario())})
+                        "minhas": [], "minha_lista": [], "meus_locais": meus_locais(inv, _usuario()),
+                        "treino_pendente": bloqueio_treino()})
     dirigidos, pode = [], svc.pode_contar_2a_vez(inv, _usuario())
     for i in svc.dirigidos(inv):
         etapa = "3ª contagem" if i.status == Item.STATUS_AGUARDA_3A else "Recontagem"
@@ -178,7 +188,7 @@ def api_contagem():
                "unidade": l.item.unidade, "lote": l.item.lote} for l in svc.minhas_leituras(inv, _usuario())]
     minha_lista = svc.minha_lista(inv, _usuario())
     return jsonify({"inventario": {"id": inv.id, "status": inv.status}, "dirigidos": dirigidos, "minhas": minhas,
-                    "minha_lista": minha_lista})
+                    "minha_lista": minha_lista, "treino_pendente": bloqueio_treino()})
 
 
 @inventario_geral_bp.route("/api/inventario-geral/conferir-numero", methods=["GET"])
@@ -245,6 +255,9 @@ def api_registrar_leitura():
                                  "Confira o número com a gestão do inventário."}), 409
     if svc_local.por_local(inv):
         return jsonify({"error": "Neste inventário a contagem é por local: inicie um local em Meus locais."}), 409
+    treino = bloqueio_treino()
+    if treino:
+        return jsonify({"error": treino["mensagem"], "treino": treino}), 403
     try:
         if payload.get("lotes"):
             leituras = svc.registrar_leituras(inv, payload.get("local"), payload.get("codigo"), payload.get("lotes"),

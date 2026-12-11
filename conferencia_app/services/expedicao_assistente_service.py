@@ -907,6 +907,19 @@ _LLM_SYSTEM = (
 )
 
 
+# Supervisora operacional geral (11/12/2026): conhecimento de todos os
+# modulos por busca e o radar de pendencias, os dois filtrados pela permissao.
+_LLM_SUPERVISORA = (
+    "\n\nVOCÊ É TAMBÉM A SUPERVISORA OPERACIONAL GERAL: acompanha inventário e estoque, compras, "
+    "comex, produção/intralog, expedição e recebimento. Quando perguntarem como está a operação, "
+    "o que está atrasado ou parado, ou o que priorizar, use o RADAR DA OPERAÇÃO e os DADOS ATUAIS: "
+    "aponte primeiro o que está atrasado ou parado há mais tempo, com os números e códigos reais, e "
+    "diga em qual tela resolver. O radar só traz os módulos que a pessoa acessa — se um módulo não "
+    "aparece, não fale dele nem invente números. Para dúvidas de procedimento, use os trechos da "
+    "BASE DE CONHECIMENTO; se não houver trecho sobre o assunto, diga que não tem essa informação."
+)
+
+
 def _recebimento_contexto() -> list[str]:
     """Bloco de contexto AO VIVO do RECEBIMENTO (entrada de notas fiscais).
 
@@ -1308,42 +1321,9 @@ def _contexto_llm() -> str:
 from pathlib import Path as _Path
 
 _BASE_DIR = _Path(__file__).resolve().parent.parent.parent
-_KB_VERSIONADA = _BASE_DIR / "conferencia_app" / "data" / "bia_conhecimento.md"
 _KB_APRENDIDA = _BASE_DIR / "instance" / "bia_conhecimento_extra.md"
-_KB_LIMITE_CHARS = 24000  # protege o consumo de tokens
-
-_kb_cache: dict = {"texto": None, "mtimes": None}
-
-
-def _kb_mtimes() -> tuple:
-    def _m(p: _Path) -> float:
-        try:
-            return p.stat().st_mtime
-        except OSError:
-            return 0.0
-    return (_m(_KB_VERSIONADA), _m(_KB_APRENDIDA))
-
-
-def _carregar_conhecimento() -> str:
-    """Lê a base versionada + a aprendida (com cache por data de modificação)."""
-    mtimes = _kb_mtimes()
-    if _kb_cache["texto"] is not None and _kb_cache["mtimes"] == mtimes:
-        return _kb_cache["texto"]
-    partes = []
-    for path in (_KB_VERSIONADA, _KB_APRENDIDA):
-        try:
-            if path.exists():
-                partes.append(path.read_text(encoding="utf-8").strip())
-        except OSError:
-            pass
-    texto = "\n\n".join(p for p in partes if p)
-    if len(texto) > _KB_LIMITE_CHARS:
-        # mantém o começo (base) e o final (aprendizados mais recentes)
-        metade = _KB_LIMITE_CHARS // 2
-        texto = texto[:metade] + "\n\n[...]\n\n" + texto[-metade:]
-    _kb_cache["texto"] = texto
-    _kb_cache["mtimes"] = mtimes
-    return texto
+# A base (geral + um .md por modulo + o aprendido) e' lida e buscada em
+# services/bia_conhecimento_service.py: so' os trechos da pergunta vao ao LLM.
 
 
 def registrar_aprendizado(texto: str, autor: str = "") -> bool:
@@ -1363,7 +1343,6 @@ def registrar_aprendizado(texto: str, autor: str = "") -> bool:
             carimbo = agora_br().strftime("%d/%m/%Y %H:%M")
             assinatura = f" (por {autor})" if autor else ""
             fh.write(f"- [{carimbo}{assinatura}] {fato}\n")
-        _kb_cache["texto"] = None  # invalida o cache
         return True
     except OSError as exc:
         try:
@@ -1419,14 +1398,21 @@ def _responder_llm(pergunta: str, historico=None) -> str | None:
         contexto = _contexto_llm()
     except Exception:
         contexto = "(sem dados no momento)"
-    conhecimento = ""
+    from . import bia_conhecimento_service, bia_radar_service
+    conhecimento = radar = ""
     try:
-        conhecimento = _carregar_conhecimento()
+        conhecimento = bia_conhecimento_service.contexto(pergunta, historico)
     except Exception:
         conhecimento = ""
-    sistema = _LLM_SYSTEM
+    try:
+        radar = bia_radar_service.radar(pergunta)
+    except Exception:
+        radar = ""
+    sistema = _LLM_SYSTEM + _LLM_SUPERVISORA
     if conhecimento:
-        sistema += "\n\nBASE DE CONHECIMENTO DO SISTEMA:\n" + conhecimento
+        sistema += "\n\nBASE DE CONHECIMENTO DO SISTEMA (trechos ligados à pergunta):\n" + conhecimento
+    if radar:
+        sistema += "\n\nRADAR DA OPERAÇÃO (outros módulos, números reais do Sync):\n" + radar
     sistema += "\n\nDADOS ATUAIS DO SISTEMA (expedição + recebimento):\n" + contexto
     mensagens = [{"role": "system", "content": sistema}]
     mensagens.extend(_historico_llm(historico))
