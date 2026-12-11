@@ -3139,7 +3139,7 @@ async function cbCarregar() {
 async function cbHtmlAbast() {
   const lista = await cbGet('/api/frota/abastecimentos');
   if (!lista.length) return '<div class="vt-empty">Nenhum abastecimento. Importe os XMLs das NFC-e do posto.</div>';
-  return `<table class="erp-table"><thead><tr><th>Data</th><th>Veículo</th><th>NFC-e</th><th>Km</th><th>Litros</th><th>R$/L</th><th>Total</th><th>Km/L</th><th>NF-e</th><th></th></tr></thead><tbody>${lista.map((a) => `<tr>
+  return `<table class="erp-table"><thead><tr><th>Data</th><th>Veículo</th><th>Nota</th><th>Km</th><th>Litros</th><th>R$/L</th><th>Total</th><th>Km/L</th><th>NF-e</th><th></th></tr></thead><tbody>${lista.map((a) => `<tr>
     <td>${formatDateTime(a.data)}</td>
     <td>${a.veiculo_label || '-'}</td>
     <td>${a.numero_nfce ? `<a href="/api/frota/abastecimentos/${a.id}/xml" title="Baixar XML">${a.numero_nfce}</a>` : '-'}</td>
@@ -3186,9 +3186,9 @@ async function cbHtmlNfe() {
   const faturas = d.faturas || [];
   const aguardando = d.aguardando_nfe || [];
   const tabFaturas = faturas.length
-    ? `<table class="erp-table"><thead><tr><th>Emissão</th><th>NF-e</th><th>NFC-e lançadas</th><th>Total NF-e</th><th>Soma NFC-e</th><th>Diferença</th><th>Situação</th><th></th></tr></thead><tbody>${faturas.map((f) => `<tr>
+    ? `<table class="erp-table"><thead><tr><th>Emissão</th><th>NF-e / período</th><th>Notas lançadas</th><th>Total NF-e</th><th>Soma notas</th><th>Diferença</th><th>Situação</th><th></th></tr></thead><tbody>${faturas.map((f) => `<tr>
         <td>${cbData(f.emitida_em)}</td>
-        <td>${f.numero}</td>
+        <td>${f.periodo ? `<i class="fas fa-calendar-week"></i> ${rtEsc(f.numero)}` : f.numero}</td>
         <td>${f.qtd_lancadas} / ${f.qtd_nfce}</td>
         <td><strong>${cbMoeda(f.valor_total)}</strong></td>
         <td>${cbMoeda(f.soma_nfce)}</td>
@@ -3204,12 +3204,35 @@ async function cbHtmlNfe() {
       </tr>`).join('')}</tbody></table>`
     : '<div class="vt-mini" style="padding:0 16px 16px;">Nenhuma.</div>';
   const mesAtual = new Date().toISOString().slice(0, 7);
-  const exportar = `<div style="display:flex; gap:8px; align-items:center; justify-content:flex-end; padding:0 16px 12px;">
+  // Sugere a semana passada (segunda a domingo) para o fechamento por período.
+  const hoje = new Date();
+  const seg = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7) - 7);
+  const dom = new Date(seg.getFullYear(), seg.getMonth(), seg.getDate() + 6);
+  const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const exportar = `<div style="display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:wrap; padding:0 16px 12px;">
+      <span class="vt-mini" title="Desde 11/12/2026 o posto emite NF-e por abastecimento, sem NF-e semanal">Fechar período</span>
+      <input type="date" id="cbPerIni" class="eui-input" style="width:auto;" value="${iso(seg)}">
+      <input type="date" id="cbPerFim" class="eui-input" style="width:auto;" value="${iso(dom)}">
+      <button class="eui-btn eui-btn--ghost" onclick="cbCriarPeriodo(this)"><i class="fas fa-calendar-plus"></i> Criar</button>
+      <span style="width:16px;"></span>
       <span class="vt-mini">Rateio do mês (só NF-e fechadas)</span>
       <input type="month" id="cbMes" class="eui-input" style="width:auto;" value="${mesAtual}">
       <button class="eui-btn eui-btn--ghost" onclick="cbExcelMes()"><i class="fas fa-file-excel"></i> Excel do mês</button>
     </div>`;
-  return `${exportar}${tabFaturas}<div style="padding:16px 16px 6px;"><strong>NFC-e aguardando NF-e</strong> <span class="vt-mini">(${aguardando.length})</span></div>${tabAguardando}`;
+  return `${exportar}${tabFaturas}<div style="padding:16px 16px 6px;"><strong>Aguardando NF-e semanal ou fechamento</strong> <span class="vt-mini">(${aguardando.length})</span></div>${tabAguardando}`;
+}
+
+async function cbCriarPeriodo(btn) {
+  btn.disabled = true;
+  const r = await fetch('/api/frota/faturas/periodo', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inicio: document.getElementById('cbPerIni').value, fim: document.getElementById('cbPerFim').value }),
+  });
+  const d = await r.json().catch(() => ({}));
+  btn.disabled = false;
+  if (!r.ok) { showToast(d.msg || 'Não foi possível criar.', 'error'); return; }
+  await cbCarregar();
+  cbAbrirNfe(d.id);
 }
 
 function cbExcelMes() {
@@ -3263,16 +3286,17 @@ async function cbAbrirNfe(id) {
   try { d = await cbGet(`/api/frota/faturas/${id}`); } catch (e) { showToast(e.message, 'error'); return; }
   const f = d.fatura;
   const r = d.rateio;
-  document.getElementById('cbNfeTitulo').textContent = `NF-e ${f.numero} · ${cbData(f.emitida_em)}`;
+  document.getElementById('cbNfeTitulo').textContent = f.periodo ? `Fechamento ${f.numero}` : `NF-e ${f.numero} · ${cbData(f.emitida_em)}`;
   document.getElementById('cbNfeBody').innerHTML = `
     <div style="display:flex; gap:22px; flex-wrap:wrap;">
+      ${f.periodo ? `<div><span class="vt-mini">Total das NF-e</span><br><strong>${cbMoeda(f.soma_nfce)}</strong></div>` : `
       <div><span class="vt-mini">Total NF-e</span><br><strong>${cbMoeda(f.valor_total)}</strong></div>
       <div><span class="vt-mini">Soma NFC-e</span><br><strong>${cbMoeda(f.soma_nfce)}</strong></div>
-      <div><span class="vt-mini">Diferença</span><br><strong style="${cbCorDif(f.diferenca)}">${cbMoeda(f.diferenca)}</strong></div>
+      <div><span class="vt-mini">Diferença</span><br><strong style="${cbCorDif(f.diferenca)}">${cbMoeda(f.diferenca)}</strong></div>`}
       <div><span class="vt-mini">Situação</span><br>${cbBadgeNfe(f)}</div>
     </div>
-    ${f.fechada ? `<div class="vt-mini"><i class="fas fa-lock"></i> Fechada por ${f.fechada_por || '-'} em ${formatDateTime(f.fechada_em)}. Rateio e NFC-e congelados.</div>` : ''}
-    <table class="erp-table"><thead><tr><th>NFC-e</th><th>Data</th><th>Veículo</th><th>Litros</th><th>Valor</th><th></th></tr></thead><tbody>${d.notas.map((n) => `<tr>
+    ${f.fechada ? `<div class="vt-mini"><i class="fas fa-lock"></i> Fechada por ${f.fechada_por || '-'} em ${formatDateTime(f.fechada_em)}. Rateio e notas congelados.</div>` : ''}
+    <table class="erp-table"><thead><tr><th>${f.periodo ? 'NF-e' : 'NFC-e'}</th><th>Data</th><th>Veículo</th><th>Litros</th><th>Valor</th><th></th></tr></thead><tbody>${d.notas.map((n) => `<tr>
       <td>${n.numero} <span class="vt-mini">série ${n.serie}</span></td>
       <td>${n.lancada ? formatDateTime(n.data) : '-'}</td>
       <td>${n.outra_compra ? `${rtEsc(n.veiculo_label)} · <strong>${rtEsc(n.departamento || 'sem departamento')}</strong>` : (n.veiculo_label || '-')}</td>
@@ -3284,14 +3308,14 @@ async function cbAbrirNfe(id) {
     ${(r.avisos || []).map((a) => `<div class="vt-mini" style="color:var(--eui-warning, #b45309);"><i class="fas fa-triangle-exclamation"></i> ${a}</div>`).join('')}
     <table class="erp-table"><thead><tr><th>Departamento</th><th>Km</th><th>%</th><th>Valor</th></tr></thead><tbody>${r.departamentos.length ? r.departamentos.map((x) => `<tr>
       <td>${x.departamento}</td><td>${cbNum(x.km, 1)}</td><td>${cbNum(x.pct, 1)}%</td><td><strong>${cbMoeda(x.valor)}</strong></td>
-    </tr>`).join('') : '<tr><td colspan="4" class="vt-empty">Nenhuma NFC-e lançada para ratear.</td></tr>'}</tbody></table>`;
+    </tr>`).join('') : '<tr><td colspan="4" class="vt-empty">Nenhuma nota lançada para ratear.</td></tr>'}</tbody></table>`;
   document.getElementById('cbNfeFoot').innerHTML = `
     ${f.fechada
       ? `<button class="eui-btn eui-btn--ghost" onclick="cbReabrir(${f.id}, this)"><i class="fas fa-lock-open"></i> Reabrir</button>`
-      : `<button class="eui-btn eui-btn--ghost" onclick="cbExcluir('/api/frota/faturas/${f.id}', this, 'modalCbNfe')"><i class="fas fa-trash"></i> Excluir NF-e</button>`}
-    <a class="eui-btn eui-btn--ghost" href="/api/frota/faturas/${f.id}/xml"><i class="fas fa-download"></i> XML</a>
+      : `<button class="eui-btn eui-btn--ghost" onclick="cbExcluir('/api/frota/faturas/${f.id}', this, 'modalCbNfe')"><i class="fas fa-trash"></i> Excluir</button>`}
+    ${f.periodo ? '' : `<a class="eui-btn eui-btn--ghost" href="/api/frota/faturas/${f.id}/xml"><i class="fas fa-download"></i> XML</a>`}
     <a class="eui-btn eui-btn--ghost" href="/api/frota/faturas/${f.id}/rateio.xlsx"><i class="fas fa-file-excel"></i> Excel</a>
-    ${f.fechada ? '' : `<button class="eui-btn eui-btn--primary" onclick="cbAcaoNfe(${f.id}, 'fechar')"><i class="fas fa-lock"></i> Fechar NF-e</button>`}
+    ${f.fechada ? '' : `<button class="eui-btn eui-btn--primary" onclick="cbAcaoNfe(${f.id}, 'fechar')"><i class="fas fa-lock"></i> Fechar</button>`}
     <button class="eui-btn eui-btn--ghost" onclick="closeModal('modalCbNfe')">Sair</button>`;
   openModal('modalCbNfe');
 }

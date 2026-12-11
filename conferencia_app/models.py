@@ -1605,6 +1605,12 @@ class FrotaFaturaCombustivel(db.Model):
     fechada_em = db.Column(db.DateTime, index=True)
     fechada_por = db.Column(db.String(100))
     fechamento_json = db.Column(db.Text)
+    # Desde 11/12/2026 (reforma tributária) o posto emite uma NF-e por
+    # abastecimento, sem NF-e semanal. O fechamento vira um período escolhido
+    # no Sync: sem XML, chave "PERIODO...", e as notas são as NF-e de
+    # abastecimento emitidas no período (calculadas enquanto aberto).
+    periodo_inicio = db.Column(db.Date)
+    periodo_fim = db.Column(db.Date)
 
 
 class FrotaCompraPosto(db.Model):

@@ -1373,6 +1373,11 @@ def initialize_database(app: Flask) -> None:
             app.logger.exception("Bootstrap: falha ao criar inventario_ciclico_distribuicao.endereco")
 
         try:
+            _ensure_frota_fatura_periodo_columns()
+        except Exception:
+            app.logger.exception("Bootstrap: falha ao criar frota_fatura_combustivel.periodo_*")
+
+        try:
             _ensure_estoque_planejamento_parametro_columns()
         except Exception:
             app.logger.exception("Bootstrap: falha ao criar colunas novas de estoque_planejamento_parametro")
@@ -2189,6 +2194,20 @@ def _ensure_inventario_ciclico_conferente2_column() -> None:
     try:
         conn.execute(db.text("ALTER TABLE inventario_ciclico_item ADD COLUMN conferente2 VARCHAR(80)"))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def _ensure_frota_fatura_periodo_columns() -> None:
+    if not _has_table("frota_fatura_combustivel"):
+        return
+    cols = _get_column_names("frota_fatura_combustivel")
+    conn = db.engine.connect()
+    try:
+        for column_name in ("periodo_inicio", "periodo_fim"):
+            if column_name not in cols:
+                conn.execute(db.text(f"ALTER TABLE frota_fatura_combustivel ADD COLUMN {column_name} DATE"))
+                conn.commit()
     finally:
         conn.close()
 

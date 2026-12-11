@@ -4,6 +4,12 @@ Fluxo do posto (validado com XMLs reais de 11/2026): durante a semana cada
 abastecimento gera uma NFC-e (modelo 65) com PLACA, KM e OPERADOR nas
 informações complementares; na segunda o posto emite uma NF-e (modelo 55,
 CFOP 5929) que lista no NFref as chaves de todas as NFC-e que está faturando.
+
+Desde 11/12/2026 (reforma tributária) o posto não emite mais NFC-e: cada
+abastecimento sai numa NF-e (modelo 55, CFOP 5656), com as mesmas PLACA/KM/
+OPERADOR e sem NFref (NF-e 4242). Ela é tratada como a NFC-e era, e o
+fechamento/rateio passa a ser por um período escolhido no Sync. As NFC-e
+antigas continuam sendo fechadas pela NF-e 5929 do posto, como antes.
 """
 from __future__ import annotations
 
@@ -126,6 +132,7 @@ def ler_xml(conteudo: bytes) -> dict:
             ),
             "litros": _float(_txt(prod, "nfe:qCom")),
             "valor_unitario": _float(_txt(prod, "nfe:vUnCom")),
+            "cfop": _txt(prod, "nfe:CFOP"),
         })
 
     info = _txt(inf, "nfe:infAdic/nfe:infCpl")
@@ -172,24 +179,29 @@ def _fmt_moeda(valor: float) -> str:
 
 
 # ----------------------------------------------------------------------------- importação
+def _rotulo(d: dict) -> str:
+    return "NF-e" if d["modelo"] == "55" else "NFC-e"
+
+
 def _importar_nfce(d: dict, conteudo: bytes, usuario: str) -> str:
-    numero = d["numero"]
+    """Nota de um abastecimento: NFC-e (até 10/12/2026) ou NF-e 5656."""
+    numero = f"{_rotulo(d)} {d['numero']}"
     if (FrotaAbastecimento.query.filter_by(chave_nfce=d["chave"]).first()
             or FrotaCompraPosto.query.filter_by(chave_nfce=d["chave"]).first()):
-        raise ValueError(f"NFC-e {numero} já foi lançada.")
+        raise ValueError(f"{numero} já foi lançada.")
     combustiveis = [i for i in d["itens"] if i["combustivel"]]
     if not combustiveis:
         return _importar_outra_compra(d, conteudo, usuario)
     if not d["placa"]:
-        raise ValueError(f"NFC-e {numero} sem placa nas informações complementares.")
+        raise ValueError(f"{numero} sem placa nas informações complementares.")
     veiculo = _veiculo_por_placa(d["placa"])
     if d["placa"].startswith(PREFIXO_PLACA_GALAO) and (not veiculo or d["km"] is None):
         litros = sum(i["litros"] for i in combustiveis)
         return _importar_outra_compra(d, conteudo, usuario, galao=f"{_tipo_combustivel(combustiveis[0])} {litros:g} L".replace(".", ","))
     if not veiculo:
-        raise ValueError(f"Placa {d['placa']} (NFC-e {numero}) não está cadastrada em nenhum veículo.")
+        raise ValueError(f"Placa {d['placa']} ({numero}) não está cadastrada em nenhum veículo.")
     if d["km"] is None:
-        raise ValueError(f"NFC-e {numero} sem KM nas informações complementares.")
+        raise ValueError(f"{numero} sem KM nas informações complementares.")
     litros = round(sum(i["litros"] for i in combustiveis), 3)
     db.session.add(FrotaAbastecimento(
         veiculo_id=veiculo.id,
@@ -203,12 +215,12 @@ def _importar_nfce(d: dict, conteudo: bytes, usuario: str) -> str:
         tanque_cheio=True,
         criado_por=usuario,
         chave_nfce=d["chave"],
-        numero_nfce=numero[:20],
+        numero_nfce=d["numero"][:20],
         placa_nota=d["placa"][:12],
         operador=d["operador"][:120] or None,
         xml_nfce=conteudo,
     ))
-    return f"NFC-e {numero} · {d['placa']} · {_fmt_moeda(d['valor_total'])}"
+    return f"{numero} · {d['placa']} · {_fmt_moeda(d['valor_total'])}"
 
 
 def _importar_outra_compra(d: dict, conteudo: bytes, usuario: str, galao: str = "") -> str:
@@ -229,7 +241,7 @@ def _importar_outra_compra(d: dict, conteudo: bytes, usuario: str, galao: str = 
         xml_nfce=conteudo,
         criado_por=usuario,
     ))
-    return f"NFC-e {numero} · outra compra ({descricao[:60]}) · {_fmt_moeda(d['valor_total'])} · defina o departamento"
+    return f"{_rotulo(d)} {numero} · outra compra ({descricao[:60]}) · {_fmt_moeda(d['valor_total'])} · defina o departamento"
 
 
 def _importar_fatura(d: dict, conteudo: bytes, usuario: str) -> str:
@@ -258,6 +270,12 @@ def _importar_fatura(d: dict, conteudo: bytes, usuario: str) -> str:
     return msg
 
 
+def _eh_fatura_semanal(d: dict) -> bool:
+    """NF-e 5929 que fatura NFC-e. Qualquer outra NF-e do posto é de um
+    abastecimento (ou outra compra), como a NFC-e era."""
+    return bool(d["referencias"]) or any(i["cfop"] in ("5929", "6929") for i in d["itens"])
+
+
 def importar_xmls(arquivos: list[tuple[str, bytes]], usuario: str) -> list[dict]:
     """Importa NFC-e e NF-e misturadas; cada arquivo dá certo ou errado sozinho."""
     resultados = []
@@ -271,8 +289,10 @@ def importar_xmls(arquivos: list[tuple[str, bytes]], usuario: str) -> list[dict]
                 raise ValueError("Arquivo repetido neste envio.")
             if d["modelo"] == "65":
                 msg = _importar_nfce(d, conteudo, usuario)
-            elif d["modelo"] == "55":
+            elif d["modelo"] == "55" and _eh_fatura_semanal(d):
                 msg = _importar_fatura(d, conteudo, usuario)
+            elif d["modelo"] == "55":
+                msg = _importar_nfce(d, conteudo, usuario)
             else:
                 raise ValueError(f"Modelo de nota {d['modelo'] or '?'} não suportado.")
             vistos.add(d["chave"])
@@ -284,10 +304,36 @@ def importar_xmls(arquivos: list[tuple[str, bytes]], usuario: str) -> list[dict]
 
 
 # ----------------------------------------------------------------------------- conferência
+def _chaves_do_periodo(inicio, fim) -> list[str]:
+    """NF-e de abastecimento/outra compra emitidas no período (modelo 55 na
+    chave: as NFC-e antigas ficam com a NF-e semanal do posto)."""
+    de = datetime.combine(inicio, time.min)
+    ate = datetime.combine(fim, time.min) + timedelta(days=1)
+    chaves = []
+    for modelo in (FrotaAbastecimento, FrotaCompraPosto):
+        chaves += [
+            c for (c,) in db.session.query(modelo.chave_nfce).filter(
+                modelo.chave_nfce.isnot(None),
+                func.substr(modelo.chave_nfce, 21, 2) == "55",
+                modelo.data >= de,
+                modelo.data < ate,
+            ).order_by(modelo.data).all()
+        ]
+    return chaves
+
+
+def chaves_da_fatura(fatura: FrotaFaturaCombustivel) -> list[str]:
+    # Período aberto: calculado na hora, para a nota lançada atrasada entrar
+    # sozinha. Fechado: o que foi gravado ao fechar.
+    if fatura.periodo_inicio and not fatura.fechada_em:
+        return _chaves_do_periodo(fatura.periodo_inicio, fatura.periodo_fim)
+    return json.loads(fatura.chaves_referenciadas or "[]")
+
+
 def chaves_faturadas() -> dict[str, FrotaFaturaCombustivel]:
     mapa = {}
     for fatura in FrotaFaturaCombustivel.query.all():
-        for chave in json.loads(fatura.chaves_referenciadas or "[]"):
+        for chave in chaves_da_fatura(fatura):
             mapa[chave] = fatura
     return mapa
 
@@ -303,7 +349,7 @@ def _veiculo_label(v: AgendamentoVeiculo | None) -> str:
 
 
 def conferir_fatura(fatura: FrotaFaturaCombustivel) -> dict:
-    refs = json.loads(fatura.chaves_referenciadas or "[]")
+    refs = chaves_da_fatura(fatura)
     lancadas = (
         {a.chave_nfce: a for a in FrotaAbastecimento.query.filter(FrotaAbastecimento.chave_nfce.in_(refs)).all()}
         if refs else {}
@@ -347,7 +393,8 @@ def conferir_fatura(fatura: FrotaFaturaCombustivel) -> dict:
             "valor": a.valor_total if a else None,
         })
     soma = round(sum(n["valor"] or 0 for n in notas if n["lancada"]), 2)
-    diferenca = round((fatura.valor_total or 0) - soma, 2)
+    # Período não tem nota do posto com total: o valor é a própria soma.
+    diferenca = 0.0 if fatura.periodo_inicio else round((fatura.valor_total or 0) - soma, 2)
     faltando = sum(1 for n in notas if not n["lancada"])
     return {
         "notas": notas,
@@ -372,13 +419,14 @@ def fatura_dict(fatura: FrotaFaturaCombustivel, conferencia: dict | None = None)
         "fechada": bool(fechamento),
         "fechada_em": fatura.fechada_em.isoformat() if fatura.fechada_em else None,
         "fechada_por": fatura.fechada_por,
+        "periodo": bool(fatura.periodo_inicio),
         "id": fatura.id,
         "chave": fatura.chave,
         "numero": fatura.numero,
         "serie": fatura.serie,
         "emitida_em": fatura.emitida_em.isoformat() if fatura.emitida_em else None,
         "emitente_nome": fatura.emitente_nome,
-        "valor_total": fatura.valor_total,
+        "valor_total": conferencia["soma_nfce"] if fatura.periodo_inicio else fatura.valor_total,
         "litros_total": fatura.litros_total,
         "qtd_nfce": len(conferencia["notas"]),
         "qtd_lancadas": len(conferencia["notas"]) - conferencia["faltando"],
@@ -424,7 +472,11 @@ def alertas_abastecimentos() -> dict[int, dict]:
 
 # ----------------------------------------------------------------------------- rateio
 def periodo_da_fatura(fatura: FrotaFaturaCombustivel) -> tuple[datetime, datetime]:
-    """Os 7 dias antes da emissão: a NF-e de segunda fatura a semana anterior."""
+    """Os 7 dias antes da emissão: a NF-e de segunda fatura a semana anterior.
+    Fechamento por período: o próprio período."""
+    if fatura.periodo_inicio:
+        return (datetime.combine(fatura.periodo_inicio, time.min),
+                datetime.combine(fatura.periodo_fim, time.min) + timedelta(days=1))
     fim = datetime.combine(fatura.emitida_em.date(), time.min)
     return fim - timedelta(days=7), fim
 
@@ -576,6 +628,12 @@ def fechar_fatura(fatura: FrotaFaturaCombustivel, usuario: str) -> None:
         raise ValueError(
             f"Defina o departamento de {conferencia['sem_departamento']} NFC-e de outra compra antes de fechar."
         )
+    if fatura.periodo_inicio:
+        if not conferencia["notas"]:
+            raise ValueError("Nenhuma NF-e de abastecimento no período.")
+        fatura.chaves_referenciadas = json.dumps([n["chave"] for n in conferencia["notas"]])
+        fatura.valor_total = conferencia["soma_nfce"]
+        fatura.litros_total = round(sum(n["litros"] or 0 for n in conferencia["notas"]), 3)
     fatura.fechamento_json = json.dumps(
         {"conferencia": conferencia, "rateio": ratear_fatura(fatura, conferencia)},
         ensure_ascii=False,
@@ -583,6 +641,39 @@ def fechar_fatura(fatura: FrotaFaturaCombustivel, usuario: str) -> None:
     fatura.fechada_em = agora_br()
     fatura.fechada_por = usuario
     db.session.commit()
+
+
+def criar_fechamento_periodo(inicio, fim, usuario: str) -> FrotaFaturaCombustivel:
+    """Fechamento das NF-e de abastecimento (pós-reforma) de um período."""
+    if not inicio or not fim:
+        raise ValueError("Informe o início e o fim do período.")
+    if fim < inicio:
+        raise ValueError("O fim do período é antes do início.")
+    conflito = FrotaFaturaCombustivel.query.filter(
+        FrotaFaturaCombustivel.periodo_inicio.isnot(None),
+        FrotaFaturaCombustivel.periodo_inicio <= fim,
+        FrotaFaturaCombustivel.periodo_fim >= inicio,
+    ).first()
+    if conflito:
+        raise ValueError(f"Já existe o fechamento {conflito.numero}, que cobre parte desse período.")
+    chaves = _chaves_do_periodo(inicio, fim)
+    if not chaves:
+        raise ValueError("Nenhuma NF-e de abastecimento importada nesse período.")
+    fatura = FrotaFaturaCombustivel(
+        chave=f"PERIODO{inicio:%Y%m%d}{fim:%Y%m%d}",
+        numero=f"{inicio:%d/%m} a {fim:%d/%m/%y}",
+        emitida_em=datetime.combine(fim, time.min),
+        emitente_nome="Fechamento por período",
+        valor_total=0,
+        litros_total=0,
+        chaves_referenciadas="[]",
+        periodo_inicio=inicio,
+        periodo_fim=fim,
+        criado_por=usuario,
+    )
+    db.session.add(fatura)
+    db.session.commit()
+    return fatura
 
 
 def reabrir_fatura(fatura: FrotaFaturaCombustivel) -> None:
@@ -624,7 +715,7 @@ def compras_dict() -> list[dict]:
 def definir_departamento_compra(compra: FrotaCompraPosto, departamento, usuario: str) -> None:
     fechada = fatura_fechada_da_nfce(compra.chave_nfce)
     if fechada:
-        raise ValueError(f"NFC-e da NF-e {fechada.numero}, que está fechada. Reabra a NF-e antes.")
+        raise ValueError(f"Nota já fechada em {fechada.numero}. Reabra antes.")
     departamento = departamento_service.normalizar(departamento)
     if departamento not in departamento_service.nomes_ativos():
         raise ValueError("Escolha um departamento da lista.")
@@ -676,7 +767,7 @@ def excel_fatura(fatura: FrotaFaturaCombustivel) -> tuple[BytesIO, str]:
         else "Aberta (prévia: pode mudar até fechar)"
     )
     cabecalho = [
-        ("NF-e", f"{f['numero']} (série {f['serie']})"),
+        ("Período", f["numero"]) if f["periodo"] else ("NF-e", f"{f['numero']} (série {f['serie']})"),
         ("Emissão", fatura.emitida_em.strftime("%d/%m/%Y")),
         ("Posto", f["emitente_nome"]),
         ("Viagens consideradas", f"{r['periodo']['inicio'][:10]} a {r['periodo']['fim']}"),

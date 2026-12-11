@@ -589,7 +589,7 @@ def excluir_abastecimento(aid: int):
         return jsonify({"sucesso": False, "msg": "Não encontrado."}), 404
     fechada = combustivel_svc.fatura_fechada_da_nfce(a.chave_nfce)
     if fechada:
-        return jsonify({"sucesso": False, "msg": f"NFC-e da NF-e {fechada.numero}, que está fechada. Reabra a NF-e antes."}), 400
+        return jsonify({"sucesso": False, "msg": f"Nota já fechada em {fechada.numero}. Reabra antes."}), 400
     db.session.delete(a)
     db.session.commit()
     return jsonify({"sucesso": True})
@@ -644,7 +644,7 @@ def excluir_compra_posto(cid: int):
         return jsonify({"sucesso": False, "msg": "Não encontrada."}), 404
     fechada = combustivel_svc.fatura_fechada_da_nfce(compra.chave_nfce)
     if fechada:
-        return jsonify({"sucesso": False, "msg": f"NFC-e da NF-e {fechada.numero}, que está fechada. Reabra a NF-e antes."}), 400
+        return jsonify({"sucesso": False, "msg": f"Nota já fechada em {fechada.numero}. Reabra antes."}), 400
     db.session.delete(compra)
     db.session.commit()
     return jsonify({"sucesso": True})
@@ -685,6 +685,22 @@ def listar_faturas():
         "faturas": [combustivel_svc.fatura_dict(f) for f in faturas],
         "aguardando_nfe": aguardando,
     })
+
+
+@frota_bp.route("/faturas/periodo", methods=["POST"])
+@permission_required(PERM)
+def criar_fechamento_periodo():
+    p = request.get_json(silent=True) or {}
+    try:
+        inicio = date.fromisoformat(str(p.get("inicio") or "")[:10]) if p.get("inicio") else None
+        fim = date.fromisoformat(str(p.get("fim") or "")[:10]) if p.get("fim") else None
+    except ValueError:
+        return jsonify({"sucesso": False, "msg": "Data inválida."}), 400
+    try:
+        fatura = combustivel_svc.criar_fechamento_periodo(inicio, fim, _user())
+    except ValueError as exc:
+        return jsonify({"sucesso": False, "msg": str(exc)}), 400
+    return jsonify({"sucesso": True, "id": fatura.id})
 
 
 @frota_bp.route("/faturas/<int:fid>", methods=["GET"])
