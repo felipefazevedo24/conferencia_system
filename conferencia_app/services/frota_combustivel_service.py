@@ -276,6 +276,49 @@ def _eh_fatura_semanal(d: dict) -> bool:
     return bool(d["referencias"]) or any(i["cfop"] in ("5929", "6929") for i in d["itens"])
 
 
+# Status do Documento de Entrada que ainda não chegaram no lançamento: a
+# NF-e do posto pula Auditor e conferência logística.
+STATUS_ANTES_DO_LANCAMENTO = ("AguardandoLiberacao", "Pendente")
+
+
+def _enviar_documento_entrada(chave: str, conteudo: bytes, usuario: str) -> str:
+    """Põe a NF-e do posto no Documento de Entrada pronta para lançar
+    (Concluído, sem conferência logística, XML aprovado). No ERP ela entra sem
+    pedido de compra (CFOP 1653); ao lançar, o fluxo de sempre grava o
+    lançamento e manifesta o destinatário. Se a NF-e já estava lá (veio pela
+    SEFAZ ou upload), só é adiantada se ainda não chegou no lançamento.
+    Nunca derruba a importação do combustível."""
+    try:
+        from .xml_service import process_xml_and_store
+        from ..models import ItemNota
+
+        process_xml_and_store(conteudo, usuario, status_inicial="Concluído")
+        itens = ItemNota.query.filter_by(chave_acesso=chave, tipo_documento="NFE").all()
+        if not itens:
+            return " · não entrou no Documento de Entrada"
+        if any(str(i.auditor_decisao or "").strip().lower() in ("xml recusado", "recusado") for i in itens):
+            return " · recusada no Documento de Entrada, não foi para lançamento"
+        agora = agora_br()
+        for item in itens:
+            if item.status not in STATUS_ANTES_DO_LANCAMENTO and item.status != "Concluído":
+                continue
+            if item.status in STATUS_ANTES_DO_LANCAMENTO:
+                item.status = "Concluído"
+            if not item.usuario_conferencia:
+                item.usuario_conferencia = usuario
+                item.inicio_conferencia = item.fim_conferencia = agora
+            item.sem_conferencia_logistica = True
+            item.auditor_status = "SemInconsistencia"
+            item.auditor_decisao = "XML Aprovado"
+        if all(i.status == "Concluído" for i in itens):
+            return " · pronta para lançar no Documento de Entrada"
+        return f" · já estava no Documento de Entrada ({itens[0].status})"
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Combustível: falha ao enviar NF-e %s ao Documento de Entrada", chave)
+        return " · não entrou no Documento de Entrada (erro)"
+
+
 def importar_xmls(arquivos: list[tuple[str, bytes]], usuario: str) -> list[dict]:
     """Importa NFC-e e NF-e misturadas; cada arquivo dá certo ou errado sozinho."""
     resultados = []
@@ -295,6 +338,8 @@ def importar_xmls(arquivos: list[tuple[str, bytes]], usuario: str) -> list[dict]
                 msg = _importar_nfce(d, conteudo, usuario)
             else:
                 raise ValueError(f"Modelo de nota {d['modelo'] or '?'} não suportado.")
+            if d["modelo"] == "55":
+                msg += _enviar_documento_entrada(d["chave"], conteudo, usuario)
             vistos.add(d["chave"])
             resultados.append({"arquivo": nome, "ok": True, "msg": msg})
         except ValueError as exc:
