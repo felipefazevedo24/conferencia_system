@@ -1,0 +1,110 @@
+{
+  "slug": "expedicao-conferir",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Conferir uma ordem na expedição",
+  "resumo": "Como o conferente abre a ordem de faturamento, conta cada item às cegas, informa pesos e volumes, lida com o bloqueio por divergência e finaliza — numa base de treino, sem gravar nada de verdade.",
+  "palavras": ["expedicao", "conferencia de expedicao", "conferir ordem", "ordem de faturamento", "expedir", "volumes"],
+  "permissoes": ["PAGE_EXPEDICAO_CONF_CEGA"],
+  "gestao_permissao": "PAGE_EXPEDICAO_CONF_CEGA",
+  "pagina": "/expedicao/conferencia-cega",
+  "pagina_real": "/expedicao/conferencia-cega",
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na conferência de expedição. Você está numa base de TREINO: a ordem, o cliente e os itens são de mentira e nada vai para o sistema real.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#fat-tbody",
+      "titulo": "A fila de ordens",
+      "texto": "Aqui ficam as ordens de faturamento a conferir antes de faturar. No treino há a ordem #990001 do CLIENTE TREINO S/A, pendente de conferência.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "[data-kebab=\"990001\"]",
+      "titulo": "Ações da ordem",
+      "texto": "Toque nos três pontinhos da ordem #990001 para ver o que dá para fazer com ela.",
+      "avanca": {"tipo": "visivel", "seletor": "#fat-acoes-menu button[data-act=\"conferir\"]"}
+    },
+    {
+      "alvo": "#fat-acoes-menu button[data-act=\"conferir\"]",
+      "titulo": "Conferir",
+      "texto": "Toque em Conferir.",
+      "avanca": {"tipo": "visivel", "seletor": "#fat-conf-itens input[data-qtd]"}
+    },
+    {
+      "alvo": "#fat-conf-itens",
+      "titulo": "Conferência cega",
+      "texto": "Aparecem os itens da ordem, com o código e a OS, mas NÃO a quantidade a faturar: você conta o que está separado para sair e digita.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#fat-conf-itens input[data-qtd=\"1\"]",
+      "titulo": "Conte o primeiro item",
+      "texto": "Conte os suportes de fixação separados. No treino há 3: digite 3.",
+      "avanca": {"tipo": "valor", "seletor": "#fat-conf-itens input[data-qtd=\"1\"]", "igual": "3"}
+    },
+    {
+      "alvo": "#fat-conf-itens input[data-qtd=\"2\"]",
+      "titulo": "Conte o segundo item",
+      "texto": "Agora o painel elétrico. Vamos simular um erro de contagem: digite 2.",
+      "avanca": {"tipo": "valor", "seletor": "#fat-conf-itens input[data-qtd=\"2\"]", "igual": "2"}
+    },
+    {
+      "alvo": "#fat-card-header-form",
+      "titulo": "Pesos e volumes",
+      "texto": "Preencha os dados da embalagem que vão para a nota: peso líquido (ex.: 40 kg), peso bruto (ex.: 46 kg), quantidade de volumes (ex.: 2) e espécie (ex.: CAIXA). Os quatro são obrigatórios.",
+      "avanca": {"tipo": "valor", "seletor": "#fat-h-especie"}
+    },
+    {
+      "alvo": "#fat-btn-finalizar-conf",
+      "titulo": "Finalizar",
+      "texto": "Toque em Finalizar conferência.",
+      "avanca": {"tipo": "visivel", "seletor": "#fat-conf-itens .js-bloqueio"}
+    },
+    {
+      "alvo": "#fat-conf-itens .ce-conf-item.divergente",
+      "titulo": "Bloqueado por divergência",
+      "texto": "A expedição não deixa finalizar com divergência: o item destacado não bate com a ordem. Cada tentativa fica registrada no histórico da ordem. Reconte o painel: na verdade há só 1. Digite 1.",
+      "avanca": {"tipo": "valor", "seletor": "#fat-conf-itens input[data-qtd=\"2\"]", "igual": "1"}
+    },
+    {
+      "alvo": "#fat-btn-finalizar-conf",
+      "titulo": "Finalize de novo",
+      "texto": "Toque em Finalizar conferência outra vez.",
+      "avanca": {"tipo": "visivel", "seletor": "#fat-view-dashboard"}
+    },
+    {
+      "titulo": "Conferência concluída",
+      "texto": "Pronto! A ordem passou para Conferido/Ag. Fat e segue para o faturamento. Depois de faturada, ela vai para o romaneio. Se o material não puder ser contado, fale com a gestão: há saídas de exceção, todas com justificativa. Agora umas perguntas rápidas.",
+      "avanca": {"tipo": "ok"}
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "A tela de conferência da expedição mostra a quantidade a faturar?",
+      "opcoes": ["Sim, é só conferir", "Não: eu conto o que está separado e digito", "Só depois de finalizar"],
+      "certa": 1,
+      "explicacao": "A conferência é cega: você conta o que está separado. Quem compara com a ordem é o sistema."
+    },
+    {
+      "pergunta": "Você finalizou e a tela bloqueou por divergência. O que faz?",
+      "opcoes": ["Reconto o item destacado e digito o que realmente há", "Digito qualquer número até passar", "Saio e deixo para outro"],
+      "certa": 0,
+      "explicacao": "Reconte de verdade. Cada tentativa fica registrada no histórico, então redigitar até passar deixa rastro."
+    },
+    {
+      "pergunta": "O que é obrigatório além da contagem dos itens?",
+      "opcoes": ["Só a contagem", "Peso líquido, peso bruto, quantidade de volumes e espécie", "A foto do cliente"],
+      "certa": 1,
+      "explicacao": "Peso líquido, peso bruto, volumes e espécie vão para a nota fiscal e são obrigatórios."
+    },
+    {
+      "pergunta": "Depois da conferência concluída, para onde vai a ordem?",
+      "opcoes": ["Direto para o caminhão", "Conferido/Ag. Fat: segue para o faturamento e depois para o romaneio", "Volta para a produção"],
+      "certa": 1,
+      "explicacao": "Conferida, a ordem aguarda o faturamento; faturada, entra num romaneio para expedir."
+    }
+  ]
+}

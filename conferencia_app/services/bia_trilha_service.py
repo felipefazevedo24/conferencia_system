@@ -12,7 +12,10 @@ Cada trilha e' um JSON em conferencia_app/data/bia_trilhas/ (versionado):
   equipe e liga a exigencia), pagina (tela em modo treino), pagina_real e
   passos [{alvo (CSS), titulo, texto, avanca}], quiz [{pergunta, opcoes,
   certa, explicacao}]. O "avanca" e' lido por static/js/bia_trilha.js:
-  ok | clique | visivel | sumiu | texto | contagem.
+  ok | clique | visivel | sumiu | texto | contagem | pagina.
+  modo: "tela" (a propria pagina imita o servidor - inventario geral) ou
+  "base" (padrao): as telas reais numa base de treino da pessoa, semeada
+  por services/treino_sementes.py (ver conferencia_app/treino.py).
 O gabarito do quiz nunca vai ao navegador: a correcao e' aqui.
 """
 from __future__ import annotations
@@ -141,8 +144,9 @@ def exigir(slug: str, ligado: bool, por: str) -> None:
 
 def pendente(slug: str, username: str, admin: bool = False) -> dict | None:
     """Bloqueio da tela real: exigencia ligada e a pessoa sem treinamento.
-    Admin nunca fica bloqueado."""
-    if admin or not exigida(slug) or treinado(slug, username):
+    Admin nunca fica bloqueado; no treino tambem nao (e' o treino)."""
+    from .. import treino
+    if admin or treino.ativo() or not exigida(slug) or treinado(slug, username):
         return None
     t = trilha(slug) or {}
     return {"slug": slug, "titulo": t.get("titulo", slug), "link": _link(t),
@@ -151,6 +155,8 @@ def pendente(slug: str, username: str, admin: bool = False) -> dict | None:
 
 
 def _link(t: dict) -> str:
+    if t.get("modo", "base") == "base":
+        return f"/treino/{t['slug']}"
     pagina = t.get("pagina") or "/"
     return f"{pagina}{'&' if '?' in pagina else '?'}trilha={t['slug']}"
 

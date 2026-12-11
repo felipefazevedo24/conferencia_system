@@ -9,12 +9,23 @@
  *   sumiu     o seletor saiu da tela
  *   texto     o seletor contem o texto
  *   contagem  ha' pelo menos N elementos do seletor
+ *   pagina    a pessoa chegou na tela (regex no caminho da URL)
+ *   valor     o campo foi preenchido (ou tem exatamente "igual")
+ * Trilha "base" (modo treino na base de treino, varias telas): o passo fica
+ * guardado na aba do navegador e a trilha continua na tela seguinte,
+ * enquanto o treino estiver ligado (window.SYNC_TREINO).
  * No fim, o quiz: a correcao e o registro do treinamento sao do servidor.
  * Nao depende de nada da tela - serve pra trilha de qualquer modulo.
  */
 (function () {
-    const slug = new URLSearchParams(location.search).get("trilha");
-    if (!slug) return;
+    const GUARDA = "bia-trilha-passo";
+    const daUrl = new URLSearchParams(location.search).get("trilha");
+    let salvo = null;
+    try { salvo = JSON.parse(sessionStorage.getItem(GUARDA) || "null"); } catch (_) { salvo = null; }
+    // Sem ?trilha= na URL: continua a trilha "base" se o treino dela segue ligado.
+    const slug = daUrl || (salvo && window.SYNC_TREINO === salvo.slug ? salvo.slug : null);
+    if (!slug) { try { sessionStorage.removeItem(GUARDA); } catch (_) { /* sem storage */ } return; }
+    const guardar = () => { try { sessionStorage.setItem(GUARDA, JSON.stringify({ slug, passo })); } catch (_) { /* sem storage */ } };
 
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const visivel = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
@@ -49,11 +60,13 @@
     const balao = document.createElement("div"); balao.className = "btr-balao";
     document.body.append(anel, balao);
 
-    function sair() {
+    function sair(destino) {
         clearInterval(timer);
+        try { sessionStorage.removeItem(GUARDA); } catch (_) { /* sem storage */ }
         anel.remove(); balao.remove();
         const q = document.querySelector(".btr-quiz"); if (q) q.remove();
-        location.href = (trilha && trilha.pagina_real) || "/";
+        const base = trilha && trilha.modo !== "tela";
+        location.href = destino || (base ? "/treino/sair" : (trilha && trilha.pagina_real) || "/");
     }
 
     function posicionar(alvo) {
@@ -80,6 +93,12 @@
         if (a.tipo === "sumiu") return !achar(a.seletor);
         if (a.tipo === "texto") { const el = achar(a.seletor); return !!el && el.textContent.toUpperCase().includes(String(a.contem).toUpperCase()); }
         if (a.tipo === "contagem") return document.querySelectorAll(a.seletor).length >= (a.minimo || 1);
+        if (a.tipo === "pagina") return new RegExp(a.caminho).test(location.pathname + location.search);
+        if (a.tipo === "valor") {
+            const el = achar(a.seletor);
+            const v = el ? String(el.value || "").trim() : "";
+            return a.igual != null ? v.replace(",", ".") === String(a.igual) : v !== "";
+        }
         return false;
     }
 
@@ -96,6 +115,7 @@
 
     function irPara(n) {
         passo = n; clicouAlvo = false;
+        guardar();
         if (passo >= trilha.passos.length) { quiz(); return; }
         desenhar();
         tique();
@@ -162,7 +182,9 @@
     fetch(`/api/bia/trilhas/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null)).then((t) => {
         if (!t) { balao.remove(); anel.remove(); return; }
         trilha = t;
-        irPara(0);
+        // Mesma trilha de antes (trocou de tela): continua do passo guardado.
+        // ?trilha= na URL e' o comeco (o botao da Bia); sem ele, a pessoa trocou de tela no meio.
+        irPara(!daUrl && salvo && salvo.slug === slug ? Math.min(salvo.passo, t.passos.length) : 0);
         timer = setInterval(tique, 300);
         addEventListener("resize", tique);
     });

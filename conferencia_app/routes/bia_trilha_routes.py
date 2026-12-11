@@ -1,7 +1,7 @@
 """Trilhas de aprendizado da Bia. Regras em services/bia_trilha_service.py."""
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, redirect, render_template, request, session
 
 from ..auth import is_admin_session, login_required
 from ..services import bia_trilha_service as svc
@@ -48,7 +48,9 @@ def api_concluir(slug):
         r = svc.concluir(slug, _usuario(), (request.get_json(silent=True) or {}).get("respostas"))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    return jsonify({**r, "pagina_real": t.get("pagina_real")})
+    from .. import treino
+    saida = "/treino/sair" if treino.slug_ativo() else t.get("pagina_real")
+    return jsonify({**r, "pagina_real": saida})
 
 
 # ── Gestao: equipe, exigencia e dispensa ───────────────────────────────
@@ -89,6 +91,28 @@ def api_dispensar(slug):
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"message": f"{r.username} registrado como treinado em \"{t['titulo']}\"."})
+
+
+# ── Entrar e sair do treino (base de treino da pessoa) ─────────────────
+@bia_trilha_bp.route("/treino/<slug>", methods=["GET"])
+@login_required
+def treino_iniciar(slug):
+    from .. import treino
+    t = svc.trilha(slug)
+    if not t or not svc.pode_fazer(t) or t.get("modo", "base") != "base":
+        return render_template("acesso_negado.html", user=_usuario()), 404
+    treino.iniciar(slug, _usuario())
+    pagina = t.get("pagina") or "/"
+    return redirect(f"{pagina}{'&' if '?' in pagina else '?'}trilha={slug}")
+
+
+@bia_trilha_bp.route("/treino/sair", methods=["GET"])
+@login_required
+def treino_sair():
+    from .. import treino
+    slug = treino.sair(_usuario())
+    t = svc.trilha(slug) if slug else None
+    return redirect((t or {}).get("pagina_real") or (t or {}).get("pagina") or "/")
 
 
 def bloqueio(slug: str) -> dict | None:

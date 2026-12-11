@@ -185,6 +185,13 @@
     {% endif %}
 </head>
 <body>
+{% if treino_slug %}
+<div id="sync-treino-faixa" style="position:sticky;top:0;z-index:11950;background:#f59e0b;color:#1f1300;font-weight:700;font-size:13px;padding:7px 14px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;">
+    <span><i class="fas fa-graduation-cap"></i> MODO TREINO — {{ treino_titulo }}: dados fictícios, nada vai para o sistema real.</span>
+    <a href="/treino/sair" style="color:#1f1300;text-decoration:underline;">Sair do treino</a>
+</div>
+<script>window.SYNC_TREINO = {{ treino_slug|tojson }};</script>
+{% endif %}
 <div id="wrapper">
     <div id="shell-backdrop"></div>
 

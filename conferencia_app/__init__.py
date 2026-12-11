@@ -181,6 +181,11 @@ def create_app(test_config=None) -> Flask:
 
     register_error_handlers(app)
 
+    # Modo treino das trilhas da Bia: antes dos outros hooks, pra que tudo
+    # no request (inclusive a checagem de manutencao) ja' veja a base certa.
+    from . import treino
+    treino.instalar(app)
+
     @app.before_request
     def before_request_logging():
         g.start_time = time.perf_counter()

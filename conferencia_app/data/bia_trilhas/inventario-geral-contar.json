@@ -1,6 +1,7 @@
 {
   "slug": "inventario-geral-contar",
   "versao": 1,
+  "modo": "tela",
   "titulo": "Contar no inventário geral",
   "resumo": "Como o conferente entra no inventário, começa um local, lê item, lote e quantidade, corrige um erro e finaliza o local — num inventário de treino, sem gravar nada.",
   "palavras": ["inventario geral", "contar", "contagem", "conferente", "local", "inventario"],

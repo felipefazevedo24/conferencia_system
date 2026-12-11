@@ -1,0 +1,110 @@
+{
+  "slug": "recebimento-conferir",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Conferir o recebimento de uma NF",
+  "resumo": "Como o conferente abre a NF que chegou, conta cada item às cegas, valida, trata uma divergência com justificativa e conclui o recebimento — numa base de treino, sem gravar nada de verdade.",
+  "palavras": ["recebimento", "conferencia de recebimento", "conferir nf", "nota fiscal", "receber", "conferencia cega"],
+  "permissoes": ["PAGE_CONFERENCIA"],
+  "gestao_permissao": "PAGE_CONFERENCIA",
+  "pagina": "/conferencia",
+  "pagina_real": "/conferencia",
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na conferência de recebimento. Você está numa base de TREINO: a NF, o fornecedor e os itens são de mentira e nada vai para o sistema real. Pode errar à vontade!",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#notas-tbody",
+      "titulo": "A fila de NF-es",
+      "texto": "Aqui chegam as notas que a portaria importou e que precisam ser conferidas. No treino há a NF 900001 do FORNECEDOR TREINO LTDA.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#notas-tbody button.eui-btn--primary",
+      "titulo": "Abra a NF",
+      "texto": "Toque em Conferir na NF 900001. Enquanto você confere, a NF fica travada no seu nome para ninguém conferir junto.",
+      "avanca": {"tipo": "visivel", "seletor": "#conf-view .qtd-input"}
+    },
+    {
+      "alvo": "#itens-container",
+      "titulo": "Conferência cega",
+      "texto": "A tela mostra os itens, mas NÃO mostra a quantidade da nota: você conta o que chegou de verdade e digita. Quem compara com a NF é o sistema.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": ".qtd-input[data-id=\"1\"]",
+      "titulo": "Conte o primeiro item",
+      "texto": "Conte os parafusos M8 que chegaram. No treino há 10 peças: digite 10.",
+      "avanca": {"tipo": "valor", "seletor": ".qtd-input[data-id=\"1\"]", "igual": "10"}
+    },
+    {
+      "alvo": ".qtd-input[data-id=\"2\"]",
+      "titulo": "Conte o segundo item",
+      "texto": "Agora as arruelas M8. Na caixa do treino você só encontrou 4: digite 4 — é o que você vê, mesmo que a nota diga outra coisa.",
+      "avanca": {"tipo": "valor", "seletor": ".qtd-input[data-id=\"2\"]", "igual": "4"}
+    },
+    {
+      "alvo": "#btn-finalizar",
+      "titulo": "Validar",
+      "texto": "Com todos os itens contados, toque em Validar Conferência. O sistema compara a sua contagem com a NF.",
+      "avanca": {"tipo": "visivel", "seletor": "#modal-resultado"}
+    },
+    {
+      "alvo": "#modal-conteudo",
+      "titulo": "Divergência encontrada",
+      "texto": "O sistema achou diferença nas arruelas. Se achar que contou errado, use Recontar. Se a contagem está certa, registre a pendência com a justificativa — é o que vamos fazer.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#btn-gravar-pendencia",
+      "titulo": "Registrar a pendência",
+      "texto": "Toque no botão para registrar a pendência deste item.",
+      "avanca": {"tipo": "visivel", "seletor": "#modal-motivo"}
+    },
+    {
+      "alvo": "#lista-itens-divergentes select",
+      "titulo": "Motivo",
+      "texto": "Escolha o motivo: aqui veio menos do que a nota — Falta de item. Se quiser, explique na observação (ex.: faltou 1 arruela na caixa).",
+      "avanca": {"tipo": "valor", "seletor": "#lista-itens-divergentes select"}
+    },
+    {
+      "alvo": "#btn-confirmar-motivo",
+      "titulo": "Efetive",
+      "texto": "Toque em Efetivar Registro. A pendência vai para o fiscal/compras tratarem com o fornecedor.",
+      "avanca": {"tipo": "sumiu", "seletor": "#modal-motivo"}
+    },
+    {
+      "titulo": "Recebimento concluído",
+      "texto": "Pronto! O que bateu já segue para o endereçamento, e a pendência fica registrada com o seu motivo. Se aparecer uma janela de instruções ou a pergunta de endereçar agora, você pode fechar: o endereçamento tem trilha própria. Agora umas perguntas rápidas.",
+      "avanca": {"tipo": "ok"}
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "A tela de conferência mostra a quantidade que está na nota?",
+      "opcoes": ["Sim, é só conferir se bate", "Não: a conferência é cega, eu conto e digito o que chegou", "Só para itens caros"],
+      "certa": 1,
+      "explicacao": "A conferência é cega: você conta o que chegou. Quem compara com a NF é o sistema."
+    },
+    {
+      "pergunta": "A nota diz 5 arruelas e você contou 4. O que você digita?",
+      "opcoes": ["5, para não dar divergência", "4, o que eu contei", "Deixo em branco"],
+      "certa": 1,
+      "explicacao": "Sempre o que você contou. A divergência é tratada com a pendência, não escondida."
+    },
+    {
+      "pergunta": "Depois de validar, o sistema mostrou divergência e você tem certeza da sua contagem. O que faz?",
+      "opcoes": ["Registro a pendência com o motivo", "Saio sem salvar", "Recontar até bater"],
+      "certa": 0,
+      "explicacao": "Com a contagem certa, registre a pendência com o motivo: ela vai para quem trata com o fornecedor."
+    },
+    {
+      "pergunta": "Chegou menos do que a nota. Qual motivo da pendência?",
+      "opcoes": ["Sobra de item", "Avaria", "Falta de item"],
+      "certa": 2,
+      "explicacao": "Veio menos que a nota: Falta de item. Sobra é quando vem mais; Avaria, quando chega danificado."
+    }
+  ]
+}
