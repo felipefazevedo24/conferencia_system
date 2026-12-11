@@ -30,6 +30,7 @@ from ..services.expedicao_photo_storage import using_drive, upload_bytes_to_driv
 from .api_routes import _resolver_foto_expedicao, _send_foto_expedicao
 from ..services.nfe_email_service import enviar_aviso_coleta_fob
 from ..tempo import agora_br
+from .bia_trilha_routes import exige_trilha
 
 expedicao_romaneio_bp = Blueprint("expedicao_romaneio", __name__)
 
@@ -812,6 +813,7 @@ def proximo_numero_romaneio() -> str:
 
 @expedicao_romaneio_bp.route("/api/expedicao/romaneio-fat", methods=["POST"])
 @romaneio_operator
+@exige_trilha("expedicao-romaneio")
 def criar_romaneio():
     """Cria o romaneio com suas NFs em uma unica transacao."""
     payload = request.get_json(silent=True) or {}

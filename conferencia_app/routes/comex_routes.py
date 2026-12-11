@@ -26,6 +26,7 @@ from ..services import comex_custo_service, comex_embarque_service, comex_po_pdf
 from ..services.smtp_service import enviar_mensagem_smtp
 from .api_routes import _resolver_foto_expedicao, _send_foto_expedicao
 from ..tempo import agora_br
+from .bia_trilha_routes import exige_trilha
 
 comex_bp = Blueprint("comex", __name__)
 
@@ -685,6 +686,7 @@ def api_estornar(processo_id):
 
 @comex_bp.route("/api/comex/processos/<int:processo_id>/avancar", methods=["POST"])
 @permission_required(PERMISSION)
+@exige_trilha("comex-processos")
 def api_avancar_status(processo_id):
     """"Avançar" - avanço normal (validado) pro próximo módulo, disponível
     pra qualquer operador com acesso ao Comex."""

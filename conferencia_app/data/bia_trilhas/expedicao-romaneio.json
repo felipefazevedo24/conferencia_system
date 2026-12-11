@@ -1,0 +1,145 @@
+{
+  "slug": "expedicao-romaneio",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Montar um romaneio de expedição",
+  "resumo": "Como a expedição junta as NFs faturadas num romaneio, informa frete, veículo e motorista e salva — numa base de treino, sem gravar nada de verdade.",
+  "palavras": [
+    "romaneio",
+    "montar romaneio",
+    "expedir",
+    "carregamento",
+    "transportadora",
+    "motorista"
+  ],
+  "permissoes": [
+    "PAGE_EXPEDICAO_ROMANEIO"
+  ],
+  "gestao_permissao": "PAGE_EXPEDICAO_ROMANEIO",
+  "pagina": "/expedicao/romaneio",
+  "pagina_real": "/expedicao/romaneio",
+  "caminhos": [
+    "^/expedicao/romaneio",
+    "^/api/expedicao/romaneio-fat",
+    "^/api/expedicao/conf-cega"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na montagem de um romaneio. Esta é uma base de TREINO: a NF, o cliente e o veículo são de mentira.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#rom-tbody",
+      "titulo": "Os romaneios",
+      "texto": "Aqui ficam os romaneios: Rascunho (montando), Finalizado (pronto para sair) e Expedido. No treino ainda não há nenhum.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#rom-btn-novo",
+      "titulo": "Novo romaneio",
+      "texto": "Toque em Novo Romaneio.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#rom-modal.open"
+      }
+    },
+    {
+      "alvo": "#rom-nfs-disponiveis-lista",
+      "titulo": "Escolha as NFs",
+      "texto": "Só aparecem NFs faturadas cuja ordem foi conferida, com a foto do cliente e a etiqueta de série resolvidas. Marque a NF 990002.",
+      "avanca": {
+        "tipo": "contagem",
+        "seletor": "#rom-nfs-disponiveis-lista input:checked",
+        "minimo": 1
+      }
+    },
+    {
+      "alvo": "#rom-btn-add-nf",
+      "titulo": "Adicione",
+      "texto": "Toque em adicionar: peso e volumes vêm da conferência da expedição, iguais aos da nota.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#rom-nfs-container",
+        "contem": "990002"
+      }
+    },
+    {
+      "alvo": "#rom-tipo-frete",
+      "titulo": "Frete",
+      "texto": "Escolha o tipo de frete: CIF (a Columbia contrata) ou FOB (o cliente retira). Depois, a transportadora pelo CNPJ (no treino a consulta não sai; pode deixar em branco).",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#rom-motorista",
+      "titulo": "Veículo e motorista",
+      "texto": "Informe a placa (ex.: ABC-1234) e o nome do motorista (ex.: JOÃO TREINO).",
+      "avanca": {
+        "tipo": "valor",
+        "seletor": "#rom-motorista"
+      }
+    },
+    {
+      "alvo": "#rom-modal-save",
+      "titulo": "Monte o romaneio",
+      "texto": "Toque em Montar Romaneio. Ele nasce como Rascunho.",
+      "avanca": {
+        "tipo": "sumiu",
+        "seletor": "#rom-modal.open"
+      }
+    },
+    {
+      "alvo": "#rom-tbody",
+      "titulo": "Do rascunho à saída",
+      "texto": "Pelo menu do romaneio: fotos do carregamento e assinaturas, Finalizar e, quando o caminhão sair, Expedir. Depois da entrega, anexe o comprovante (canhoto).",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Juntar as NFs faturadas, informar frete e veículo, montar, finalizar e expedir. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Por que uma NF faturada pode não aparecer para o romaneio?",
+      "opcoes": [
+        "Porque está tudo certo",
+        "Falta a foto do cliente ou a etiqueta de série da OS",
+        "Porque o cliente não pagou"
+      ],
+      "certa": 1,
+      "explicacao": "A NF só entra com a foto do cliente e a etiqueta de nº de série (ou 'Não aplicável') de cada OS."
+    },
+    {
+      "pergunta": "De onde vêm o peso e os volumes da NF no romaneio?",
+      "opcoes": [
+        "Eu digito de novo",
+        "Da conferência da expedição, iguais aos da nota",
+        "Do cadastro do produto"
+      ],
+      "certa": 1,
+      "explicacao": "Peso e volumes vêm da conferência, os mesmos da nota fiscal."
+    },
+    {
+      "pergunta": "Qual a ordem do romaneio?",
+      "opcoes": [
+        "Expedido → Finalizado → Rascunho",
+        "Rascunho → Finalizado → Expedido",
+        "Finalizado → Rascunho → Expedido"
+      ],
+      "certa": 1,
+      "explicacao": "Monta como Rascunho, finaliza quando pronto e expede quando o caminhão sai."
+    }
+  ]
+}

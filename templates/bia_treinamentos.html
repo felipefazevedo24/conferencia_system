@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Treinamentos{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tr-wrap { display: grid; gap: 16px; }
+    .tr-card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+    .tr-card-head h3 { margin: 0 0 4px; font-size: 16px; }
+    .tr-resumo { margin: 0; font-size: 12.5px; color: var(--eui-muted); max-width: 760px; }
+    .tr-lado { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .tr-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: var(--eui-surface-3, #f1f5f9); }
+    .tr-chip.ok { background: #dcfce7; color: #166534; } .tr-chip.pend { background: #fef3c7; color: #92400e; }
+    .tr-switch { display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .tr-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    .tr-table th { text-align: left; font-size: 10.5px; text-transform: uppercase; color: var(--eui-muted); padding: 6px 8px; border-bottom: 1px solid var(--eui-border); }
+    .tr-table td { padding: 7px 8px; border-bottom: 1px solid var(--eui-border); vertical-align: top; }
+    .tr-st { font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+    .tr-st.Treinado, .tr-st.Dispensado { background: #dcfce7; color: #166534; }
+    .tr-st.Pendente { background: #f1f5f9; color: #334155; }
+    .tr-st.Tentou { background: #fef3c7; color: #92400e; }
+    .tr-vazio { padding: 24px; text-align: center; color: var(--eui-muted); }
+    details > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; margin-top: 10px; color: var(--eui-primary); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="eui-page tr-wrap">
+    <header class="eui-page-header">
+        <div>
+            <div class="eui-page-header__eyebrow">Bia · Trilhas de aprendizado</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-graduation-cap"></i> Treinamentos</h1>
+            <p class="eui-page-header__sub">Quem já fez cada trilha com a Bia. Com a exigência ligada, quem não tem o treinamento não usa a tela de verdade — registre como treinado quem já trabalha nela.</p>
+        </div>
+    </header>
+    <div id="tr-lista" class="tr-wrap"><div class="eui-card"><div class="tr-vazio"><i class="fas fa-spinner fa-spin"></i></div></div></div>
+</div>
+<div id="tr-toast" class="eui-toast" style="position:fixed;top:20px;right:20px;z-index:11010;display:none;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #1b3b6f;border-radius:10px;padding:12px 16px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(3,12,24,.15);"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let trilhas = [];
+
+    function toast(msg, erro) {
+        const t = $("tr-toast");
+        t.textContent = msg; t.style.borderLeftColor = erro ? "#dc2626" : "#16a34a"; t.style.display = "block";
+        clearTimeout(t._t); t._t = setTimeout(() => { t.style.display = "none"; }, 4000);
+    }
+    async function api(url, opts) {
+        const r = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || ("Erro " + r.status));
+        return d;
+    }
+
+    function desenhar() {
+        $("tr-lista").innerHTML = trilhas.map((t) => `
+            <div class="eui-card"><div class="eui-card__body">
+                <div class="tr-card-head">
+                    <div><h3>${esc(t.titulo)}</h3><p class="tr-resumo">${esc(t.resumo || "")}</p></div>
+                    <div class="tr-lado">
+                        <span class="tr-chip ok">${t.treinados} treinado(s)</span>
+                        <span class="tr-chip pend">${t.pendentes} pendente(s)</span>
+                        <label class="tr-switch"><input type="checkbox" data-exigir="${esc(t.slug)}" ${t.exigida ? "checked" : ""}> Exigir para usar a tela</label>
+                        <a class="eui-btn eui-btn--ghost eui-btn--sm" href="${esc(t.link)}" style="text-decoration:none;"><i class="fas fa-play"></i> Ver a trilha</a>
+                    </div>
+                </div>
+                <details><summary>Equipe (${t.pessoas.length})</summary>
+                    <table class="tr-table"><thead><tr><th>Pessoa</th><th>Situação</th><th>Quando</th><th>Quiz</th><th></th></tr></thead><tbody>
+                    ${t.pessoas.map((p) => `<tr>
+                        <td><b>${esc(p.usuario)}</b></td>
+                        <td><span class="tr-st ${esc(p.situacao.split(",")[0])}">${esc(p.situacao)}</span>${p.motivo ? `<br><small style="color:var(--eui-muted);">${esc(p.por || "")}: ${esc(p.motivo)}</small>` : ""}</td>
+                        <td>${esc(p.em || "—")}</td>
+                        <td>${p.acertos ? `${esc(p.acertos)} <small>(${p.tentativas} tentativa(s))</small>` : "—"}</td>
+                        <td>${["Treinado", "Dispensado"].includes(p.situacao) ? "" : `<button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-dispensar="${esc(t.slug)}" data-usuario="${esc(p.usuario)}">Registrar como treinado</button>`}</td>
+                    </tr>`).join("") || '<tr><td colspan="5" class="tr-vazio">Ninguém com acesso a esta tela.</td></tr>'}
+                    </tbody></table>
+                </details>
+            </div></div>`).join("") || '<div class="eui-card"><div class="tr-vazio">Nenhuma trilha para você gerir.</div></div>';
+    }
+    async function carregar() {
+        try { trilhas = (await api("/api/bia/treinamentos")).trilhas; desenhar(); } catch (e) { toast(e.message, true); }
+    }
+
+    document.addEventListener("change", async (e) => {
+        const chave = e.target.closest("[data-exigir]");
+        if (!chave) return;
+        const slug = chave.dataset.exigir, ligar = chave.checked;
+        const t = trilhas.find((x) => x.slug === slug);
+        if (ligar && t && t.pendentes && !confirm(`${t.pendentes} pessoa(s) ainda não têm o treinamento e deixarão de usar a tela. Registre como treinado quem já trabalha nela. Exigir mesmo assim?`)) {
+            chave.checked = false; return;
+        }
+        try { toast((await api(`/api/bia/trilhas/${slug}/exigir`, { method: "PUT", body: JSON.stringify({ ligado: ligar }) })).message); carregar(); }
+        catch (err) { chave.checked = !ligar; toast(err.message, true); }
+    });
+    document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-dispensar]");
+        if (!b) return;
+        const motivo = prompt(`Registrar ${b.dataset.usuario} como treinado sem fazer a trilha. Motivo (ex.: já faz desde 2025):`);
+        if (motivo === null) return;
+        try { toast((await api(`/api/bia/trilhas/${b.dataset.dispensar}/dispensar`, { method: "POST", body: JSON.stringify({ usuario: b.dataset.usuario, motivo }) })).message); carregar(); }
+        catch (err) { toast(err.message, true); }
+    });
+    carregar();
+})();
+</script>
+{% endblock %}

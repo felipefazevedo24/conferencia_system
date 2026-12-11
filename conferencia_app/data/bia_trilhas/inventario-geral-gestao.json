@@ -1,0 +1,188 @@
+{
+  "slug": "inventario-geral-gestao",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Gerir o inventário geral por local",
+  "resumo": "Como a gestão acompanha o inventário por local: distribui endereços, vê esperado x encontrado, sobras e faltas, manda recontar e encerra as contagens — numa base de treino, sem gravar nada de verdade nem mexer no ERP.",
+  "palavras": [
+    "gestao do inventario",
+    "inventario geral",
+    "distribuir locais",
+    "recontagem",
+    "encerrar contagem",
+    "gerir inventario"
+  ],
+  "permissoes": [
+    "PAGE_INVENTARIO_GERAL_GESTAO"
+  ],
+  "gestao_permissao": "PAGE_INVENTARIO_GERAL_GESTAO",
+  "pagina": "/logistica/inventario-geral",
+  "pagina_real": "/logistica/inventario-geral",
+  "caminhos": [
+    "^/logistica/inventario-geral$",
+    "^/api/inventario-geral",
+    "^/api/inventario/passagem"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na gestão do inventário geral por local. Esta é uma base de TREINO: o inventário, os locais e as contagens são de mentira, e nada vai para o ERP.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#ig-gestao-atual",
+      "titulo": "O inventário em andamento",
+      "texto": "Aqui você vê o número do inventário, quem abriu, o modo e o andamento: quantas linhas estão pendentes, aguardando recontagem, conferem ou divergem.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": ".ig-tab[data-tab=\"locais\"]",
+      "titulo": "Aba Locais",
+      "texto": "No inventário por local, o trabalho da gestão é na aba Locais. Toque nela.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#ig-loc-tbody tr[data-loc-det]"
+      }
+    },
+    {
+      "alvo": "#ig-loc-tbody",
+      "titulo": "Esperado x encontrado",
+      "texto": "Cada linha é um endereço: quem contou e a situação, quantos itens o cadastro do GRV espera ali e quantos foram encontrados. Sobras e faltas em vermelho pedem atenção.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#ig-loc-faltam",
+      "titulo": "Endereço sem distribuição",
+      "texto": "Há endereço do GRV com saldo que ninguém recebeu para contar. Toque aqui para pôr a lista no campo de locais.",
+      "avanca": {
+        "tipo": "valor",
+        "seletor": "#ig-loc-texto"
+      }
+    },
+    {
+      "alvo": "#ig-loc-buscar",
+      "titulo": "Buscar locais",
+      "texto": "Toque em Buscar locais para conferir a lista antes de distribuir. Você também pode escolher uma rua ou prateleira inteira no campo acima.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#ig-modal-locais.open"
+      }
+    },
+    {
+      "alvo": "#ig-loc-conferente",
+      "titulo": "Escolha o conferente",
+      "texto": "Escolha quem vai contar. Ele vê só a lista de endereços, nunca os itens esperados.",
+      "avanca": {
+        "tipo": "valor",
+        "seletor": "#ig-loc-conferente"
+      }
+    },
+    {
+      "alvo": "#ig-loc-distribuir",
+      "titulo": "Distribuir",
+      "texto": "Toque em Distribuir.",
+      "avanca": {
+        "tipo": "sumiu",
+        "seletor": "#ig-modal-locais.open"
+      }
+    },
+    {
+      "alvo": "#ig-loc-tbody tr[data-loc-det=\"AL-TR-05-01\"]",
+      "titulo": "Abra um local contado",
+      "texto": "O AL-TR-05-01 já foi contado e tem falta. Toque nele para ver o detalhe.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#ig-modal-local-det.open"
+      }
+    },
+    {
+      "alvo": "#ig-loc-det-corpo",
+      "titulo": "O detalhe do local",
+      "texto": "Item a item: se era esperado ali, o que cada contagem achou, o total do item em todos os locais e o saldo do sistema. A arruela M12: 27 contadas, 30 no sistema.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#ig-loc-recontar-conf",
+      "titulo": "Mandar recontar",
+      "texto": "Na dúvida, mande recontar o local inteiro, às cegas, por outra pessoa. Quem já contou esse local nem aparece na lista. Escolha o conferente.",
+      "avanca": {
+        "tipo": "valor",
+        "seletor": "#ig-loc-recontar-conf"
+      }
+    },
+    {
+      "alvo": "[data-loc-recontar]",
+      "titulo": "Confirme a recontagem",
+      "texto": "Toque em Mandar recontar.",
+      "avanca": {
+        "tipo": "sumiu",
+        "seletor": "#ig-modal-local-det.open"
+      }
+    },
+    {
+      "alvo": "#ig-acoes-topo",
+      "titulo": "Encerrar as contagens",
+      "texto": "Quando todos os locais da 1ª contagem estiverem finalizados, use Ações > Encerrar 1ª contagem dos locais: o que bateu fica Confere. Depois das recontagens, Encerrar recontagem: igual ao sistema confere, igual à anterior confirma a divergência. Por fim, Finalizar contagens e, no Resultado, Simular e Aplicar no ERP.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Distribuir, acompanhar sobras e faltas, recontar por outra pessoa e encerrar: esse é o ciclo. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "O conferente vê quais itens deveriam estar no local?",
+      "opcoes": [
+        "Sim",
+        "Não: ele vê só os endereços e conta às cegas",
+        "Só quando o local tem lote"
+      ],
+      "certa": 1,
+      "explicacao": "A contagem por local é cega: quem compara com o esperado é a gestão."
+    },
+    {
+      "pergunta": "Um local teve falta. Quem pode fazer a recontagem dele?",
+      "opcoes": [
+        "O mesmo conferente",
+        "Qualquer pessoa que ainda não contou aquele local",
+        "Só o gestor"
+      ],
+      "certa": 1,
+      "explicacao": "A recontagem é sempre de outra pessoa; quem já contou o local não aparece na lista."
+    },
+    {
+      "pergunta": "Na recontagem, o total do item deu igual ao da contagem anterior (e diferente do sistema). O que acontece ao encerrar?",
+      "opcoes": [
+        "Confere com o sistema",
+        "Divergência confirmada: vale o contado",
+        "Sem correspondência"
+      ],
+      "certa": 1,
+      "explicacao": "Duas contagens iguais encerram: diferente do sistema, a divergência fica confirmada."
+    },
+    {
+      "pergunta": "Qual a ordem para levar o resultado ao ERP?",
+      "opcoes": [
+        "Aplicar direto",
+        "Finalizar contagens, Simular e conferir, depois Aplicar",
+        "Encerrar o inventário e o ERP atualiza sozinho"
+      ],
+      "certa": 1,
+      "explicacao": "Finalize as contagens, simule (nada é gravado), confira e só então aplique no ERP."
+    }
+  ]
+}

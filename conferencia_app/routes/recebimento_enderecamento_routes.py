@@ -10,6 +10,7 @@ from ..models import (ItemNota, LocalizacaoArmazem, RecebimentoEnderecamento as 
                       RecebimentoEnderecamentoEvento as Evento)
 from ..services import recebimento_enderecamento_service as svc
 from ..tempo import agora_br
+from .bia_trilha_routes import exige_trilha
 
 recebimento_enderecamento_bp = Blueprint("recebimento_enderecamento", __name__)
 PERMISSION = "PAGE_RECEBIMENTO_ENDERECAMENTO"
@@ -179,6 +180,7 @@ def historico(tarefa_id):
 
 @recebimento_enderecamento_bp.post("/api/recebimento/enderecamento/<int:tarefa_id>/<acao>")
 @permission_required(PERMISSION)
+@exige_trilha("enderecar-recebido")
 def operar(tarefa_id, acao):
     tarefa = db.get_or_404(Tarefa, tarefa_id)
     dados = request.get_json(silent=True) or {}

@@ -7,7 +7,7 @@
  *   clique    clicou no alvo
  *   visivel   o seletor apareceu na tela
  *   sumiu     o seletor saiu da tela
- *   texto     o seletor contem o texto
+ *   texto     o seletor contem o texto (ou, com "ausente", deixou de conter)
  *   contagem  ha' pelo menos "minimo" (ou no maximo "maximo") elementos do seletor
  *   pagina    a pessoa chegou na tela (regex no caminho da URL)
  *   valor     o campo foi preenchido (ou tem exatamente "igual")
@@ -105,7 +105,11 @@
         if (a.tipo === "clique") return clicouAlvo;
         if (a.tipo === "visivel") return !!achar(a.seletor);
         if (a.tipo === "sumiu") return !achar(a.seletor);
-        if (a.tipo === "texto") { const el = achar(a.seletor); return !!el && el.textContent.toUpperCase().includes(String(a.contem).toUpperCase()); }
+        if (a.tipo === "texto") {
+            const el = achar(a.seletor);
+            const tem = !!el && el.textContent.toUpperCase().includes(String(a.contem).toUpperCase());
+            return a.ausente ? !tem : tem;
+        }
         if (a.tipo === "contagem") {
             const n = document.querySelectorAll(a.seletor).length;
             return a.maximo != null ? n <= a.maximo : n >= (a.minimo || 1);

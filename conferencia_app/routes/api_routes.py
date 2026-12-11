@@ -95,6 +95,7 @@ from ..services.maintenance_mode_service import (
     get_maintenance_state,
     set_maintenance_state,
 )
+from .bia_trilha_routes import exige_trilha
 
 
 def _parse_aviso_datetime(value):
@@ -5965,6 +5966,7 @@ def listar_tentativas_conferencia(nota):
 
 @api_bp.route("/validar", methods=["POST"])
 @roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@exige_trilha("recebimento-conferir")
 def validar():
     user = session["username"]
     dados = validar_schema.load(request.json or {})

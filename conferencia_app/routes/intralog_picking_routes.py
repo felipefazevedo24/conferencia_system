@@ -12,6 +12,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request, ses
 
 from ..auth import permission_required
 from ..services import intralog_picking_service as svc
+from .bia_trilha_routes import exige_trilha
 
 intralog_picking_bp = Blueprint("intralog_picking", __name__)
 
@@ -55,6 +56,7 @@ def api_listar_picking():
 
 @intralog_picking_bp.route("/api/intralog/picking/separar", methods=["POST"])
 @permission_required(PERMISSION)
+@exige_trilha("picking-separar")
 def api_confirmar_separacao():
     payload = request.get_json(silent=True) or {}
     try:

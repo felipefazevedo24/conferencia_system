@@ -1,0 +1,117 @@
+{
+  "slug": "compras-homologacao",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Acompanhar a homologação de fornecedores",
+  "resumo": "Como Compras acompanha as homologações por situação e validade, encontra as que vencem e abre a que está em aprovação — numa base de treino, sem gravar nada de verdade.",
+  "palavras": [
+    "homologacao",
+    "homologar fornecedor",
+    "validade",
+    "fornecedor vencido",
+    "aprovacao"
+  ],
+  "permissoes": [
+    "PAGE_COMPRAS_HOMOLOGACAO"
+  ],
+  "gestao_permissao": "PAGE_COMPRAS_HOMOLOGACAO",
+  "pagina": "/compras/homologacao",
+  "pagina_real": "/compras/homologacao",
+  "caminhos": [
+    "^/compras/homologacao$",
+    "^/api/compras/homologacao"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te mostrar como acompanhar a homologação de fornecedores. Esta é uma base de TREINO: os fornecedores são de mentira.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#hf-metrics",
+      "titulo": "Situação e validade",
+      "texto": "Os cartões contam as homologações por situação (Rascunho, Com fornecedor, Validação financeira, Em aprovação, Homologado) e por validade (a vencer e vencidas). Toque num cartão para filtrar a lista.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#hf-metrics [data-filter=\"a_vencer\"]",
+      "titulo": "A vencer",
+      "texto": "Toque em A vencer: são os homologados que vencem em breve. Comece a renovação antes de vencer — vencido, o fornecedor não recebe cotação de serviço terceiro.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#hf-tbody",
+        "contem": "USINAGEM TREINO BETA"
+      }
+    },
+    {
+      "alvo": "#hf-metrics [data-filter=\"Em aprovação\"]",
+      "titulo": "Em aprovação",
+      "texto": "Agora toque em Em aprovação: são as que esperam a decisão do gestor.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#hf-tbody",
+        "contem": "METALÚRGICA TREINO ALFA"
+      }
+    },
+    {
+      "alvo": "#hf-tbody [data-abrir]",
+      "titulo": "Abra a homologação",
+      "texto": "Toque no nome do fornecedor para abrir.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#hf-modal.open"
+      }
+    },
+    {
+      "alvo": "#hf-acoes",
+      "titulo": "A decisão",
+      "texto": "Aqui ficam a nota (calculada pelas respostas do formulário) e as ações. Em aprovação, o gestor homologa, reprova ou devolve para Rascunho com o motivo. Homologado ganha validade (em meses); depois de vencer, é preciso homologar de novo.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Filtrar por situação e validade, renovar antes de vencer e decidir o que está em aprovação. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Um fornecedor com homologação vencida pode receber cotação de serviço terceiro?",
+      "opcoes": [
+        "Sim",
+        "Não: só homologado e dentro da validade (ou liberado por Compras com justificativa)",
+        "Só se for barato"
+      ],
+      "certa": 1,
+      "explicacao": "Vencida, o fornecedor sai da cotação até ser homologado de novo (ou liberado sem homologação por Compras, com justificativa)."
+    },
+    {
+      "pergunta": "Onde encontro as homologações que vencem em breve?",
+      "opcoes": [
+        "No cartão A vencer",
+        "No Rascunho",
+        "Não tem como saber"
+      ],
+      "certa": 0,
+      "explicacao": "O cartão A vencer filtra os homologados perto do vencimento."
+    },
+    {
+      "pergunta": "O gestor achou um erro no formulário em aprovação. O que faz?",
+      "opcoes": [
+        "Reprova o fornecedor",
+        "Devolve para Rascunho com o motivo",
+        "Homologa mesmo assim"
+      ],
+      "certa": 1,
+      "explicacao": "Devolver para Rascunho permite corrigir; reprovar é decisão sobre o fornecedor."
+    }
+  ]
+}

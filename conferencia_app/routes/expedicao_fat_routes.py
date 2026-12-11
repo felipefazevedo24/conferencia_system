@@ -38,6 +38,7 @@ from ..services import expedicao_pendentes_pdf as pendentes_pdf
 from ..services import expedicao_relatorio_service as relatorio_svc
 from ..services.expedicao_photo_storage import using_drive, upload_to_drive
 from ..tempo import agora_br
+from .bia_trilha_routes import exige_trilha
 
 
 expedicao_fat_bp = Blueprint("expedicao_fat", __name__)
@@ -872,6 +873,7 @@ def excluir_ordem_conf_cega(cod_ordem_fat):
 
 @expedicao_fat_bp.route("/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/conferir", methods=["POST"])
 @roles_required(*ROLES)
+@exige_trilha("expedicao-conferir")
 def conferir_ordem_conf_cega(cod_ordem_fat):
     ordem = ExpedicaoOrdemFat.query.filter_by(cod_ordem_fat=cod_ordem_fat).first()
     if not ordem:

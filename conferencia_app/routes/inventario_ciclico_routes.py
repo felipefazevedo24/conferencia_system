@@ -14,6 +14,7 @@ from ..extensions import db
 from ..models import InventarioCiclicoDistribuicao as Distribuicao, InventarioCiclicoItem as Item, PermissaoAcesso, Usuario
 from ..services import estoque_espelho_service as espelho
 from ..services import inventario_ciclico_service as svc
+from .bia_trilha_routes import exige_trilha
 
 inventario_ciclico_bp = Blueprint("inventario_ciclico", __name__)
 
@@ -111,6 +112,7 @@ def api_minhas():
 
 @inventario_ciclico_bp.route("/api/inventario-ciclico/itens/<int:item_id>/contagem", methods=["POST"])
 @permission_required(PERM_CONTAGEM)
+@exige_trilha("inventario-contar")
 def api_contar(item_id: int):
     item = db.session.get(Item, item_id)
     if not item:

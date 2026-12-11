@@ -120,3 +120,163 @@ def _enderecar(usuario: str) -> None:
     db.session.add(Espelho(codigo="9-99-00030", localizacao="", descricao="CHAVE DE FENDA 1/4 (TREINO)", unidade="UN",
                            familia="TREINO", grupo="99", grupo_nome="TREINO", qtde_total=6, qtde_disponivel=6,
                            qtde_reservada=0, custo_medio=8.0, atualizado_em=agora))
+
+
+# ── Gestao do inventario geral (por local) ─────────────────────────────
+@semente("inventario-geral-gestao")
+def _inventario_geral_gestao(usuario: str) -> None:
+    """Inventario por local aberto, com tres enderecos no GRV: AL-TR-05-01
+    ja' contado (porca certa, arruela faltando), AL-TR-05-02 com um
+    conferente e AL-TR-05-03 ainda sem distribuicao."""
+    from ..extensions import db
+    from ..models import (InventarioGeral as Inv, InventarioGeralItem as Item, InventarioGeralLeitura as Leitura,
+                          InventarioGeralLeituraTarefa as LeituraTarefa, InventarioGeralLocalTarefa as Tarefa,
+                          InventarioGeralModo as Modo, InventarioGeralProduto as Produto,
+                          InventarioGeralRetratoGrv as Retrato)
+    from ..tempo import agora_br
+    agora = agora_br()
+    inv = Inv(descricao="Inventário de TREINO", aberto_por="Bia (treino)", aberto_em=agora, status=Inv.STATUS_ABERTO)
+    db.session.add(inv)
+    db.session.flush()
+    db.session.add(Modo(inventario_id=inv.id, modo=Modo.POR_LOCAL))
+    itens = {}
+    for cod, codigo, desc, un, qtde, local in ((7001, "9-99-00050", "PORCA M12 (TREINO)", "PC", 40, "AL-TR-05-01"),
+                                               (7002, "9-99-00051", "ARRUELA M12 (TREINO)", "PC", 30, "AL-TR-05-01"),
+                                               (7003, "9-99-00052", "PINO ELÁSTICO (TREINO)", "PC", 15, "AL-TR-05-02"),
+                                               (7004, "9-99-00053", "BUCHA NYLON (TREINO)", "PC", 25, "AL-TR-05-03")):
+        db.session.add(Produto(inventario_id=inv.id, cod_produto=cod, codigo_interno=codigo, descricao=desc, unidade=un,
+                               tipo_controle=0, qtde_total=qtde, versao="treino"))
+        item = Item(inventario_id=inv.id, cod_produto=cod, codigo_interno=codigo, descricao=desc, unidade=un,
+                    tipo_controle=0, qtde_sistema=qtde, status=Item.STATUS_PENDENTE)
+        db.session.add(item)
+        itens[codigo] = item
+        db.session.add(Retrato(inventario_id=inv.id, codigo=codigo, localizacao=local, descricao=desc, unidade=un,
+                               familia="TREINO", grupo="99", grupo_nome="TREINO", qtde_total=qtde, foto_em=agora))
+    db.session.flush()
+    contado = Tarefa(inventario_id=inv.id, local="AL-TR-05-01", passada=1, conferente="CONFERENTE TREINO 1",
+                     status=Tarefa.CONTADO, criado_por="Bia (treino)", criado_em=agora, iniciado_em=agora, finalizado_em=agora)
+    db.session.add(contado)
+    db.session.add(Tarefa(inventario_id=inv.id, local="AL-TR-05-02", passada=1, conferente="CONFERENTE TREINO 2",
+                          status=Tarefa.EM_CONTAGEM, criado_por="Bia (treino)", criado_em=agora, iniciado_em=agora))
+    db.session.flush()
+    for codigo, qtde in (("9-99-00050", 40), ("9-99-00051", 27)):
+        leitura = Leitura(inventario_id=inv.id, item=itens[codigo], rodada=2, recontagem=0, local="AL-TR-05-01",
+                          quantidade=qtde, lido_por="CONFERENTE TREINO 1", lido_em=agora)
+        db.session.add(leitura)
+        db.session.add(LeituraTarefa(leitura=leitura, tarefa=contado))
+
+
+# ── Compras: analisar servico terceiro + homologacao ───────────────────
+@semente("compras-servico-terceiro")
+@semente("compras-homologacao")
+def _compras_gestao(usuario: str) -> None:
+    """Cotacao de pintura com duas propostas recebidas (a mais barata e' a
+    sugerida) e tres homologacoes: uma em aprovacao, uma vencendo e uma
+    vencida."""
+    import secrets
+    from datetime import date, timedelta
+
+    from ..extensions import db
+    from ..models import (ComprasHomologacaoFornecedor as Homolog, CompraStCotacao as Cot, CompraStCotacaoItem as CotItem,
+                          CompraStDesenho as Desenho, CompraStFornecedor as Forn, CompraStResposta as Resp,
+                          CompraStRespostaItem as RespItem, CompraStTipoServico as Tipo)
+    from ..tempo import agora_br
+    from .compras_st_service import _hash, calcular_bruto
+    agora, hoje = agora_br(), date.today()
+    for razao, status, validade in (("METALÚRGICA TREINO ALFA LTDA", Homolog.STATUS_EM_APROVACAO, None),
+                                    ("USINAGEM TREINO BETA LTDA", Homolog.STATUS_HOMOLOGADO, hoje + timedelta(days=20)),
+                                    ("PINTURAS TREINO GAMA LTDA", Homolog.STATUS_HOMOLOGADO, hoje - timedelta(days=5))):
+        db.session.add(Homolog(razao_social=razao, status=status, valido_ate=validade, validade_meses=12, criado_em=agora,
+                               email=f"contato@{razao.split()[0].lower()}.exemplo"))
+    tipo = Tipo(nome="Pintura (treino)", ativo=True, criado_por="Bia (treino)")
+    db.session.add(tipo)
+    fornecedores = []
+    for razao in ("PINTURA RÁPIDA TREINO LTDA", "COLOR TREINO INDUSTRIAL LTDA"):
+        f = Forn(razao_social=razao, cnpj="11111111000191", justificativa="Fornecedor de treino",
+                 valido_ate=hoje + timedelta(days=90), emails=f"cotacao@{razao.split()[0].lower()}.exemplo", ativo=True)
+        f.tipos.append(tipo)
+        db.session.add(f)
+        fornecedores.append(f)
+    cot = Cot(tipo=tipo, texto_fornecedor="Prazo desejado: 10 dias.", status="Aberta", criado_por="ENGENHARIA TREINO",
+              criado_em=agora - timedelta(days=3))
+    pecas = [CotItem(ordem=1, codigo="9-99-00060", descricao="TAMPA DO PAINEL (TREINO)", quantidade=4, n_os="TR-9001"),
+             CotItem(ordem=2, codigo="9-99-00061", descricao="SUPORTE DO MOTOR (TREINO)", quantidade=2, n_os="TR-9001")]
+    for p in pecas:
+        p.desenhos.append(Desenho(nome_arquivo=f"{p.codigo}.pdf", content_type="application/pdf", tamanho=20,
+                                  conteudo=b"%PDF-1.4 treino"))
+        cot.itens.append(p)
+    db.session.add(cot)
+    db.session.flush()
+    for f, (net_tampa, net_suporte, prazo) in zip(fornecedores, ((120.0, 80.0, "10 dias"), (105.0, 95.0, "15 dias"))):
+        r = Resp(cotacao_id=cot.id, fornecedor=f, emails=f.emails, token_hash=_hash(secrets.token_urlsafe(16)),
+                 expira_em=agora + timedelta(days=10), status="Recebida", recebida_em=agora - timedelta(days=1),
+                 prazo_entrega=prazo, condicao_pagamento="28 DDL", frete_tipo="CIF", frete_valor=0)
+        total_net = total_bruto = 0.0
+        for peca, net in zip(pecas, (net_tampa, net_suporte)):
+            bruto = calcular_bruto(net, 0, 12, 0)
+            r.itens.append(RespItem(item_id=peca.id, preco_net=net, ipi_pct=0, icms_pct=12, iss_pct=0,
+                                    preco_bruto=round(bruto, 2), bruto_calculado=bruto))
+            total_net += net * peca.quantidade
+            total_bruto += round(bruto, 2) * peca.quantidade
+        r.total_net, r.total_bruto = round(total_net, 2), round(total_bruto, 2)
+        cot.respostas.append(r)
+    db.session.flush()
+    menor = min(cot.respostas, key=lambda x: x.total_net)
+    for r in cot.respostas:
+        r.is_sugerida = r is menor
+
+
+# ── Comex: acompanhar processos e avancar etapa ────────────────────────
+@semente("comex-processos")
+def _comex(usuario: str) -> None:
+    """Tres processos de importacao: um na Cotacao, um Em Transito com o
+    ETA ja' vencido (o navio chegou) e um no Desembaraco."""
+    from datetime import timedelta
+
+    from ..extensions import db
+    from ..models import ComexProcesso
+    from ..tempo import agora_br
+    from . import comex_service as comex
+    agora, hoje = agora_br(), agora_br().date()
+    for id_op, etapa, extra in (
+            ("IA-TREINO-0001", "Cotacao", {}),
+            ("IA-TREINO-0002", "EmTransito", {"em_transito_eta": hoje - timedelta(days=2),
+                                             "previsao_entrega": hoje + timedelta(days=10)}),
+            ("IA-TREINO-0003", "Desembaraco", {"previsao_entrega": hoje + timedelta(days=4)})):
+        db.session.add(ComexProcesso(id_op=id_op, tipo_operacao="IA", status_modulo=etapa, status_slug=comex.status_slug(etapa),
+                                     criado_por="Bia (treino)", criado_em=agora - timedelta(days=20), atualizado_em=agora,
+                                     fornecedor="SUPPLIER TREINO CO., LTD.", comprador=usuario, po_numero=id_op.replace("IA", "PO"),
+                                     po_status="Finalizada", **extra))
+
+
+# ── Expedicao: montar o romaneio ───────────────────────────────────────
+@semente("expedicao-romaneio")
+def _romaneio(usuario: str) -> None:
+    """Uma ordem ja' conferida e faturada (NF 990002), com a foto do cliente
+    e a etiqueta de serie resolvidas: pronta para entrar num romaneio."""
+    from datetime import timedelta
+
+    from ..extensions import db
+    from ..models import (ExpedicaoConferenciaSimples as Registro, ExpedicaoEtiquetaSerie as Etiqueta,
+                          ExpedicaoOrdemFat, ExpedicaoOrdemFatItem)
+    from ..tempo import agora_br
+    from . import expedicao_fat_service as fat
+    agora = agora_br()
+    registro = Registro(orcamento="ORC-TREINO-2", conferente="CONFERENTE TREINO", numero_nf="990002",
+                        nome_cliente="CLIENTE TREINO S/A", status="Pendente de expedição",
+                        foto_cliente_file_name="foto-cliente-treino.jpg", foto_cliente_uploaded_at=agora,
+                        foto_cliente_uploaded_by="CONFERENTE TREINO")
+    db.session.add(registro)
+    db.session.flush()
+    ordem = ExpedicaoOrdemFat(cod_ordem_fat=990002, codigo_interno="TREINO-OF2", cliente="CLIENTE TREINO S/A",
+                              orcamento="ORC-TREINO-2", liberado_faturar="sim", status=fat.STATUS_FATURADO,
+                              numero_nf="990002", faturado_at=agora, conferente="CONFERENTE TREINO",
+                              conferido_at=agora - timedelta(hours=3), peso_liquido="120", peso_bruto="135",
+                              qtde_volumes="3", especie_volumes="CAIXA", expedicao_registro_id=registro.id,
+                              dt_previsao_entrega=agora + timedelta(days=1))
+    db.session.add(ordem)
+    db.session.flush()
+    db.session.add(ExpedicaoOrdemFatItem(ordem_id=ordem.id, linha=1, cod_interno="9-99-00070",
+                                         item="CONJUNTO HIDRÁULICO (TREINO)", n_os="TR-7100", qtde_a_faturar=1,
+                                         qtde_conferida=1))
+    db.session.add(Etiqueta(ordem_id=ordem.id, n_os="TR-7100", situacao="Não aplicável", usuario="CONFERENTE TREINO"))

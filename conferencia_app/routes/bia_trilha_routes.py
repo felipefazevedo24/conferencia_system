@@ -1,6 +1,8 @@
 """Trilhas de aprendizado da Bia. Regras em services/bia_trilha_service.py."""
 from __future__ import annotations
 
+from functools import wraps
+
 from flask import Blueprint, jsonify, redirect, render_template, request, session
 
 from ..auth import is_admin_session, login_required
@@ -118,3 +120,46 @@ def treino_sair():
 def bloqueio(slug: str) -> dict | None:
     """Usado pelas telas que a trilha libera."""
     return svc.pendente(slug, _usuario(), admin=is_admin_session())
+
+
+def exige_trilha(slug: str):
+    """Na rota que a trilha libera (por baixo do @permission_required): com
+    a exigencia ligada pela gestao, quem nao tem o treinamento recebe 403 com
+    o link da trilha. Desligada (padrao), nao muda nada."""
+    def decorador(fn):
+        @wraps(fn)
+        def rota(*args, **kwargs):
+            pendente = bloqueio(slug)
+            if pendente:
+                return jsonify({"error": pendente["mensagem"], "msg": pendente["mensagem"], "treino": pendente}), 403
+            return fn(*args, **kwargs)
+        return rota
+    return decorador
+
+
+# ── Pagina Treinamentos: a gestao de cada area ve a sua equipe ─────────
+def trilhas_que_gere() -> list[dict]:
+    return [t for t in svc.trilhas().values() if svc.pode_gerir(t)]
+
+
+@bia_trilha_bp.route("/bia/treinamentos", methods=["GET"])
+@login_required
+def page_treinamentos():
+    if not trilhas_que_gere():
+        return render_template("acesso_negado.html", user=_usuario()), 403
+    return render_template("bia_treinamentos.html", user=_usuario())
+
+
+@bia_trilha_bp.route("/api/bia/treinamentos", methods=["GET"])
+@login_required
+def api_treinamentos():
+    from .inventario_ciclico_routes import _conferentes
+    resultado = []
+    for t in trilhas_que_gere():
+        pessoas = sorted({u for p in t.get("permissoes", []) for u in _conferentes(p)})
+        equipe = svc.equipe(t["slug"], pessoas)
+        treinados = sum(1 for p in equipe if p["situacao"] in ("Treinado", "Dispensado"))
+        resultado.append({"slug": t["slug"], "titulo": t["titulo"], "resumo": t.get("resumo"), "link": svc._link(t),
+                          "exigida": svc.exigida(t["slug"]), "pessoas": equipe, "treinados": treinados,
+                          "pendentes": len(equipe) - treinados})
+    return jsonify({"trilhas": sorted(resultado, key=lambda x: x["titulo"])})

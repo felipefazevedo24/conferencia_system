@@ -468,7 +468,7 @@
                 </div>
                 {% endif %}
 
-                {% if can_access('PAGE_ADMIN_CONFIGURACAO') or can_access('PAGE_ADMIN_ATUALIZACOES') or can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') or can_access('PAGE_ADMIN_USUARIOS') or can_access('PAGE_ADMIN_EMAILS_NFE') or can_access('PAGE_PLANEJAMENTO_TAREFAS') %}
+                {% if can_access('PAGE_ADMIN_CONFIGURACAO') or can_access('PAGE_ADMIN_ATUALIZACOES') or can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') or can_access('PAGE_ADMIN_USUARIOS') or can_access('PAGE_ADMIN_EMAILS_NFE') or can_access('PAGE_PLANEJAMENTO_TAREFAS') or pode_gerir_treinamentos %}
                 <div class="menu-item">
                     <button class="list-group-item list-group-item-action menu-toggle" type="button" data-shell-target="menu-administracao" aria-expanded="false">
                         <span class="nav-group-title"><i class="fas fa-user-shield"></i><span>Administração</span></span>
@@ -478,6 +478,7 @@
                         {% if can_access('PAGE_ADMIN_ATUALIZACOES') %}<a href="/admin/atualizacoes" class="list-group-item list-group-item-action"><i class="fas fa-bullhorn"></i> Avisos de atualizações</a>{% endif %}
                         {% if can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') %}<a href="/admin/atualizacoes-cadastrais" class="list-group-item list-group-item-action"><i class="fas fa-address-card"></i> Atualizações cadastrais</a>{% endif %}
                         {% if can_access('PAGE_ADMIN_USUARIOS') %}<a href="/admin/usuarios" class="list-group-item list-group-item-action"><i class="fas fa-users-cog"></i> Gestão de acessos</a>{% endif %}
+                        {% if pode_gerir_treinamentos %}<a href="/bia/treinamentos" class="list-group-item list-group-item-action"><i class="fas fa-graduation-cap"></i> Treinamentos (trilhas da Bia)</a>{% endif %}
                         {% if can_access('PAGE_PLANEJAMENTO_TAREFAS') %}<a href="/planejamento" class="list-group-item list-group-item-action"><i class="fas fa-table-columns"></i> Planejamento de tarefas</a>{% endif %}
                         {% if can_access('PAGE_ADMIN_EMAILS_NFE') %}<a href="/faturamento/emails-nfe" class="list-group-item list-group-item-action"><i class="fas fa-envelope-open-text"></i> E-mails de NF-e</a>{% endif %}
                         {% if can_access('PAGE_ADMIN_CONFIGURACAO') %}<a href="/admin/configuracao" class="list-group-item list-group-item-action"><i class="fas fa-sliders"></i> Configuração</a>{% endif %}

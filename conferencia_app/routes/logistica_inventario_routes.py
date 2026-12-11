@@ -62,6 +62,7 @@ from ..services import estoque_cmv_service as cmv_svc
 from ..services import estoque_consumo_service as consumo_svc
 from ..services.estoque_analise_export import gerar_excel_analise
 from ..tempo import agora_br
+from .bia_trilha_routes import exige_trilha
 
 
 logistica_inventario_bp = Blueprint("logistica_inventario", __name__)
@@ -1518,6 +1519,7 @@ def exportar_inventario_inicial_excel():
 
 @logistica_inventario_bp.route("/api/logistica/inventario-inicial", methods=["POST"])
 @permission_required(PERMISSION)
+@exige_trilha("inventario-contar")
 def criar_inventario_inicial():
     payload = request.get_json(silent=True) or {}
 

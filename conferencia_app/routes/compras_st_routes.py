@@ -18,6 +18,7 @@ from ..models import CompraStAnexo, CompraStCotacao, CompraStDesenho, CompraStFo
 from ..services import compras_st_service as svc
 from ..services.smtp_service import enviar_mensagem_smtp
 from .comex_routes import _remetente_comex, _separar_emails
+from .bia_trilha_routes import exige_trilha
 
 compras_st_bp = Blueprint("compras_st", __name__)
 
@@ -410,6 +411,7 @@ def api_baixar_proposta(resposta_id):
 
 @compras_st_bp.route("/api/compras/st/cotacoes/<int:cotacao_id>/escolher", methods=["POST"])
 @permission_required(PERM_ANALISE)
+@exige_trilha("compras-servico-terceiro")
 def api_escolher(cotacao_id):
     c = db.session.get(CompraStCotacao, cotacao_id)
     if not c:

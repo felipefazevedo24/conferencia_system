@@ -17,6 +17,7 @@ from ..services import inventario_geral_service as geral
 from ..services import inventario_passagem_service as passagem
 from .inventario_ciclico_routes import _conferentes
 from .inventario_geral_routes import PERM_CONTAGEM, PERM_GESTAO, bloqueio_treino
+from .bia_trilha_routes import exige_trilha
 
 inventario_geral_local_bp = Blueprint("inventario_geral_local", __name__)
 
@@ -168,6 +169,7 @@ def api_previa():
 
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/distribuir", methods=["POST"])
 @permission_required(PERM_GESTAO)
+@exige_trilha("inventario-geral-gestao")
 def api_distribuir():
     inv, erro = _inventario_local()
     if erro:
@@ -187,6 +189,7 @@ def api_distribuir():
 
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/recontar", methods=["POST"])
 @permission_required(PERM_GESTAO)
+@exige_trilha("inventario-geral-gestao")
 def api_recontar():
     inv, erro = _inventario_local()
     if erro:
@@ -216,6 +219,7 @@ def api_cancelar(tarefa_id):
 
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/encerrar/<etapa>", methods=["POST"])
 @permission_required(PERM_GESTAO)
+@exige_trilha("inventario-geral-gestao")
 def api_encerrar(etapa):
     inv, erro = _inventario_local()
     if erro:

@@ -22,6 +22,7 @@ from ..services import compras_homologacao_pdf as pdf_svc
 from ..services import compras_homologacao_plano_service as plano_svc
 from ..services import compras_homologacao_service as svc
 from ..services.smtp_service import enviar_mensagem_smtp
+from .bia_trilha_routes import exige_trilha
 
 compras_homologacao_bp = Blueprint("compras_homologacao", __name__)
 
@@ -502,6 +503,7 @@ def api_devolver(homologacao_id):
 
 @compras_homologacao_bp.route("/api/compras/homologacao/<int:homologacao_id>/homologar", methods=["POST"])
 @permission_required(PERMISSION)
+@exige_trilha("compras-homologacao")
 def api_homologar(homologacao_id):
     payload = request.get_json(silent=True) or {}
     return _acao(homologacao_id, svc.homologar, "Fornecedor homologado.",

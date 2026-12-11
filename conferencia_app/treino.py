@@ -302,6 +302,17 @@ def instalar(app) -> None:
             TREINO_SLUG.reset(token_slug)
 
     @app.context_processor
+    def _menu_treinamentos():
+        if "username" not in session:
+            return {"pode_gerir_treinamentos": False}
+        try:
+            from .services import bia_trilha_service
+            return {"pode_gerir_treinamentos": any(bia_trilha_service.pode_gerir(t)
+                                                   for t in bia_trilha_service.trilhas().values())}
+        except Exception:
+            return {"pode_gerir_treinamentos": False}
+
+    @app.context_processor
     def _treino_na_tela():
         slug = slug_ativo()
         if not slug:

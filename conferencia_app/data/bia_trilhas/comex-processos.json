@@ -1,0 +1,137 @@
+{
+  "slug": "comex-processos",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Acompanhar e avançar processos de Comex",
+  "resumo": "Como o Comex acompanha os processos por etapa, encontra o que está atrasado e avança um processo no workflow — numa base de treino, sem gravar nada de verdade nem mandar e-mail.",
+  "palavras": [
+    "comex",
+    "importacao",
+    "exportacao",
+    "processo",
+    "avancar etapa",
+    "em transito",
+    "embarque"
+  ],
+  "permissoes": [
+    "PAGE_COMEX"
+  ],
+  "gestao_permissao": "PAGE_COMEX",
+  "pagina": "/comex",
+  "pagina_real": "/comex",
+  "caminhos": [
+    "^/comex$",
+    "^/api/comex/"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te mostrar como acompanhar os processos de Comex. Esta é uma base de TREINO: os processos e o fornecedor são de mentira e nenhum e-mail sai.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#cx-metrics",
+      "titulo": "Processos por etapa",
+      "texto": "Cada cartão conta os processos numa etapa do workflow: OC → PO → Cotação → Instrução → Coleta → Em Trânsito → Desembarque → Desembaraço → Transporte → NF/Câmbio → Concluído. Toque num cartão para filtrar.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#cx-metrics [data-filter=\"EmTransito\"]",
+      "titulo": "Em trânsito",
+      "texto": "Toque em Em Trânsito para ver o que está a caminho.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#cx-tbody",
+        "contem": "IA-TREINO-0002"
+      }
+    },
+    {
+      "alvo": "#cx-tbody",
+      "titulo": "O processo",
+      "texto": "O IA-TREINO-0002 está com o ETA vencido: o navio já devia ter chegado. Cada linha mostra o ID, o fornecedor, a OC, a PO, quem paga o frete e a situação com as pendências.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#cx-tbody [data-kebab]",
+      "titulo": "Ações",
+      "texto": "Toque nos três pontinhos: o menu muda conforme a etapa do processo.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": ".cx-actions-menu.open"
+      }
+    },
+    {
+      "alvo": ".cx-actions-menu.open [data-act=\"avancar\"]",
+      "titulo": "Avançar",
+      "texto": "O navio chegou: avance o processo para Desembarque. As etapas do meio andam livres; só a conclusão exige todos os campos preenchidos. Pular Status (sem validação) é só para a gerência.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#cx-tbody",
+        "contem": "IA-TREINO-0002",
+        "ausente": true
+      }
+    },
+    {
+      "titulo": "Avançou!",
+      "texto": "O processo saiu de Em Trânsito e foi para Desembarque. Pelo mesmo menu você edita os dados de embarque, vê as cotações, a PO e, a partir da Instrução, faz a provisão de impostos — comparada depois com o realizado em Comex > Gestão financeira.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Filtrar por etapa, achar o atrasado e avançar pelo menu de ações. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Qual etapa vem depois de Em Trânsito?",
+      "opcoes": [
+        "Coleta",
+        "Desembarque",
+        "NF/Câmbio"
+      ],
+      "certa": 1,
+      "explicacao": "OC → PO → Cotação → Instrução → Coleta → Em Trânsito → Desembarque → Desembaraço → Transporte → NF/Câmbio → Concluído."
+    },
+    {
+      "pergunta": "Qual avanço exige todos os campos do processo preenchidos?",
+      "opcoes": [
+        "Qualquer avanço",
+        "Só o de NF/Câmbio para Concluído",
+        "Nenhum"
+      ],
+      "certa": 1,
+      "explicacao": "As etapas do meio andam livres; só a conclusão é validada."
+    },
+    {
+      "pergunta": "Quem pode usar Pular Status?",
+      "opcoes": [
+        "Qualquer operador",
+        "Só quem tem a permissão de gerência",
+        "Ninguém"
+      ],
+      "certa": 1,
+      "explicacao": "Pular Status ignora as validações: é permissão extra da gerência."
+    },
+    {
+      "pergunta": "Onde comparo a provisão de impostos com o realizado?",
+      "opcoes": [
+        "Em Comex > Gestão financeira",
+        "Na PO",
+        "No Simulador de custo"
+      ],
+      "certa": 0,
+      "explicacao": "A Gestão financeira mostra provisão x realizado de cada processo."
+    }
+  ]
+}

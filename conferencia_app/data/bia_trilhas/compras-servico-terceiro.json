@@ -1,0 +1,126 @@
+{
+  "slug": "compras-servico-terceiro",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Analisar e fechar uma cotação de serviço terceiro",
+  "resumo": "Como Compras compara as propostas dos fornecedores por peça, escolhe o vencedor (a sugerida ou outra, com justificativa) e informa a OC de serviço — numa base de treino, sem gravar nada de verdade nem enviar e-mail.",
+  "palavras": [
+    "servico terceiro",
+    "cotacao de servico",
+    "escolher fornecedor",
+    "vencedor",
+    "comparativo",
+    "compras"
+  ],
+  "permissoes": [
+    "PAGE_COMPRAS_ST_ANALISE"
+  ],
+  "gestao_permissao": "PAGE_COMPRAS_ST_ANALISE",
+  "pagina": "/compras/servico-terceiro",
+  "pagina_real": "/compras/servico-terceiro",
+  "caminhos": [
+    "^/compras/servico-terceiro$",
+    "^/api/compras/st/"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na análise de uma cotação de serviço terceiro. Esta é uma base de TREINO: a cotação, os fornecedores e os preços são de mentira, e nenhum e-mail sai.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#st-cot-tbody",
+      "titulo": "As cotações",
+      "texto": "A Engenharia cria a cotação com as peças e os desenhos; cada fornecedor responde pelo próprio link. A coluna de respostas mostra quantos já mandaram preço. A cotação de pintura do treino já tem as duas propostas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#st-cot-tbody [data-abrir]",
+      "titulo": "Abra a cotação",
+      "texto": "Toque em Abrir.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#st-modal-det.open"
+      }
+    },
+    {
+      "alvo": "#st-det-corpo",
+      "titulo": "Peças, desenhos e propostas",
+      "texto": "Em cima, as peças com os desenhos que os fornecedores receberam. Mais abaixo, o comparativo por peça: preço net e bruto de cada fornecedor, impostos, frete, prazo e condição de pagamento.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "[data-escolher][data-sugerida=\"1\"]",
+      "titulo": "Escolha o vencedor",
+      "texto": "A proposta 'sugerida' é a de menor total net. Escolher outra é possível, mas exige justificativa (prazo, qualidade…). Toque em Escolher na sugerida e confirme na janela do navegador.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#st-det-oc"
+      }
+    },
+    {
+      "alvo": "#st-det-oc",
+      "titulo": "Informe a OC",
+      "texto": "Escolhido o vencedor, ele é avisado por e-mail (no treino o e-mail não sai). Gere a OC de serviço no CPS e informe o número aqui — ex.: OC-TREINO-1. É ela que liga a cotação à ordem de Serviço Terceiro da expedição.",
+      "avanca": {
+        "tipo": "valor",
+        "seletor": "#st-det-oc"
+      }
+    },
+    {
+      "alvo": "#st-det-salvar-oc",
+      "titulo": "Salvar OC",
+      "texto": "Toque em Salvar OC.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#st-toast",
+        "contem": "OC registrada"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Comparar por peça, escolher (justificando se não for a sugerida) e informar a OC. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Qual proposta o sistema marca como sugerida?",
+      "opcoes": [
+        "A que respondeu primeiro",
+        "A de menor total net",
+        "A de menor prazo"
+      ],
+      "certa": 1,
+      "explicacao": "A sugerida é a de menor total net (sem impostos)."
+    },
+    {
+      "pergunta": "Você quer escolher uma proposta que não é a sugerida. O que o sistema pede?",
+      "opcoes": [
+        "Nada",
+        "Uma justificativa",
+        "Aprovação do diretor"
+      ],
+      "certa": 1,
+      "explicacao": "Escolher outra que não a sugerida exige justificativa, que fica registrada."
+    },
+    {
+      "pergunta": "Para que serve informar a OC de serviço na cotação?",
+      "opcoes": [
+        "Para mandar o e-mail",
+        "Para ligar a cotação à ordem de Serviço Terceiro da expedição",
+        "Não serve para nada"
+      ],
+      "certa": 1,
+      "explicacao": "A OC liga a cotação à ordem de Serviço Terceiro: a expedição vê os desenhos ao conferir."
+    }
+  ]
+}
