@@ -99,8 +99,13 @@ def iniciar(slug: str, usuario: str) -> None:
     caminho = _arquivo(usuario)
     _descartar(caminho)
     eng = _engine(caminho)
-    tabelas = [t for t in db.metadata.sorted_tables if t.name not in _tabelas_reais()]
-    db.metadata.create_all(eng, tables=tabelas)
+    import warnings
+    with warnings.catch_warnings():
+        # comex_cotacao <-> comex_processo tem FK nos dois sentidos: o SQLAlchemy
+        # avisa que nao consegue ordenar; no SQLite sem FK ativa nao importa.
+        warnings.simplefilter("ignore")
+        tabelas = [t for t in db.metadata.sorted_tables if t.name not in _tabelas_reais()]
+        db.metadata.create_all(eng, tables=tabelas)
     token = TREINO_ENGINE.set(eng)
     try:
         treino_sementes.semear(slug, usuario)
@@ -130,13 +135,22 @@ class TreinoDesligado(ConnectionError):
     pass
 
 
-_simulacao_http: dict[str, list] = {}
+from contextvars import ContextVar
+
+# Trilha do treino em curso (para a resposta ficticia de integracao). Lida
+# da trilha a cada chamada: com varios processos (PythonAnywhere), nada de
+# registro so' na memoria de um deles.
+TREINO_SLUG: ContextVar = ContextVar("treino_slug", default=None)
 
 
-def registrar_simulacao(slug: str, regras: list) -> None:
-    """regras: [{"url": regex, "json": resposta}] - devolvidas no lugar da
-    chamada externa (ex.: a API do picking no treino do almoxarifado)."""
-    _simulacao_http[slug] = list(regras or [])
+def _simulacoes() -> list:
+    """simulacao_http da trilha: [{"url": regex, "json": resposta}] devolvida
+    no lugar da chamada externa (ex.: a API do picking do almoxarifado)."""
+    slug = TREINO_SLUG.get()
+    if not slug:
+        return []
+    from .services import bia_trilha_service
+    return (bia_trilha_service.trilha(slug) or {}).get("simulacao_http") or []
 
 
 def _llm_url() -> str:
@@ -160,15 +174,14 @@ def _instalar_guardas() -> None:
         llm = _llm_url()
         if llm and str(url).startswith(llm):
             return original_request(self, method, url, *args, **kwargs)
-        for regras in _simulacao_http.values():
-            for regra in regras:
-                if re.search(regra["url"], str(url)):
-                    resp = requests.models.Response()
-                    resp.status_code = int(regra.get("status", 200))
-                    resp._content = json.dumps(regra.get("json")).encode("utf-8")
-                    resp.headers["Content-Type"] = "application/json"
-                    resp.url = str(url)
-                    return resp
+        for regra in _simulacoes():
+            if re.search(regra["url"], str(url)):
+                resp = requests.models.Response()
+                resp.status_code = int(regra.get("status", 200))
+                resp._content = json.dumps(regra.get("json")).encode("utf-8")
+                resp.headers["Content-Type"] = "application/json"
+                resp.url = str(url)
+                return resp
         raise requests.exceptions.ConnectionError("Modo treino: integração externa desligada.")
 
     requests.sessions.Session.request = request_com_treino
@@ -211,20 +224,41 @@ def _instalar_guardas() -> None:
     original_start = threading.Thread.start
 
     def start_com_treino(self):
-        eng = TREINO_ENGINE.get()
+        eng, slug = TREINO_ENGINE.get(), TREINO_SLUG.get()
         if eng is not None and not getattr(self, "_sync_treino", False):
             run = self.run
 
             def run_treino():
-                token = TREINO_ENGINE.set(eng)
+                token, token_slug = TREINO_ENGINE.set(eng), TREINO_SLUG.set(slug)
                 try:
                     run()
                 finally:
                     TREINO_ENGINE.reset(token)
+                    TREINO_SLUG.reset(token_slug)
             self.run = run_treino
             self._sync_treino = True
         return original_start(self)
     threading.Thread.start = start_com_treino
+
+
+# Sempre liberado no treino: arquivos, a propria trilha, o chat da Bia e
+# a saida. Os avisos de fundo da Bia (novidades, cobranca...) ficam de fora.
+CAMINHOS_COMUNS = (r"^/static/", r"^/treino/", r"^/api/bia/", r"^/api/expedicao/assistente/perguntar$", r"^/logout",
+                   r"^/login", r"^/favicon", r"^/api/maintenance/state$", r"^/api/atualizacoes/ativo$")
+
+
+def _pagina(slug) -> str:
+    from .services import bia_trilha_service
+    t = bia_trilha_service.trilha(slug) or {}
+    return t.get("pagina") or "/treino/sair"
+
+
+def permitido(slug, caminho: str) -> bool:
+    from .services import bia_trilha_service
+    t = bia_trilha_service.trilha(slug) or {}
+    pagina = (t.get("pagina") or "").split("?")[0]
+    padroes = [*CAMINHOS_COMUNS, *(t.get("caminhos") or [])]
+    return caminho == pagina or any(re.search(p, caminho) for p in padroes)
 
 
 def instalar(app) -> None:
@@ -244,8 +278,17 @@ def instalar(app) -> None:
         if not caminho.exists():
             session.pop("treino", None)  # base apagada (expirou): volta ao normal
             return
-        from flask import g
+        from flask import g, jsonify, redirect, request
         g._treino_token = TREINO_ENGINE.set(_engine(caminho))
+        g._treino_slug_token = TREINO_SLUG.set(t.get("slug"))
+        # So' as telas da trilha: o resto do sistema guarda caches em memoria
+        # compartilhados com quem esta' no real - nada de dado de treino nele.
+        if not permitido(t.get("slug"), request.path):
+            g.start_time = time.perf_counter()  # o log do after_request conta com ele
+            if request.path.startswith("/api") or request.method != "GET":
+                return jsonify({"error": "Modo treino: esta tela não faz parte da trilha. "
+                                         "Saia do treino para usar o sistema.", "treino": True}), 403
+            return redirect(_pagina(t.get("slug")))
 
     @app.teardown_request
     def _desligar_treino(_exc=None):
@@ -254,12 +297,16 @@ def instalar(app) -> None:
         if token is not None:
             db.session.remove()
             TREINO_ENGINE.reset(token)
+        token_slug = g.pop("_treino_slug_token", None)
+        if token_slug is not None:
+            TREINO_SLUG.reset(token_slug)
 
     @app.context_processor
     def _treino_na_tela():
         slug = slug_ativo()
         if not slug:
-            return {"treino_slug": None, "treino_titulo": None}
+            return {"treino_slug": None, "treino_titulo": None, "treino_inicio": None}
         from .services import bia_trilha_service
         t = bia_trilha_service.trilha(slug) or {}
-        return {"treino_slug": slug, "treino_titulo": t.get("titulo", slug)}
+        return {"treino_slug": slug, "treino_titulo": t.get("titulo", slug),
+                "treino_inicio": int((session.get("treino") or {}).get("inicio") or 0)}

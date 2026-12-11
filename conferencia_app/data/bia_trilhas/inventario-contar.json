@@ -1,0 +1,111 @@
+{
+  "slug": "inventario-contar",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Contar no inventário cíclico e avulso",
+  "resumo": "Como o conferente conta a lista do inventário cíclico que a gestão distribuiu e registra uma contagem avulsa (local, código, quantidade) — numa base de treino, sem gravar nada de verdade.",
+  "palavras": ["inventario ciclico", "ciclico", "contagem avulsa", "inventario avulso", "inventariar", "contar"],
+  "permissoes": ["PAGE_INVENTARIO_CICLICO_CONTAGEM", "PAGE_LOGISTICA_INVENTARIO"],
+  "gestao_permissao": "PAGE_INVENTARIO_CICLICO_GESTAO",
+  "pagina": "/logistica/inventario?aba=inventariar&sub=contar",
+  "pagina_real": "/logistica/inventario",
+  "caminhos": ["^/logistica/inventario$", "^/api/logistica/inventario-inicial", "^/api/inventario-ciclico/"],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar no inventário cíclico e na contagem avulsa. Você está numa base de TREINO: os itens e os locais são de mentira e nada vai para o sistema real.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#invu-sub button[data-sub=\"contar\"]",
+      "titulo": "Inventário cíclico",
+      "texto": "O cíclico é a contagem que a gestão distribui para você: uma lista de códigos e endereços. Toque em Inventário cíclico.",
+      "avanca": {"tipo": "visivel", "seletor": "#ic-minhas-tbody tr[data-id]"}
+    },
+    {
+      "alvo": "#ic-contar",
+      "titulo": "Sua lista",
+      "texto": "Cada linha diz ONDE ir (endereço) e O QUE contar (código). A quantidade do sistema não aparece: a contagem é cega.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#ic-minhas-tbody tr[data-id]:first-child .ic-qtd",
+      "titulo": "Conte o primeiro item",
+      "texto": "Vá ao endereço AL-TR-02-01 e conte as porcas M10. No treino há 50: digite 50 e toque em Registrar (ou Enter).",
+      "avanca": {"tipo": "contagem", "seletor": "#ic-minhas-tbody tr[data-id]", "maximo": 1}
+    },
+    {
+      "alvo": "#ic-minhas-tbody tr[data-id] .ic-qtd",
+      "titulo": "Conte o segundo item",
+      "texto": "Agora a correia A-42 no AL-TR-02-02. Você só encontrou 7: digite 7 e Registrar — mesmo que pareça pouco, informe o que está vendo.",
+      "avanca": {"tipo": "contagem", "seletor": "#ic-minhas-tbody tr[data-id]", "maximo": 0}
+    },
+    {
+      "alvo": "#ic-contar",
+      "titulo": "E agora?",
+      "texto": "Você não fica sabendo se bateu. O que bateu com o GRV fecha sozinho; o que divergiu vai para a gestão, que libera uma 2ª contagem com OUTRA pessoa — e, se ainda divergir, a 3ª é do gestor.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#invu-sub button[data-sub=\"avulso\"]",
+      "titulo": "Contagem avulsa",
+      "texto": "Achou material fora da sua lista, ou precisa contar um item sem distribuição? Use o Inventário avulso. Toque nele.",
+      "avanca": {"tipo": "visivel", "seletor": "#inv-local"}
+    },
+    {
+      "alvo": "#inv-local",
+      "titulo": "Local",
+      "texto": "Bipe ou digite o local onde o material está. No treino: AL-TR-02-03.",
+      "avanca": {"tipo": "valor", "seletor": "#inv-local"}
+    },
+    {
+      "alvo": "#inv-codigo",
+      "titulo": "Código do produto",
+      "texto": "Bipe ou digite o código: 9-99-00022 (rolamento). O sistema confere o cadastro e trava a unidade do GRV.",
+      "avanca": {"tipo": "valor", "seletor": "#inv-codigo", "igual": "9-99-00022"}
+    },
+    {
+      "alvo": "#inv-quantidade",
+      "titulo": "Quantidade",
+      "texto": "Conte e informe: no treino há 12 rolamentos. Digite 12.",
+      "avanca": {"tipo": "valor", "seletor": "#inv-quantidade", "igual": "12"}
+    },
+    {
+      "alvo": "#inv-salvar",
+      "titulo": "Salvar",
+      "texto": "Toque em Salvar registro. Se a contagem não bater com o GRV, o sistema abre sozinho um ajuste de estoque para a gestão validar.",
+      "avanca": {"tipo": "texto", "seletor": "#inv-status", "contem": "Registro salvo"}
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "É isso: no cíclico você conta a lista que a gestão mandou; no avulso, o que estiver fora dela. Nos dois, sempre o que você vê. Agora umas perguntas rápidas.",
+      "avanca": {"tipo": "ok"}
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Na sua lista do cíclico aparece a quantidade que o sistema tem?",
+      "opcoes": ["Sim, para eu conferir", "Não: a contagem é cega", "Só no item com lote"],
+      "certa": 1,
+      "explicacao": "A contagem é cega: você vê onde ir e o que contar, nunca o saldo."
+    },
+    {
+      "pergunta": "Sua 1ª contagem não bateu com o GRV. Quem faz a 2ª?",
+      "opcoes": ["Eu mesmo, de novo", "Outra pessoa, que a gestão escolhe ao liberar", "Ninguém: vai direto para o ajuste"],
+      "certa": 1,
+      "explicacao": "A recontagem é sempre de outra pessoa; a gestão libera e escolhe quem."
+    },
+    {
+      "pergunta": "Achou material num local que não está na sua lista. O que faz?",
+      "opcoes": ["Ignoro, não é da minha lista", "Registro no Inventário avulso (local, código, quantidade)", "Somo na contagem de outro item"],
+      "certa": 1,
+      "explicacao": "Material fora da lista vai pelo Inventário avulso; o sistema compara com o GRV e abre ajuste se precisar."
+    },
+    {
+      "pergunta": "A contagem avulsa não bateu com o GRV. O que acontece?",
+      "opcoes": ["Nada", "O sistema abre um ajuste de estoque para a gestão validar", "O GRV é corrigido na hora"],
+      "certa": 1,
+      "explicacao": "Abre um ajuste na etapa Validação; o estoque só muda depois que gestão, Finance e Fiscal concluírem."
+    }
+  ]
+}

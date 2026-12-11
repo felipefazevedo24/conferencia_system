@@ -9,6 +9,7 @@
   "gestao_permissao": "PAGE_EXPEDICAO_CONF_CEGA",
   "pagina": "/expedicao/conferencia-cega",
   "pagina_real": "/expedicao/conferencia-cega",
+  "caminhos": ["^/expedicao/conferencia-cega$", "^/api/expedicao/conf-cega", "^/api/expedicao/conferencia-simples/", "^/api/expedicao/romaneio-fat", "^/api/expedicao/assistente/cobranca/historico$", "^/api/compras/st/ordem-st/"],
   "passos": [
     {
       "titulo": "Bem-vindo ao treino",

@@ -8,7 +8,7 @@
  *   visivel   o seletor apareceu na tela
  *   sumiu     o seletor saiu da tela
  *   texto     o seletor contem o texto
- *   contagem  ha' pelo menos N elementos do seletor
+ *   contagem  ha' pelo menos "minimo" (ou no maximo "maximo") elementos do seletor
  *   pagina    a pessoa chegou na tela (regex no caminho da URL)
  *   valor     o campo foi preenchido (ou tem exatamente "igual")
  * Trilha "base" (modo treino na base de treino, varias telas): o passo fica
@@ -22,10 +22,15 @@
     const daUrl = new URLSearchParams(location.search).get("trilha");
     let salvo = null;
     try { salvo = JSON.parse(sessionStorage.getItem(GUARDA) || "null"); } catch (_) { salvo = null; }
-    // Sem ?trilha= na URL: continua a trilha "base" se o treino dela segue ligado.
-    const slug = daUrl || (salvo && window.SYNC_TREINO === salvo.slug ? salvo.slug : null);
+    // Treino na base de treino ligado: a trilha e' a dele (a tela pode ter
+    // reescrito a URL e apagado o ?trilha=). Fora do treino, so' com ?trilha=.
+    const slug = window.SYNC_TREINO || daUrl;
     if (!slug) { try { sessionStorage.removeItem(GUARDA); } catch (_) { /* sem storage */ } return; }
-    const guardar = () => { try { sessionStorage.setItem(GUARDA, JSON.stringify({ slug, passo })); } catch (_) { /* sem storage */ } };
+    const inicio = window.SYNC_TREINO ? window.SYNC_TREINO_INICIO : null;
+    // Continua do passo guardado so' se for o MESMO treino (mesmo inicio);
+    // comecar de novo pela Bia zera a trilha.
+    const continua = salvo && salvo.slug === slug && (inicio ? salvo.inicio === inicio : !daUrl);
+    const guardar = () => { try { sessionStorage.setItem(GUARDA, JSON.stringify({ slug, passo, inicio })); } catch (_) { /* sem storage */ } };
 
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const visivel = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
@@ -69,7 +74,16 @@
         location.href = destino || (base ? "/treino/sair" : (trilha && trilha.pagina_real) || "/");
     }
 
+    // <dialog> aberto com showModal fica na "camada de cima" do navegador,
+    // acima de qualquer z-index: o balao precisa morar dentro dele.
+    function hospedar(alvo) {
+        const abertos = [...document.querySelectorAll("dialog[open]")];
+        const host = (alvo && alvo.closest("dialog[open]")) || abertos[abertos.length - 1] || document.body;
+        if (balao.parentElement !== host) host.append(anel, balao);
+    }
+
     function posicionar(alvo) {
+        hospedar(alvo);
         if (!alvo) {
             anel.style.display = "none";
             balao.style.left = "50%"; balao.style.top = "50%"; balao.style.transform = "translate(-50%, -50%)";
@@ -92,7 +106,10 @@
         if (a.tipo === "visivel") return !!achar(a.seletor);
         if (a.tipo === "sumiu") return !achar(a.seletor);
         if (a.tipo === "texto") { const el = achar(a.seletor); return !!el && el.textContent.toUpperCase().includes(String(a.contem).toUpperCase()); }
-        if (a.tipo === "contagem") return document.querySelectorAll(a.seletor).length >= (a.minimo || 1);
+        if (a.tipo === "contagem") {
+            const n = document.querySelectorAll(a.seletor).length;
+            return a.maximo != null ? n <= a.maximo : n >= (a.minimo || 1);
+        }
         if (a.tipo === "pagina") return new RegExp(a.caminho).test(location.pathname + location.search);
         if (a.tipo === "valor") {
             const el = achar(a.seletor);
@@ -183,8 +200,7 @@
         if (!t) { balao.remove(); anel.remove(); return; }
         trilha = t;
         // Mesma trilha de antes (trocou de tela): continua do passo guardado.
-        // ?trilha= na URL e' o comeco (o botao da Bia); sem ele, a pessoa trocou de tela no meio.
-        irPara(!daUrl && salvo && salvo.slug === slug ? Math.min(salvo.passo, t.passos.length) : 0);
+        irPara(continua ? Math.min(salvo.passo, t.passos.length) : 0);
         timer = setInterval(tique, 300);
         addEventListener("resize", tique);
     });

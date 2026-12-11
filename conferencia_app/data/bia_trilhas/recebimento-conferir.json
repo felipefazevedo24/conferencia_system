@@ -9,6 +9,7 @@
   "gestao_permissao": "PAGE_CONFERENCIA",
   "pagina": "/conferencia",
   "pagina_real": "/conferencia",
+  "caminhos": ["^/conferencia$", "^/api/conferencia/", "^/api/itens/", "^/validar$", "^/api/lock/", "^/api/historico_completo", "^/api/recebimento/", "^/api/admin/recebimento/"],
   "passos": [
     {
       "titulo": "Bem-vindo ao treino",

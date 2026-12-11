@@ -214,8 +214,12 @@ def _pode_padrao(permissao: str) -> bool:
 
 
 def _dados(chave: str) -> dict | None:
+    from .. import treino
     agora = time.monotonic()
-    if chave in _cache and _cache[chave][0] > agora:
+    # No modo treino o radar e' da base de treino: nem le nem grava o cache
+    # (que e' o mesmo de quem esta' no sistema de verdade).
+    em_treino = treino.ativo()
+    if not em_treino and chave in _cache and _cache[chave][0] > agora:
         return _cache[chave][1]
     try:
         dados = MODULOS[chave]["fn"]()
@@ -227,7 +231,8 @@ def _dados(chave: str) -> dict | None:
         except Exception:
             pass
         return None
-    _cache[chave] = (agora + CACHE_SEGUNDOS, dados)
+    if not em_treino:
+        _cache[chave] = (agora + CACHE_SEGUNDOS, dados)
     return dados
 
 

@@ -1,0 +1,135 @@
+{
+  "slug": "enderecar-recebido",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Endereçar o material recebido",
+  "resumo": "Como o almoxarifado guarda o material que chegou: bipa o SKU, bipa o endereço e confirma — numa base de treino, sem gravar nada de verdade nem enviar ao GRV.",
+  "palavras": [
+    "enderecamento",
+    "enderecar",
+    "guardar material",
+    "endereco",
+    "armazenar"
+  ],
+  "permissoes": [
+    "PAGE_RECEBIMENTO_ENDERECAMENTO"
+  ],
+  "gestao_permissao": "MANAGE_RECEBIMENTO_ENDERECAMENTO",
+  "pagina": "/wms/enderecamento",
+  "pagina_real": "/wms/enderecamento",
+  "caminhos": [
+    "^/wms/enderecamento$",
+    "^/api/recebimento/enderecamento",
+    "^/api/enderecamento/"
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar no endereçamento: guardar no lugar certo o que chegou. Você está numa base de TREINO: nada vai para o sistema real nem para o GRV.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "button[data-panel=\"receber\"]",
+      "titulo": "A endereçar",
+      "texto": "Tudo o que foi conferido no recebimento cai nesta fila para ser guardado. Toque em A endereçar.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#pa-list tr.pa-row"
+      }
+    },
+    {
+      "alvo": "#pa-list tr.pa-row",
+      "titulo": "Material esperando endereço",
+      "texto": "Aqui está a NF 900002 com 6 chaves de fenda. A coluna de recebido mostra há quanto tempo o material está parado — quanto antes guardar, melhor.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#pa-list tr.pa-row button.pa-act--primary",
+      "titulo": "Endereçar",
+      "texto": "Leve o material até o local e toque em Endereçar material.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#pa-work[open]"
+      }
+    },
+    {
+      "alvo": "#pa-sku-manual",
+      "titulo": "1 · Bipe o SKU",
+      "texto": "Bipe a etiqueta do material (ou digite). No treino: 9-99-00030 e Enter. O sistema confere se é o material certo e mostra onde ele já está guardado.",
+      "avanca": {
+        "tipo": "texto",
+        "seletor": "#pa-sku-result",
+        "contem": "SKU validado"
+      }
+    },
+    {
+      "alvo": "#pa-address-manual",
+      "titulo": "2 · Bipe o endereço",
+      "texto": "Agora bipe a etiqueta do local onde você vai guardar. No treino: AL-TR-04-01 e Enter.",
+      "avanca": {
+        "tipo": "contagem",
+        "seletor": "#pa-allocations .pa-alloc",
+        "minimo": 1
+      }
+    },
+    {
+      "alvo": "#pa-submit",
+      "titulo": "3 · Confirme",
+      "texto": "A quantidade vai toda para o endereço bipado (6 de 6). Se dividir em dois locais, bipe o segundo e ajuste as quantidades. Confira e confirme.",
+      "avanca": {
+        "tipo": "sumiu",
+        "seletor": "#pa-work[open]"
+      }
+    },
+    {
+      "titulo": "Guardado!",
+      "texto": "No sistema real, o endereço é enviado ao GRV na hora. No treino o envio não acontece, então o item fica 'Aguardando sincronização' — é esperado.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Endereçar é sempre: bipa o SKU, bipa o local, confere a quantidade e confirma. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Qual a ordem certa para endereçar um material?",
+      "opcoes": [
+        "Bipo o local, depois confirmo",
+        "Bipo o SKU do material, bipo o endereço e confirmo",
+        "Digito a quantidade e confirmo"
+      ],
+      "certa": 1,
+      "explicacao": "Primeiro o SKU (confere se é o material certo), depois o endereço, e confirma."
+    },
+    {
+      "pergunta": "O material não cabe todo num local. O que faço?",
+      "opcoes": [
+        "Guardo tudo assim mesmo",
+        "Bipo um segundo endereço e divido as quantidades",
+        "Deixo sem endereçar"
+      ],
+      "certa": 1,
+      "explicacao": "Bipe mais de um endereço e distribua a quantidade entre eles; o total tem que bater."
+    },
+    {
+      "pergunta": "Bipei o SKU e o sistema diz que o material já está em outro endereço. O que isso significa?",
+      "opcoes": [
+        "Erro do sistema",
+        "O material já tem lugar no estoque: guarde junto, ou marque endereço adicional se estiver lotado",
+        "Preciso cancelar o recebimento"
+      ],
+      "certa": 1,
+      "explicacao": "O sistema mostra onde o material já está; se o local estiver lotado, use a opção de endereço adicional."
+    }
+  ]
+}

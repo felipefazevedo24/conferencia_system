@@ -80,6 +80,9 @@ def buscar_localizacao_produto_grv(codigo_interno: str) -> str:
 
     Falhas viram ValueError com a causa real para o operador/suporte, em vez
     de um 502 genérico na tela de endereçamento."""
+    if _em_treino():
+        agregado = (_estoque_do_treino().get("por_codigo") or {}).get(str(codigo_interno or "").strip().upper()) or {}
+        return ";".join(agregado.get("localizacoes") or [])
     cfg = _bridge_config()
     if not cfg["api_url"]:
         raise ValueError("Consulta ao GRV não configurada (ERP_LANCAMENTO_API_URL ausente).")
@@ -109,6 +112,19 @@ def buscar_localizacao_produto_grv(codigo_interno: str) -> str:
     return str(dados.get("localizacao_estoque") or "")
 
 
+def _em_treino() -> bool:
+    from .. import treino
+    return treino.ativo()
+
+
+def _estoque_do_treino() -> dict[str, Any]:
+    """Modo treino das trilhas da Bia: o "GRV" e' o espelho da base de
+    treino (saldos ficticios da trilha). Nao passa pelo _CACHE, que e' o
+    mesmo de quem esta' no sistema de verdade."""
+    from . import estoque_espelho_service
+    return estoque_espelho_service.carregar()
+
+
 def buscar_estoque_grv(empresa: int = 1, forcar_atualizacao: bool = False) -> dict[str, Any]:
     """Retorna o saldo do GRV, cacheado por alguns minutos (a consulta traz
     o estoque inteiro de uma vez, entao nao vale a pena bater a cada request).
@@ -120,6 +136,8 @@ def buscar_estoque_grv(empresa: int = 1, forcar_atualizacao: bool = False) -> di
                 "qtde_reservada", "unidade", "item", "localizacoes": [...]}},
         }
     """
+    if _em_treino():
+        return _estoque_do_treino()
     agora = time.monotonic()
     if not forcar_atualizacao and _CACHE["dados"] is not None and agora < _CACHE["expira_em"]:
         return _CACHE["dados"]
@@ -150,6 +168,8 @@ def buscar_estoque_produtos_grv(codigos: list[str], empresa: int = 1) -> dict[st
     na hora (sem cache): a contagem compara com o saldo do momento sem baixar
     o estoque inteiro. Bridge sem o endpoint levanta LookupError - quem chama
     cai no buscar_estoque_grv."""
+    if _em_treino():
+        return _estoque_do_treino()
     cfg = _bridge_config()
     if not cfg["api_url"]:
         raise ValueError("ERP_LANCAMENTO_API_URL nao configurada para consultar estoque no GRV.")

@@ -190,7 +190,7 @@
     <span><i class="fas fa-graduation-cap"></i> MODO TREINO — {{ treino_titulo }}: dados fictícios, nada vai para o sistema real.</span>
     <a href="/treino/sair" style="color:#1f1300;text-decoration:underline;">Sair do treino</a>
 </div>
-<script>window.SYNC_TREINO = {{ treino_slug|tojson }};</script>
+<script>window.SYNC_TREINO = {{ treino_slug|tojson }}; window.SYNC_TREINO_INICIO = {{ treino_inicio|tojson }};</script>
 {% endif %}
 <div id="wrapper">
     <div id="shell-backdrop"></div>

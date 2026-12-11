@@ -1,0 +1,114 @@
+{
+  "slug": "picking-separar",
+  "versao": 1,
+  "modo": "base",
+  "titulo": "Separar material no picking",
+  "resumo": "Como o almoxarifado abre a OS Pai no Picking, separa o material para a produção e confirma a separação — numa base de treino, sem gravar nada de verdade.",
+  "palavras": [
+    "picking",
+    "separacao",
+    "separar",
+    "lista de material",
+    "os pai",
+    "almoxarifado"
+  ],
+  "permissoes": [
+    "PAGE_INTRALOG_PICKING"
+  ],
+  "gestao_permissao": "PAGE_INTRALOG_PICKING",
+  "pagina": "/intralog/picking",
+  "pagina_real": "/intralog/picking",
+  "caminhos": [
+    "^/intralog/picking$",
+    "^/api/intralog/picking"
+  ],
+  "simulacao_http": [
+    {
+      "url": "listamaterialseparar",
+      "json": [
+        {
+          "servico_raiz": "TR-8001",
+          "n_servico": "TR-8001",
+          "cod_os_completo": "TR-8001/001",
+          "os": "MONTAGEM DO QUADRO (TREINO)",
+          "cod_interno": "9-99-00040",
+          "item": "PARAFUSO ALLEN M6 (TREINO)",
+          "unidade": "PC",
+          "qtde": "20",
+          "qtde_reservada": "20",
+          "qtde_utilizada": "0",
+          "processado": "nao",
+          "origem_diferente": "NAO",
+          "produto": "PRENSA DE TREINO",
+          "orcamento_raiz": "ORC-TREINO"
+        }
+      ]
+    }
+  ],
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar no picking do almoxarifado: separar o material que a produção precisa. Você está numa base de TREINO: a OS e os materiais são de mentira e nada é gravado de verdade.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    },
+    {
+      "alvo": "#cp-tbody [data-ver]",
+      "titulo": "OS Pai",
+      "texto": "Cada linha é uma OS Pai com os materiais que a produção precisa. A lista vem do ERP, ao vivo. Abra a OS TR-8001.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#cp-modal.open"
+      }
+    },
+    {
+      "alvo": "#cp-modal-corpo [data-separar]",
+      "titulo": "Separe",
+      "texto": "Separe os 20 parafusos Allen M6 e confirme tocando no botão de separar. Se faltar material, use a observação da linha para avisar.",
+      "avanca": {
+        "tipo": "visivel",
+        "seletor": "#cp-modal-corpo .cp-sep-badge"
+      }
+    },
+    {
+      "titulo": "Pronto!",
+      "texto": "Picking é: abre a OS Pai, separa cada material e confirma. Se separou errado, dá para estornar a separação. Agora umas perguntas rápidas.",
+      "avanca": {
+        "tipo": "ok"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "De onde vem a lista do Picking?",
+      "opcoes": [
+        "Do ERP, ao vivo",
+        "De uma planilha",
+        "O almoxarifado digita"
+      ],
+      "certa": 0,
+      "explicacao": "A lista vem do ERP ao vivo; o Sync guarda só a confirmação de separação."
+    },
+    {
+      "pergunta": "Faltou parte do material para separar. O que faz?",
+      "opcoes": [
+        "Confirmo a separação mesmo assim",
+        "Registro na observação da linha e aviso",
+        "Apago a linha"
+      ],
+      "certa": 1,
+      "explicacao": "Use a observação para registrar o que faltou; a confirmação é do que foi separado de verdade."
+    },
+    {
+      "pergunta": "Confirmei a separação de um material por engano. O que faço?",
+      "opcoes": [
+        "Nada, não tem volta",
+        "Estorno a separação daquela linha",
+        "Separo de novo"
+      ],
+      "certa": 1,
+      "explicacao": "A linha separada mostra o botão Estornar: use para desfazer a confirmação."
+    }
+  ]
+}
