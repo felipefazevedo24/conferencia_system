@@ -16,7 +16,7 @@ from ..services import inventario_geral_local_service as svc
 from ..services import inventario_geral_service as geral
 from ..services import inventario_passagem_service as passagem
 from .inventario_ciclico_routes import _conferentes
-from .inventario_geral_routes import PERM_CONTAGEM, PERM_GESTAO
+from .inventario_geral_routes import PERM_CONTAGEM, PERM_GESTAO, bloqueio_treino
 
 inventario_geral_local_bp = Blueprint("inventario_geral_local", __name__)
 
@@ -77,6 +77,9 @@ def api_tarefa_acao(tarefa_id, acao):
     tarefa, erro = _tarefa_ou_404(tarefa_id)
     if erro:
         return erro
+    treino = bloqueio_treino()
+    if treino:
+        return jsonify({"error": treino["mensagem"], "treino": treino}), 403
     try:
         if acao == "iniciar":
             svc.iniciar(tarefa, _usuario())
@@ -97,6 +100,9 @@ def api_registrar(tarefa_id):
     tarefa, erro = _tarefa_ou_404(tarefa_id)
     if erro:
         return erro
+    treino = bloqueio_treino()
+    if treino:
+        return jsonify({"error": treino["mensagem"], "treino": treino}), 403
     payload = request.get_json(silent=True) or {}
     inv = svc.tarefa_inventario(tarefa)
     if "inventario_numero" in payload and not geral.numero_confere(inv, payload.get("inventario_numero")):

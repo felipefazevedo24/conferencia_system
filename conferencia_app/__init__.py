@@ -79,6 +79,7 @@ from .routes.estoque_minimo_lote_routes import estoque_minimo_lote_bp
 from .routes.etiqueta_recebimento_routes import etiqueta_recebimento_bp
 from .routes.inventario_geral_routes import inventario_geral_bp
 from .routes.inventario_geral_local_routes import inventario_geral_local_bp
+from .routes.bia_trilha_routes import bia_trilha_bp
 from .routes.inventario_ciclico_routes import inventario_ciclico_bp
 from .routes.logistica_cardex_routes import logistica_cardex_bp
 from .routes.logistica_movimentacao_routes import logistica_movimentacao_bp
@@ -157,6 +158,7 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(etiqueta_recebimento_bp)
     app.register_blueprint(inventario_geral_bp)
     app.register_blueprint(inventario_geral_local_bp)
+    app.register_blueprint(bia_trilha_bp)
     app.register_blueprint(inventario_ciclico_bp)
     app.register_blueprint(logistica_cardex_bp)
     app.register_blueprint(logistica_movimentacao_bp)

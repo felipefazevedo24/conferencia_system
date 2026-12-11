@@ -1,0 +1,121 @@
+{
+  "slug": "inventario-geral-contar",
+  "versao": 1,
+  "titulo": "Contar no inventário geral",
+  "resumo": "Como o conferente entra no inventário, começa um local, lê item, lote e quantidade, corrige um erro e finaliza o local — num inventário de treino, sem gravar nada.",
+  "palavras": ["inventario geral", "contar", "contagem", "conferente", "local", "inventario"],
+  "permissoes": ["PAGE_INVENTARIO_GERAL_CONTAGEM"],
+  "gestao_permissao": "PAGE_INVENTARIO_GERAL_GESTAO",
+  "pagina": "/logistica/inventario-geral?treino=1",
+  "pagina_real": "/logistica/inventario-geral",
+  "passos": [
+    {
+      "titulo": "Bem-vindo ao treino",
+      "texto": "Eu sou a Bia e vou te guiar na contagem do inventário geral. Esta tela está em MODO TREINO: o inventário e os locais são de mentira e nada é gravado. Pode errar à vontade!",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#ig-num-input",
+      "titulo": "Número do inventário",
+      "texto": "A contagem só abre com o número do inventário que a gestão passou. No treino, digite TREINO-01 e toque em Abrir.",
+      "avanca": {"tipo": "visivel", "seletor": "#ig-meus-locais-box"}
+    },
+    {
+      "alvo": "#ig-meus-locais-box",
+      "titulo": "Seus locais",
+      "texto": "Aqui aparecem só os locais que a gestão entregou para você. Você não vê os itens que deveriam estar lá: a contagem é cega, você conta o que está vendo.",
+      "avanca": {"tipo": "ok"}
+    },
+    {
+      "alvo": "#ig-loc-bipar-in",
+      "titulo": "Comece pelo local",
+      "texto": "Vá até o local e bipe a etiqueta dele (ou digite). No treino, digite AL-TR-01-01 e toque em Contar local.",
+      "avanca": {"tipo": "visivel", "seletor": "#ig-modal-contagem.open"}
+    },
+    {
+      "alvo": "#ig-codigo",
+      "titulo": "Leia o item",
+      "texto": "O local fica preso nesta janela. Agora bipe o código do primeiro item que você vê. No treino: 9-99-00001 e Enter.",
+      "avanca": {"tipo": "texto", "seletor": "#ig-prod-info", "contem": "PARAFUSO"}
+    },
+    {
+      "alvo": "#ig-qtd",
+      "titulo": "Quantidade",
+      "texto": "Confira a descrição e conte. Informe o que você VÊ, nunca o que 'deveria ter'. No treino há 12 peças: digite 12 e Enter.",
+      "avanca": {"tipo": "contagem", "seletor": "#ig-minhas-tbody tr.l-minha", "minimo": 1}
+    },
+    {
+      "alvo": "#ig-codigo",
+      "titulo": "Próximo item",
+      "texto": "Leitura salva! O cursor volta para o código. Bipe o próximo item da prateleira: 9-99-00002.",
+      "avanca": {"tipo": "texto", "seletor": "#ig-prod-info", "contem": "CHAPA"}
+    },
+    {
+      "alvo": "#ig-lote",
+      "titulo": "Item controlado por lote",
+      "texto": "Este item é controlado por lote: o campo Lote fica obrigatório. Digite o lote da etiqueta (L-TREINO-7), depois a quantidade 40 e Enter. Se houver mais de um lote do mesmo item, use 'Adicionar lote'.",
+      "avanca": {"tipo": "contagem", "seletor": "#ig-minhas-tbody tr.l-minha", "minimo": 2}
+    },
+    {
+      "alvo": "#ig-finalizar-local",
+      "titulo": "Terminou o local?",
+      "texto": "Olhou tudo o que está no local? Então finalize. Depois de finalizado, o local não aceita mais leitura nem exclusão.",
+      "avanca": {"tipo": "visivel", "seletor": "#ig-dialogo.open"}
+    },
+    {
+      "alvo": "#ig-dialogo-ok",
+      "titulo": "Confirme",
+      "texto": "Confira o número de leituras e confirme.",
+      "avanca": {"tipo": "sumiu", "seletor": "#ig-modal-contagem.open"}
+    },
+    {
+      "alvo": "[data-abrir-local]",
+      "titulo": "Local vazio",
+      "texto": "O próximo local (AL-TR-01-02) está vazio. Abra-o mesmo assim.",
+      "avanca": {"tipo": "visivel", "seletor": "#ig-modal-contagem.open"}
+    },
+    {
+      "alvo": "#ig-finalizar-local",
+      "titulo": "Local vazio também se finaliza",
+      "texto": "Não tem nada no local? Não leia nada: só finalize. O sistema registra o local como VAZIO — isso também é informação para a gestão.",
+      "avanca": {"tipo": "visivel", "seletor": "#ig-dialogo.open"}
+    },
+    {
+      "alvo": "#ig-dialogo-ok",
+      "titulo": "Confirme o local vazio",
+      "texto": "Confirme.",
+      "avanca": {"tipo": "sumiu", "seletor": "#ig-modal-contagem.open"}
+    },
+    {
+      "titulo": "Errou uma leitura?",
+      "texto": "Enquanto o local está em contagem, as suas leituras aparecem em 'Minhas leituras', com uma lixeira para excluir a errada; depois é só ler de novo. Se o inventário for aberto 'por item', em vez dos locais você verá 'Minha lista' com código e endereço — a leitura (local, item, lote, quantidade) é a mesma. Agora umas perguntas rápidas para fechar o treinamento.",
+      "avanca": {"tipo": "ok"}
+    }
+  ],
+  "quiz": [
+    {
+      "pergunta": "Na prateleira há 10 peças, mas você sabe que o sistema 'tinha' 12. O que você informa?",
+      "opcoes": ["12, que é o que o sistema tem", "10, o que estou vendo", "Não informo nada e aviso a gestão"],
+      "certa": 1,
+      "explicacao": "A contagem é cega: você informa sempre o que vê. Quem compara com o sistema é a gestão."
+    },
+    {
+      "pergunta": "Você abriu um local e ele está vazio. O que faz?",
+      "opcoes": ["Finalizo o local sem ler nada", "Pulo o local e deixo em aberto", "Leio qualquer item com quantidade zero"],
+      "certa": 0,
+      "explicacao": "Local vazio também se finaliza: o sistema registra que estava vazio."
+    },
+    {
+      "pergunta": "O item pede lote e há dois lotes diferentes na prateleira. Como registro?",
+      "opcoes": ["Somo tudo num lote só", "Leio um lote e ignoro o outro", "Informo cada lote com a sua quantidade (Adicionar lote)"],
+      "certa": 2,
+      "explicacao": "Cada lote tem o seu saldo: informe lote por lote, com 'Adicionar lote'."
+    },
+    {
+      "pergunta": "Você digitou 100 em vez de 10 e o local ainda está em contagem. O que faz?",
+      "opcoes": ["Excluo a leitura errada em Minhas leituras e leio de novo", "Finalizo e aviso depois", "Leio de novo com -90"],
+      "certa": 0,
+      "explicacao": "Enquanto o local está em contagem você exclui a leitura errada (lixeira) e lê de novo. Depois de finalizado, não dá mais."
+    }
+  ]
+}

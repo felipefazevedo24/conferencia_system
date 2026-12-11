@@ -58,3 +58,9 @@ Busca por código do item ou por local (ou o começo dele, como a rua). Mostra q
 
 ## Baixas avulsas
 Baixa avulsa é uma saída concluída na tela Saída do GRV cujo item não tem OS. O relatório mostra família, grupo, depósito de origem e destino e quem retirou. O valor é quantidade × custo atual do cadastro do produto (não o custo do dia da saída).
+
+## Treinamento do conferente (trilha da Bia)
+- Quem vai contar no inventário geral faz a trilha "Contar no inventário geral" com a Bia: basta pedir no chat ("Bia, me treina no inventário geral").
+- A trilha abre a tela em MODO TREINO: inventário e locais fictícios, nada é gravado. A Bia destaca na tela o campo de cada passo e só avança quando o passo é feito.
+- No fim há um quiz; acertando todas, o treinamento fica registrado.
+- A gestão vê quem está treinado na aba Gestão (card Treinamento dos conferentes) e pode exigir o treinamento para contar. Com a exigência ligada, quem não tem o treinamento não consegue contar no inventário real. Quem já contava antes pode ser registrado como treinado pela gestão, com o motivo.

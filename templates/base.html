@@ -1095,6 +1095,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 {% block extra_js %}{% endblock %}
+<script src="{{ url_for('static', filename='js/bia_trilha.js') }}"></script>
 
 <!-- ===== Bia — assistente virtual (disponível em todas as páginas) ===== -->
 <button id="bia-toggle" class="bia-launcher" type="button" title="Falar com a Bia" aria-label="Assistente Bia" aria-expanded="false">
@@ -1646,7 +1647,7 @@ if ("serviceWorker" in navigator) {
             const data = await r.json();
             t.remove();
             addBot(data.resposta || "Não entendi bem, pode repetir?");
-            if (data.link) addLink(data.link, "Abrir Estoque › Mín. e lote");
+            if (data.link) addLink(data.link, data.link_rotulo || "Abrir Estoque › Mín. e lote");
             if (data.pendencias && data.pendencias.length) addCards(data.pendencias);
             if (data.sugestoes && data.sugestoes.length) renderChips(data.sugestoes);
         } catch (e) {
