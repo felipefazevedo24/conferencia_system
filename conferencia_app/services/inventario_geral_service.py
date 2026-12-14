@@ -342,16 +342,60 @@ def achar_produto(inv: Inventario, codigo) -> Produto | None:
     return produto
 
 
-def registrar_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str) -> Leitura:
+class LeituraRepetida(ValueError):
+    """Mesmo item (e lote) ja' lido neste local nesta contagem: a tela
+    pergunta se soma, substitui ou cancela. Bipar de novo achando que nao
+    tinha entrado contava em dobro."""
+
+    def __init__(self, repetidas: list[dict]):
+        super().__init__("Este item já foi contado neste local.")
+        self.repetidas = repetidas
+
+
+def tratar_repetida(anteriores: list[Leitura], acao, usuario: str, item: Item, local: str, qtde: float) -> None:
+    """acao: None (pergunta), "somar" ou "substituir". Substituir so' as
+    leituras de quem esta' lendo agora: a de outra pessoa nao se apaga daqui."""
+    if not anteriores or acao == "somar":
+        return
+    outros = sorted({l.lido_por for l in anteriores if l.lido_por.upper() != (usuario or "").upper()})
+    if acao == "substituir":
+        if outros:
+            raise ValueError(f"A contagem anterior deste item aqui é de {', '.join(outros)}: não dá para substituir. "
+                             "Some ou cancele.")
+        for l in anteriores:
+            db.session.delete(l)
+        return
+    ultima = max(anteriores, key=lambda l: l.lido_em or datetime.min)
+    raise LeituraRepetida([{
+        "codigo": item.codigo_interno, "lote": item.lote or "", "local": local, "unidade": item.unidade or "",
+        "quantidade": round(sum(l.quantidade for l in anteriores), 6), "nova": qtde,
+        "leitores": sorted({l.lido_por for l in anteriores}), "pode_substituir": not outros,
+        "lido_em": ultima.lido_em.strftime("%H:%M") if ultima.lido_em else ""}])
+
+
+def ler_varios(pedidos, ler) -> list[Leitura]:
+    """Varios lotes de uma vez: junta as repetidas de todos numa pergunta so'."""
+    leituras, repetidas = [], []
+    for pedido in pedidos:
+        try:
+            leituras.append(ler(*pedido))
+        except LeituraRepetida as exc:
+            repetidas += exc.repetidas
+    if repetidas:
+        raise LeituraRepetida(repetidas)
+    return leituras
+
+
+def registrar_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str, acao=None) -> Leitura:
     """Operador leu local + item (+ lote) + quantidade. Vale pra rodada em
     que o item esta' (2a se pendente, 3a se aguardando). Item/lote sem saldo
     no sistema entra na hora com 1a contagem = 0."""
-    leitura = _nova_leitura(inv, local, codigo, lote, quantidade, usuario)
+    leitura = _nova_leitura(inv, local, codigo, lote, quantidade, usuario, acao)
     db.session.commit()
     return leitura
 
 
-def registrar_leituras(inv: Inventario, local, codigo, lotes, usuario: str) -> list[Leitura]:
+def registrar_leituras(inv: Inventario, local, codigo, lotes, usuario: str, acao=None) -> list[Leitura]:
     """Varios lotes do mesmo item no mesmo local, numa leitura so' (como no
     inventario rotativo). Cada lote vira uma leitura propria; tudo ou nada."""
     lotes = [l for l in (lotes or []) if isinstance(l, dict)]
@@ -362,7 +406,8 @@ def registrar_leituras(inv: Inventario, local, codigo, lotes, usuario: str) -> l
     if repetido:
         raise ValueError(f"O lote {repetido} foi informado mais de uma vez - some as quantidades numa linha só.")
     try:
-        leituras = [_nova_leitura(inv, local, codigo, l.get("lote"), l.get("quantidade"), usuario) for l in lotes]
+        leituras = ler_varios([(l.get("lote"), l.get("quantidade")) for l in lotes],
+                              lambda lt, q: _nova_leitura(inv, local, codigo, lt, q, usuario, acao))
     except ValueError:
         db.session.rollback()
         raise
@@ -370,7 +415,7 @@ def registrar_leituras(inv: Inventario, local, codigo, lotes, usuario: str) -> l
     return leituras
 
 
-def _nova_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str) -> Leitura:
+def _nova_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str, acao=None) -> Leitura:
     _exigir_aberto(inv)
     local = _txt(local).upper()[:80]
     if not local:
@@ -404,6 +449,7 @@ def _nova_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario: str
         _exigir_vez(inv, item, rodada, local, usuario)
     if rodada == 3 and any(l.lido_por.upper() == (usuario or "").upper() for l in _leituras(item, 2)):
         raise ValueError("A 3ª contagem deste item precisa ser feita por outra pessoa (você leu na 2ª).")
+    tratar_repetida([l for l in _leituras(item, rodada) if _txt(l.local).upper() == local], acao, usuario, item, local, qtde)
     leitura = Leitura(inventario_id=inv.id, item=item, rodada=rodada, recontagem=item.recontagens or 0,
                       local=local, quantidade=qtde, lido_por=usuario, lido_em=agora_br())
     db.session.add(leitura)

@@ -109,9 +109,13 @@ def api_registrar(tarefa_id):
     if "inventario_numero" in payload and not geral.numero_confere(inv, payload.get("inventario_numero")):
         return jsonify({"error": f"O inventário {payload.get('inventario_numero') or '(vazio)'} não está em andamento. "
                                  "Confira o número com a gestão do inventário."}), 409
+    acao = payload.get("acao") if payload.get("acao") in ("somar", "substituir") else None
     try:
         leituras = svc.registrar(tarefa, payload.get("codigo"), payload.get("lote"), payload.get("quantidade"),
-                                 _usuario(), lotes=payload.get("lotes"))
+                                 _usuario(), lotes=payload.get("lotes"), acao=acao)
+    except geral.LeituraRepetida as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc), "repetidas": exc.repetidas}), 409
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     # Contagem cega: so' confirma o que ele mesmo leu.

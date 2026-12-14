@@ -219,7 +219,7 @@ def leituras_da_tarefa(tarefa: Tarefa) -> list[Leitura]:
 
 
 # ── Leitura ────────────────────────────────────────────────────────────
-def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str) -> Leitura:
+def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str, acao=None) -> Leitura:
     """Como a leitura do modo por item, mas o local vem da tarefa e nao ha'
     regra de item: o operador nao sabe o que era esperado ali. Item ja'
     apurado tambem aceita (fica no historico de passagem, sem mudar o item)."""
@@ -243,6 +243,9 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
                     lote=lote, qtde_sistema=0, adicionado_manual=True, adicionado_por=usuario)
         db.session.add(item)
         db.session.flush()
+    anteriores = (Leitura.query.join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+                  .filter(LeituraTarefa.tarefa_id == tarefa.id, Leitura.item_id == item.id).all())
+    geral.tratar_repetida(anteriores, acao, usuario, item, tarefa.local, qtde)
     leitura = Leitura(inventario_id=inv.id, item=item, rodada=2 if tarefa.passada == 1 else 3,
                       recontagem=item.recontagens or 0, local=tarefa.local, quantidade=qtde,
                       lido_por=usuario, lido_em=agora_br())
@@ -251,7 +254,7 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
     return leitura
 
 
-def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None) -> list[Leitura]:
+def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None, acao=None) -> list[Leitura]:
     """Uma leitura, ou varios lotes do mesmo item de uma vez (tudo ou nada)."""
     inv = tarefa_inventario(tarefa)
     _exigir_local(inv)
@@ -269,7 +272,7 @@ def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None
     else:
         pedidos = [(lote, quantidade)]
     try:
-        leituras = [_nova_leitura(inv, tarefa, codigo, lt, q, usuario) for lt, q in pedidos]
+        leituras = geral.ler_varios(pedidos, lambda lt, q: _nova_leitura(inv, tarefa, codigo, lt, q, usuario, acao))
     except ValueError:
         db.session.rollback()
         raise

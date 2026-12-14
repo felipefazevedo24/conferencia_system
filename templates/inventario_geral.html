@@ -795,6 +795,7 @@
                 </div>
                 <div class="ig-form-acoes">
                     <button type="button" class="eui-btn eui-btn--ghost" id="ig-dialogo-voltar">Voltar</button>
+                    <button type="button" class="eui-btn eui-btn--ghost hidden" id="ig-dialogo-alt"></button>
                     <button type="button" class="eui-btn eui-btn--primary" id="ig-dialogo-ok"></button>
                 </div>
             </div>
@@ -922,7 +923,7 @@
             throw erro;
         }
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || ("Erro " + r.status));
+        if (!r.ok) { const erro = new Error(d.error || ("Erro " + r.status)); erro.dados = d; throw erro; }
         return d;
     }
 
@@ -1047,7 +1048,8 @@
     // ── Dialogo da propria tela (no lugar de confirm/prompt do navegador) ──
     // Resolve null em "Voltar"; com campo, o texto digitado; sem campo, true.
     let dialogoResolver = null, dialogoCampo = false, dialogoObrigatorio = false;
-    function dialogo({ titulo, texto, botao, perigo, campo, obrigatorio }) {
+    // alternativa: segundo botao de acao; resolve com "alt".
+    function dialogo({ titulo, texto, botao, perigo, campo, obrigatorio, alternativa, voltar }) {
         if (dialogoResolver) fecharDialogo(null);
         $("ig-dialogo-titulo").textContent = titulo;
         $("ig-dialogo-texto").innerHTML = texto || "";  // montado aqui, com esc() no que vem de dado
@@ -1055,6 +1057,9 @@
         $("ig-dialogo-campo-wrap").classList.toggle("hidden", !campo);
         $("ig-dialogo-rotulo").textContent = campo || "";
         $("ig-dialogo-campo").value = "";
+        $("ig-dialogo-alt").classList.toggle("hidden", !alternativa);
+        $("ig-dialogo-alt").textContent = alternativa || "";
+        $("ig-dialogo-voltar").textContent = voltar || "Voltar";
         const ok = $("ig-dialogo-ok");
         ok.textContent = botao;
         ok.className = "eui-btn " + (perigo ? "eui-btn--danger" : "eui-btn--primary");
@@ -1069,6 +1074,7 @@
         if (resolver) resolver(valor);
     }
     $("ig-dialogo-voltar").addEventListener("click", () => fecharDialogo(null));
+    $("ig-dialogo-alt").addEventListener("click", () => fecharDialogo("alt"));
     $("ig-dialogo-ok").addEventListener("click", () => {
         if (!dialogoCampo) { fecharDialogo(true); return; }
         const texto = $("ig-dialogo-campo").value.trim();
@@ -2120,16 +2126,24 @@
         }
         const btn = $("ig-registrar");
         btn.disabled = true;
+        const falhas = falhasRede();
+        const enviar = (acao) => tarefaAtual
+            ? api(`/api/inventario-geral/locais/tarefas/${tarefaAtual.id}/leituras`, { method: "POST", body: JSON.stringify({
+                inventario_numero: numeroContagem, codigo: $("ig-codigo").value, lote: $("ig-lote").value,
+                quantidade: $("ig-qtd").value, ...(lotes ? { lotes } : {}), ...(acao ? { acao } : {}) }) })
+            : api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
+                inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
+                local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
+                ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}), ...(acao ? { acao } : {}) }) });
         try {
-            const falhas = falhasRede();
-            const r = tarefaAtual
-                ? await api(`/api/inventario-geral/locais/tarefas/${tarefaAtual.id}/leituras`, { method: "POST", body: JSON.stringify({
-                    inventario_numero: numeroContagem, codigo: $("ig-codigo").value, lote: $("ig-lote").value,
-                    quantidade: $("ig-qtd").value, ...(lotes ? { lotes } : {}) }) })
-                : await api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
-                    inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
-                    local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
-                    ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}) }) });
+            let r;
+            try { r = await enviar(); } catch (e) {
+                const rep = e.dados && e.dados.repetidas;
+                if (!rep) throw e;
+                const acao = await perguntarRepetida(rep);
+                if (!acao) { btn.disabled = false; return; }
+                r = await enviar(acao);
+            }
             if (falhas && !tarefaAtual) guardarFalhas(0);
             const qtdTotal = r.leituras.reduce((s, l) => s + l.quantidade, 0);
             toast(`${r.message} ${r.leitura ? r.leitura.local : r.local} · ${produto.codigo_interno} · ${num(qtdTotal)}`, "success");
@@ -2143,6 +2157,18 @@
             toast(e.rede ? "Sem conexão. Antes de salvar de novo, veja em Minhas leituras se já entrou." : e.message, "error");
         }
         btn.disabled = false;
+    }
+    // Mesmo item (e lote) ja' lido neste local nesta contagem: somar, substituir ou cancelar.
+    async function perguntarRepetida(rep) {
+        const un = (x) => x.unidade ? " " + esc(x.unidade) : "";
+        const linhas = rep.map((x) => `<b>${esc(x.codigo)}</b>${x.lote ? ` · lote ${esc(x.lote)}` : ""} já foi contado em ${esc(x.local)}: `
+            + `<b>${num(x.quantidade)}${un(x)}</b> (${esc(x.leitores.join(", "))}${x.lido_em ? ", " + esc(x.lido_em) : ""}).<br>`
+            + `Agora: <b>${num(x.nova)}${un(x)}</b> · somando dá ${num(x.quantidade + x.nova)}${un(x)}.`).join("<br><br>");
+        const pode = rep.every((x) => x.pode_substituir);
+        const r = await dialogo({ titulo: "Item já contado neste local", texto: linhas
+                + (pode ? "" : "<br><br>A contagem anterior é de outra pessoa: não dá para substituir."),
+            botao: "Somar", alternativa: pode ? "Substituir" : null, voltar: "Cancelar" });
+        return r === "alt" ? "substituir" : r ? "somar" : null;
     }
     // Tentativas que nao chegaram ao servidor: seguem junto da proxima que chegar.
     function falhasRede() { try { return Number(sessionStorage.getItem("ig-falhas-rede")) || 0; } catch (_) { return 0; } }

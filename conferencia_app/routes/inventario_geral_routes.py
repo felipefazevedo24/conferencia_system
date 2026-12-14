@@ -258,13 +258,17 @@ def api_registrar_leitura():
     treino = bloqueio_treino()
     if treino:
         return jsonify({"error": treino["mensagem"], "treino": treino}), 403
+    acao = payload.get("acao") if payload.get("acao") in ("somar", "substituir") else None
     try:
         if payload.get("lotes"):
             leituras = svc.registrar_leituras(inv, payload.get("local"), payload.get("codigo"), payload.get("lotes"),
-                                              _usuario())
+                                              _usuario(), acao)
         else:
             leituras = [svc.registrar_leitura(inv, payload.get("local"), payload.get("codigo"), payload.get("lote"),
-                                              payload.get("quantidade"), _usuario())]
+                                              payload.get("quantidade"), _usuario(), acao)]
+    except svc.LeituraRepetida as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc), "repetidas": exc.repetidas}), 409
     except ValueError as exc:
         db.session.rollback()
         svc.registrar_evento(inv, Evento.ERRO, _usuario(), codigo=payload.get("codigo"), local=payload.get("local"),
