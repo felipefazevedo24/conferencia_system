@@ -2148,12 +2148,12 @@
     function falhasRede() { try { return Number(sessionStorage.getItem("ig-falhas-rede")) || 0; } catch (_) { return 0; } }
     function guardarFalhas(n) { try { sessionStorage.setItem("ig-falhas-rede", String(n)); } catch (_) { /* sem storage */ } }
 
-    // Itens sem contagem: travam o encerramento da 1a. Lista + planilha pra mandar contar.
+    // Enderecos que ninguem foi contar: travam o encerramento da 1a. Lista + planilha pra mandar contar.
     function avisoSemContagem(itens, titulo) {
         const end = (i) => i.enderecos.length ? i.enderecos.join(", ") : "sem endereço";
         const csv = "\ufeffCódigo;Lote;Descrição;Endereços\n" + itens.map((i) => [i.codigo, i.lote, i.descricao, end(i)]
             .map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(";")).join("\n");
-        return dialogo({ titulo, botao: "Fechar", texto: `<b>${inteiro(itens.length)} item(ns) sem contagem.</b> Conte (ou registre zero) antes de encerrar.
+        return dialogo({ titulo, botao: "Fechar", texto: `<b>${inteiro(new Set(itens.flatMap((i) => i.enderecos)).size)} endereço(s) onde ninguém leu nada.</b> Conte o que estiver lá antes de continuar. Abaixo, o que o GRV diz que tem neles.
             <div class="ig-scroll" style="max-height:40vh;margin-top:10px;"><table class="ig-table"><thead><tr><th>Endereço</th><th>Código</th><th>Descrição</th></tr></thead><tbody>
             ${itens.map((i) => `<tr><td class="c-end">${esc(end(i))}</td><td class="ig-cod">${esc(i.codigo)}${i.lote ? ` · lote ${esc(i.lote)}` : ""}</td><td class="c-desc">${esc(i.descricao)}</td></tr>`).join("")}
             </tbody></table></div>
