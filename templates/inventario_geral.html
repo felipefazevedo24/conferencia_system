@@ -473,8 +473,16 @@
             </div>
             <div class="ig-dist-form">
                 <div class="ig-field">
-                    <label for="ig-loc-alvo">Rua / prateleira (endereços do GRV)</label>
-                    <select class="eui-input" id="ig-loc-alvo"><option value="">—</option></select>
+                    <label for="ig-loc-deposito">Depósito</label>
+                    <select class="eui-input" id="ig-loc-deposito"><option value="">—</option></select>
+                </div>
+                <div class="ig-field">
+                    <label for="ig-loc-rua">Rua</label>
+                    <select class="eui-input" id="ig-loc-rua"><option value="">—</option></select>
+                </div>
+                <div class="ig-field">
+                    <label for="ig-loc-prateleira">Prateleira <span style="text-transform:none;font-weight:400;">(opcional)</span></label>
+                    <select class="eui-input" id="ig-loc-prateleira"><option value="">—</option></select>
                 </div>
                 <div class="ig-field ig-full">
                     <label for="ig-loc-texto">Ou digite os locais <span style="text-transform:none;font-weight:400;">(um por linha — vale local fora do cadastro)</span></label>
@@ -1416,6 +1424,8 @@
     $("ig-familia").addEventListener("change", atualizarCamposDist);
     $("ig-deposito").addEventListener("change", atualizarRuas);
     $("ig-rua").addEventListener("change", atualizarPrateleiras);
+    $("ig-loc-deposito").addEventListener("change", locAtualizarRuas);
+    $("ig-loc-rua").addEventListener("change", locAtualizarPrateleiras);
     $("ig-btn-buscar-dist").addEventListener("click", buscarItensDist);
     $("ig-btn-distribuir").addEventListener("click", distribuirSelecao);
     $("ig-sel-busca").addEventListener("input", renderSelecao);
@@ -1443,6 +1453,7 @@
         btn.disabled = true;
         try {
             const p = await api(url, { method: "POST", body: JSON.stringify({ para }) });
+            if (p.sem_leitura && p.sem_leitura.length) { await avisoSemContagem(p.sem_leitura, `Transferir para ${para}`); btn.disabled = false; return; }
             const avisos = [];
             if (p.primeira) avisos.push("A primeira contagem desta lista é encerrada e as leituras dela não podem mais ser excluídas.");
             if (p.nao_lidos) avisos.push(`<b>${inteiro(p.nao_lidos)} linha(s) sem leitura</b> contam como 0 na primeira contagem.`);
@@ -1750,18 +1761,32 @@
 
     // ── Gestao por local ────────────────────────────────────────────────
     let painelLocais = null, locOpcoes = null, locPrevia = [];
+    // Deposito -> rua (o principal) -> prateleira opcional; vazia = rua inteira.
+    function locRuaEscolhida() {
+        const g = ((locOpcoes && locOpcoes.ruas) || []).find((d) => d.deposito === $("ig-loc-deposito").value);
+        return { ruas: g ? g.ruas : [], rua: g ? g.ruas.find((r) => r.valor === $("ig-loc-rua").value) : null };
+    }
+    function locAtualizarRuas() {
+        const { ruas } = locRuaEscolhida();
+        opcoesSelect($("ig-loc-rua"), ruas, $("ig-loc-deposito").value ? "Escolha a rua" : "Escolha o depósito primeiro");
+        locAtualizarPrateleiras();
+    }
+    function locAtualizarPrateleiras() {
+        const { rua } = locRuaEscolhida();
+        opcoesSelect($("ig-loc-prateleira"), rua ? rua.prateleiras : [], rua ? "Rua inteira" : "Escolha a rua primeiro");
+    }
+    const locAlvo = () => $("ig-loc-prateleira").value || $("ig-loc-rua").value;
     async function carregarLocais() {
         const [p, o] = await Promise.all([api("/api/inventario-geral/locais"),
             locOpcoes ? Promise.resolve(locOpcoes) : api("/api/inventario-geral/distribuicao/opcoes")]);
         painelLocais = p; locOpcoes = o;
     }
     function desenharLocais() {
-        const sel = $("ig-loc-alvo");
+        const sel = $("ig-loc-deposito");
         if (locOpcoes && sel.options.length <= 1) {
-            sel.innerHTML = '<option value="">— escolha —</option>' + (locOpcoes.ruas || []).map((g) => `<optgroup label="${esc(g.deposito)}">`
-                + g.ruas.map((r) => `<option value="${esc(r.valor)}">${esc(r.valor)} — rua inteira</option>`
-                    + r.prateleiras.map((p) => `<option value="${esc(p.valor)}">&nbsp;&nbsp;↳ ${esc(p.valor)} ${esc(String(p.rotulo).replace(/^[^(]*/, ""))}</option>`).join("")).join("")
-                + "</optgroup>").join("");
+            const lista = locOpcoes.ruas || [];
+            opcoesSelect(sel, lista.map((d) => d.deposito), lista.length ? "Escolha o depósito" : "Nenhuma rua no estoque");
+            locAtualizarRuas();
         }
         if (!painelLocais) { $("ig-loc-tbody").innerHTML = '<tr><td colspan="7" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i></td></tr>'; return; }
         const t = painelLocais.totais;
@@ -1786,7 +1811,7 @@
     }
     async function buscarLocais() {
         try {
-            const r = await api("/api/inventario-geral/locais/previa", { method: "POST", body: JSON.stringify({ alvo: $("ig-loc-alvo").value, texto: $("ig-loc-texto").value }) });
+            const r = await api("/api/inventario-geral/locais/previa", { method: "POST", body: JSON.stringify({ alvo: locAlvo(), texto: $("ig-loc-texto").value }) });
             if (!locOpcoes) locOpcoes = await api("/api/inventario-geral/distribuicao/opcoes");
             locPrevia = r.locais;
             $("ig-loc-sel-tbody").innerHTML = locPrevia.map((l) => `<tr>
@@ -1844,6 +1869,8 @@
     async function encerrarLocais(etapa) {
         let texto;
         if (etapa === "primeira") {
+            const { itens } = await api("/api/inventario-geral/sem-contagem");
+            if (itens.length) { await avisoSemContagem(itens, "Encerrar a 1ª contagem dos locais"); return; }
             texto = "Apura os itens pendentes com a soma dos locais contados. O que bater com o sistema fica <b>Confere</b>; o resto vai para recontagem.<br><br>Local não contado não entra: o que estava nele conta como não encontrado.";
         } else {
             const p = (await api("/api/inventario-geral/locais")).recontagem;
@@ -2121,7 +2148,22 @@
     function falhasRede() { try { return Number(sessionStorage.getItem("ig-falhas-rede")) || 0; } catch (_) { return 0; } }
     function guardarFalhas(n) { try { sessionStorage.setItem("ig-falhas-rede", String(n)); } catch (_) { /* sem storage */ } }
 
-    function confirmarEncerrar(rodada) {
+    // Itens sem contagem: travam o encerramento da 1a. Lista + planilha pra mandar contar.
+    function avisoSemContagem(itens, titulo) {
+        const end = (i) => i.enderecos.length ? i.enderecos.join(", ") : "sem endereço";
+        const csv = "\ufeffCódigo;Lote;Descrição;Endereços\n" + itens.map((i) => [i.codigo, i.lote, i.descricao, end(i)]
+            .map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(";")).join("\n");
+        return dialogo({ titulo, botao: "Fechar", texto: `<b>${inteiro(itens.length)} item(ns) sem contagem.</b> Conte (ou registre zero) antes de encerrar.
+            <div class="ig-scroll" style="max-height:40vh;margin-top:10px;"><table class="ig-table"><thead><tr><th>Endereço</th><th>Código</th><th>Descrição</th></tr></thead><tbody>
+            ${itens.map((i) => `<tr><td class="c-end">${esc(end(i))}</td><td class="ig-cod">${esc(i.codigo)}${i.lote ? ` · lote ${esc(i.lote)}` : ""}</td><td class="c-desc">${esc(i.descricao)}</td></tr>`).join("")}
+            </tbody></table></div>
+            <a class="ig-link" style="display:inline-block;margin-top:10px;" download="itens-sem-contagem.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}"><i class="fas fa-file-excel"></i> Baixar planilha</a>` });
+    }
+    async function confirmarEncerrar(rodada) {
+        if (rodada === 2) {
+            const { itens } = await api("/api/inventario-geral/sem-contagem");
+            if (itens.length) { await avisoSemContagem(itens, "Encerrar a 2ª contagem"); return false; }
+        }
         const r = estado.resumo || {};
         const total = rodada === 2 ? r["Pendente"] : r["Aguardando 3ª"];
         const semLeitura = total - (rodada === 2 ? r.lidas_2a : r.lidas_3a);
@@ -2263,7 +2305,7 @@
         if (e.target.closest("#ig-loc-distribuir")) { distribuirLocais(); return; }
         if (e.target.closest("#ig-loc-faltam")) {
             $("ig-loc-texto").value = (painelLocais.grv_sem_distribuicao || []).join("\n");
-            $("ig-loc-alvo").value = ""; $("ig-loc-texto").focus(); return;
+            $("ig-loc-deposito").value = ""; locAtualizarRuas(); $("ig-loc-texto").focus(); return;
         }
         const locDet = e.target.closest("[data-loc-det]");
         if (locDet) { verLocal(locDet.dataset.locDet); return; }

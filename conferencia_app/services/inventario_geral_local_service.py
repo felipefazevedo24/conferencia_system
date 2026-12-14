@@ -338,6 +338,24 @@ def _depois(inv: Inventario, usuario: str, rodada: int) -> None:
         geral._conferir_movimento(inv, usuario)
 
 
+def sem_contagem_1a(inv: Inventario) -> list[dict]:
+    """Itens com saldo em endereco do GRV que ninguem contou: encerrar daria o
+    que estava la' como nao encontrado sem ninguem ter ido ver."""
+    contados = _ultimas_contadas(tarefas(inv))
+    faltam: dict[str, list[str]] = {}
+    for local, codigos in esperados_por_local(inv).items():
+        if local not in contados:
+            for c in codigos:
+                faltam.setdefault(c, []).append(local)
+    if not faltam:
+        return []
+    itens = Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE, *geral.filtro_escopo(inv)).all()
+    return geral.ordem_por_endereco([
+        {"codigo": i.codigo_interno, "lote": i.lote or "", "descricao": i.descricao or "",
+         "enderecos": sorted(faltam[geral._txt(i.codigo_interno).upper()], key=_ordem)}
+        for i in itens if geral._txt(i.codigo_interno).upper() in faltam])
+
+
 def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
     """Apura os itens pendentes com a soma dos locais contados. Local nao
     contado nao entra: o que estava nele conta como nao encontrado."""
@@ -349,6 +367,11 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
                          f"{'…' if len(abertas) > 10 else ''}). Peça para finalizar ou cancele antes de encerrar.")
     if not any(t.status == Tarefa.CONTADO for t in tarefas(inv)):
         raise ValueError("Nenhum local foi contado ainda.")
+    faltam = sem_contagem_1a(inv)
+    if faltam:
+        locais = sorted({l for f in faltam for l in f["enderecos"]}, key=_ordem)
+        raise ValueError(f"{len(locais)} endereço(s) do GRV com saldo ainda não foram contados ({', '.join(locais[:10])}"
+                         f"{'…' if len(locais) > 10 else ''}). Distribua e conte antes de encerrar.")
     total, agora, apurados = vigentes(inv), agora_br(), {}
     for item in Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE,
                                   *geral.filtro_escopo(inv)).all():

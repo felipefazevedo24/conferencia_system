@@ -458,6 +458,10 @@ def encerrar_rodada(inv: Inventario, rodada: int, usuario: str) -> dict:
     agora = agora_br()
     apurados = {}
     if rodada == 2:
+        faltam = sem_contagem_1a(inv)
+        if faltam:
+            raise ValueError(f"{len(faltam)} item(ns) sem nenhuma leitura nesta contagem. "
+                             "Conte (ou registre zero) antes de encerrar.")
         for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE, so_escopo=True):
             _fechar_2a(item, agora)  # sempre vai pra 3a: duas pessoas contam todo item
             apurados[item.status] = apurados.get(item.status, 0) + 1
@@ -482,6 +486,32 @@ def encerrar_rodada(inv: Inventario, rodada: int, usuario: str) -> dict:
         registrar_evento(inv, Evento.RODADA, usuario, rodada=rodada)
         _conferir_movimento(inv, usuario)
     return apurados
+
+
+def enderecos_grv(inv: Inventario) -> dict[str, list[str]]:
+    """{codigo: enderecos} da foto do GRV tirada na abertura."""
+    mapa: dict[str, set[str]] = {}
+    for codigo, localizacao in db.session.query(RetratoGrv.codigo, RetratoGrv.localizacao).filter(
+            RetratoGrv.inventario_id == inv.id):
+        for parte in re.split(r"[;,]", localizacao or ""):
+            if parte.strip():
+                mapa.setdefault(_txt(codigo).upper(), set()).add(parte.strip().upper())
+    return {c: sorted(e, key=ciclico._ordem_endereco) for c, e in mapa.items()}
+
+
+def ordem_por_endereco(linhas: list[dict]) -> list[dict]:
+    """Na ordem de quem anda pelo estoque; sem endereco no fim."""
+    return sorted(linhas, key=lambda l: (ciclico._ordem_endereco(l["enderecos"][0]) if l["enderecos"] else [(2, 0, "")],
+                                         _txt(l["codigo"]).upper()))
+
+
+def sem_contagem_1a(inv: Inventario) -> list[dict]:
+    """Itens da 1a contagem fisica sem nenhuma leitura: encerrar daria 0 sem
+    ninguem ter ido ver, entao isso trava o encerramento."""
+    itens = [i for i in _itens_com_leituras(inv, Item.STATUS_PENDENTE, so_escopo=True) if not _leituras(i, 2)]
+    enderecos = enderecos_grv(inv) if itens else {}
+    return ordem_por_endereco([{"codigo": i.codigo_interno, "lote": i.lote or "", "descricao": i.descricao or "",
+                                "enderecos": enderecos.get(_txt(i.codigo_interno).upper(), [])} for i in itens])
 
 
 def _fechar_2a(item: Item, agora: datetime) -> None:
@@ -968,7 +998,14 @@ def previa_transferencia(dist: Distribuicao, para: str) -> dict:
         db.session.query(Item.codigo_interno).join(Leitura, Leitura.item_id == Item.id)
         .filter(Leitura.inventario_id == inv.id, Leitura.rodada == 2, Leitura.recontagem == Item.recontagens,
                 db.func.upper(Leitura.lido_por) == para).distinct())} & codigos
-    return {"nao_lidos": nao_lidos, "ja_leu": sorted(ja_leu)}
+    # Linha sem leitura de item que ainda esta' na 1a: trava a transferencia.
+    # Codigo sem linha de Item (sem saldo no sistema) nao aceita zero, entao fica de fora.
+    pendentes = set() if dist.transferencias else {_txt(c).upper() for (c,) in db.session.query(Item.codigo_interno).filter(
+        Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE)}
+    sem_leitura = ordem_por_endereco([
+        {"codigo": l.codigo, "lote": "", "descricao": l.descricao or "", "enderecos": [l.endereco] if l.endereco else []}
+        for l in dist.itens if _txt(l.codigo).upper() in pendentes and not linha_lida(l, lidos)])
+    return {"nao_lidos": nao_lidos, "ja_leu": sorted(ja_leu), "sem_leitura": sem_leitura}
 
 
 def transferir(dist: Distribuicao, para: str, usuario: str) -> Transferencia:
@@ -985,10 +1022,13 @@ def transferir(dist: Distribuicao, para: str, usuario: str) -> Transferencia:
         raise ValueError(f"{dist.conferente} fez a primeira contagem - escolha outra pessoa para a segunda.")
     if dist.transferencias and dist.transferencias[-1].para.upper() == para.upper():
         raise ValueError(f"A lista já está com {para}.")
-    primeira_vez, agora = not dist.transferencias, agora_br()
+    primeira_vez, agora, previa = not dist.transferencias, agora_br(), previa_transferencia(dist, para)
+    if previa["sem_leitura"]:
+        raise ValueError(f"{len(previa['sem_leitura'])} linha(s) da lista sem leitura. "
+                         "Conte (ou registre zero) antes de transferir.")
     transferencia = Transferencia(
         de=dist.transferencias[-1].para if dist.transferencias else dist.conferente, para=para,
-        nao_lidos=previa_transferencia(dist, para)["nao_lidos"], transferido_por=usuario, transferido_em=agora)
+        nao_lidos=previa["nao_lidos"], transferido_por=usuario, transferido_em=agora)
     dist.transferencias.append(transferencia)
     db.session.flush()
     if primeira_vez:

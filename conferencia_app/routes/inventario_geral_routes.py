@@ -292,6 +292,17 @@ def api_excluir_leitura(leitura_id):
     return jsonify({"message": "Leitura excluída."})
 
 
+@inventario_geral_bp.route("/api/inventario-geral/sem-contagem", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_sem_contagem():
+    """O que trava o encerramento da 1a contagem (por item ou por local)."""
+    inv = svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    itens = svc_local.sem_contagem_1a(inv) if svc_local.por_local(inv) else svc.sem_contagem_1a(inv)
+    return jsonify({"itens": itens})
+
+
 @inventario_geral_bp.route("/api/inventario-geral/encerrar/<int:rodada>", methods=["POST"])
 @permission_required(PERM_GESTAO)
 def api_encerrar_rodada(rodada):
