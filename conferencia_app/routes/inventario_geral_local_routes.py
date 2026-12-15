@@ -187,6 +187,15 @@ def api_painel():
     return jsonify(svc.painel(inv))
 
 
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/desempenho", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_desempenho():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    return jsonify(svc.desempenho(inv))
+
+
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/fora-api/exportar", methods=["GET"])
 @permission_required(PERM_GESTAO)
 def api_exportar_fora_api():

@@ -652,6 +652,133 @@ def painel(inv: Inventario) -> dict:
     }
 
 
+def _pct(parte, total):
+    return round(parte / total * 100, 2) if total else None
+
+
+def desempenho(inv: Inventario) -> dict:
+    """Painel da gestao: acuracidade do estoque e ranking dos conferentes.
+
+    Acuracidade do estoque: mesma conta do encerramento (geral.encerrar), mas
+    com a contagem do momento - apurada quando ja' tem, senao a soma dos
+    locais que valem. Item sem leitura e sem apuracao fica de fora.
+
+    Conferente, duas medidas (o ERP nao tem saldo por local, entao nao da'
+    pra comparar o local dele direto com o sistema):
+      - bateu com o sistema: itens contados SO' por ele (todos os locais que
+        valem para o item foram dele) cuja soma bateu com o saldo;
+      - recontagem confirmou: nos locais dele que outra pessoa recontou,
+        quantos itens o recontador achou na mesma quantidade."""
+    lista = [t for t in tarefas(inv) if t.status != Tarefa.CANCELADO]
+    ultima = _ultimas_contadas(lista)
+    por_tarefa = _leituras_por_tarefa([t.id for t in lista])
+    itens = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id, *geral.filtro_escopo(inv))}
+
+    # Soma que vale de cada item e quem contribuiu.
+    atual: dict[int, float] = {}
+    donos: dict[int, set[str]] = {}
+    for t in ultima.values():
+        for item_id, qtde, _ in por_tarefa.get(t.id, []):
+            atual[item_id] = atual.get(item_id, 0.0) + (qtde or 0)
+            donos.setdefault(item_id, set()).add(t.conferente)
+
+    conf: dict[str, dict] = {}
+
+    def pessoa(nome):
+        return conf.setdefault(nome, {"conferente": nome, "locais": 0, "em_aberto": 0, "leituras": 0, "itens": set(),
+                                      "segundos": 0.0, "so_dele": 0, "bateu": 0, "comparados": 0, "confirmados": 0})
+
+    fora = dict(db.session.query(ForaApi.tarefa_id, db.func.count(ForaApi.id))
+                .filter(ForaApi.inventario_id == inv.id).group_by(ForaApi.tarefa_id))
+    for t in lista:
+        p = pessoa(t.conferente)
+        linhas = por_tarefa.get(t.id, [])
+        p["leituras"] += len(linhas) + fora.get(t.id, 0)
+        p["itens"].update(i for i, _, _ in linhas)
+        if t.status == Tarefa.CONTADO:
+            p["locais"] += 1
+            if t.iniciado_em and t.finalizado_em and t.finalizado_em > t.iniciado_em:
+                p["segundos"] += (t.finalizado_em - t.iniciado_em).total_seconds()
+        else:
+            p["em_aberto"] += 1
+
+    for item_id, quem in donos.items():
+        item = itens.get(item_id)
+        if item and len(quem) == 1:
+            p = pessoa(next(iter(quem)))
+            p["so_dele"] += 1
+            p["bateu"] += geral._igual(atual[item_id], item.qtde_sistema)
+
+    # Cada passada contada e' conferida pela seguinte, se foi outra pessoa.
+    for passadas in _por_local([t for t in lista if t.status == Tarefa.CONTADO]).values():
+        passadas.sort(key=lambda t: t.passada)
+        for antes, depois in zip(passadas, passadas[1:]):
+            if _mesmo(antes.conferente, depois.conferente):
+                continue
+            a, d = {}, {}
+            for item_id, qtde, _ in por_tarefa.get(antes.id, []):
+                a[item_id] = a.get(item_id, 0.0) + (qtde or 0)
+            for item_id, qtde, _ in por_tarefa.get(depois.id, []):
+                d[item_id] = d.get(item_id, 0.0) + (qtde or 0)
+            p = pessoa(antes.conferente)
+            for item_id in set(a) | set(d):
+                p["comparados"] += 1
+                p["confirmados"] += geral._igual(a.get(item_id, 0.0), d.get(item_id, 0.0))
+
+    conferentes = []
+    for p in conf.values():
+        horas = p.pop("segundos") / 3600
+        p["itens"] = len(p["itens"])
+        p["horas"] = round(horas, 2)
+        p["por_hora"] = round(p["leituras"] / horas, 1) if horas >= 0.05 else None
+        p["acur_sistema"] = _pct(p["bateu"], p["so_dele"])
+        p["acur_recontagem"] = _pct(p["confirmados"], p["comparados"])
+        conferentes.append(p)
+    conferentes.sort(key=lambda p: (-p["leituras"], p["conferente"]))
+
+    # Acuracidade do estoque com a contagem do momento.
+    contagem = {}
+    for item in itens.values():
+        if item.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA):
+            contagem[item.id] = item.qtde_final or 0
+        elif item.id in atual:
+            contagem[item.id] = atual[item.id]
+        elif item.status != Item.STATUS_PENDENTE:  # apurado como nao encontrado
+            contagem[item.id] = item.contagem3 if item.contagem3 is not None else (item.contagem2 or 0)
+    conferem = sum(1 for i, q in contagem.items() if geral._igual(q, itens[i].qtde_sistema))
+
+    erp_ok, inicial, dif_abs, dif_liq, sem_custo = True, 0.0, 0.0, 0.0, 0
+    try:
+        estoque = erp.buscar_estoque_grv()
+    except Exception:  # ERP fora: a tela mostra os itens e avisa que o R$ nao veio
+        estoque, erp_ok = None, False
+    if estoque is not None:
+        custos: dict[str, float | None] = {}
+        for item_id, qtde in contagem.items():
+            item = itens[item_id]
+            codigo = geral._txt(item.codigo_interno).upper()
+            if codigo not in custos:
+                custos[codigo] = erp.custo_medio_para(codigo, "", estoque)
+            custo = custos[codigo]
+            if custo is None:
+                sem_custo += 1
+                continue
+            inicial += item.qtde_sistema * custo
+            dif_abs += abs(qtde - item.qtde_sistema) * custo
+            dif_liq += (qtde - item.qtde_sistema) * custo
+
+    return {
+        "estoque": {
+            "itens_total": len(itens), "itens_avaliados": len(contagem), "itens_conferem": conferem,
+            "acuracidade_itens": _pct(conferem, len(contagem)),
+            "erp_ok": erp_ok, "sem_custo": sem_custo, "financeiro_avaliado": round(inicial, 2),
+            "diferenca_absoluta": round(dif_abs, 2), "diferenca_liquida": round(dif_liq, 2),
+            "acuracidade_financeira": round(max(0.0, 1 - dif_abs / inicial) * 100, 2) if erp_ok and inicial > geral.TOLERANCIA else None,
+        },
+        "conferentes": conferentes,
+    }
+
+
 def detalhe(inv: Inventario, local) -> dict:
     """Item a item do local: o que cada passada achou, se era esperado, e o
     total do item no inventario (sistema x soma dos locais que valem)."""

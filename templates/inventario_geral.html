@@ -67,6 +67,11 @@
     .ig-kpi span { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--eui-muted); }
     .ig-kpi.pendente b { color: #475569; } .ig-kpi.aguarda b { color: #b45309; } .ig-kpi.confere b { color: #15803d; }
     .ig-kpi.diverg b { color: #4338ca; } .ig-kpi.sem b { color: #b91c1c; }
+    .ig-kpi.estatico { cursor: default; } .ig-kpi.estatico:hover { box-shadow: none; border-color: var(--eui-border); }
+    .ig-kpi small { display: block; font-size: 11px; color: var(--eui-muted); margin-top: 2px; }
+    .ig-desemp { margin-top: 22px; border-top: 1px solid var(--eui-border); padding-top: 16px; }
+    .ig-desemp h3 { font-size: 13px; font-weight: 800; margin: 0 0 4px; }
+    .ig-desemp .ig-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
     /* Resultado: filtro por status em chips */
     .ig-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
     .ig-filtro { border: 1px solid var(--eui-border); background: var(--eui-surface); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 700; color: var(--eui-text-soft); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
@@ -825,7 +830,7 @@
     const SLUG = { "Pendente": "pendente", "Aguardando 3ª": "aguarda", "Confere com o sistema": "confere", "Divergência confirmada": "diverg", "Sem correspondência": "sem" };
 
     // estado: cabecalho + resumo (leve). itens/painelEnvio: so' a aba Resultado busca.
-    let estado = null, itens = null, painelEnvio = null, contagem = null, historico = null;
+    let estado = null, itens = null, painelEnvio = null, contagem = null, historico = null, desempenho = null;
     let aba = PODE_GESTAO ? "gestao" : "contar", filtroStatus = "";
     // Numero do inventario que o operador informou na aba Contar (fica na aba do navegador).
     let numeroContagem = "";
@@ -953,6 +958,8 @@
             const tarefas = [];
             if (PODE_CONTAR && estado.inventario) tarefas.push(carregarContagem());
             if (aba === "gestao" && PODE_GESTAO) tarefas.push(api("/api/inventario-geral/historico").then((d) => { historico = d.inventarios; }));
+            if (aba === "gestao" && PODE_GESTAO && !TREINO && estado.inventario && estado.inventario.por_local)
+                tarefas.push(api("/api/inventario-geral/locais/desempenho").then((d) => { desempenho = d; }).catch(() => { desempenho = { erro: true }; }));
             if (aba === "gestao" && PODE_GESTAO) tarefas.push(api(`/api/bia/trilhas/${TRILHA_CONTAR}/equipe`).then((d) => { treinoEquipe = d; }).catch(() => { treinoEquipe = null; }));
             if (aba === "resultado" && abas.resultado) tarefas.push(carregarItens());
             if (aba === "distribuicao" && abas.distribuicao) tarefas.push(carregarDistribuicao());
@@ -1114,7 +1121,8 @@
                     ${r["Aguardando 3ª"] ? rodada("3ª contagem", r.lidas_3a, r["Aguardando 3ª"]) : ""}
                 </div>
             </div>
-            <div class="ig-kpis">${kpi("Pendente", "Pendente (2ª)")}${kpi("Aguardando 3ª", "Aguardando 3ª")}${kpi("Confere com o sistema", "Confere")}${kpi("Divergência confirmada", "Divergência")}${kpi("Sem correspondência", "Sem correspondência")}</div>`;
+            <div class="ig-kpis">${kpi("Pendente", "Pendente (2ª)")}${kpi("Aguardando 3ª", "Aguardando 3ª")}${kpi("Confere com o sistema", "Confere")}${kpi("Divergência confirmada", "Divergência")}${kpi("Sem correspondência", "Sem correspondência")}</div>
+            ${inv.por_local && !TREINO ? htmlDesempenho() : ""}`;
         }
         if (historico === null) { $("ig-gestao-tbody").innerHTML = '<tr><td colspan="10" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i></td></tr>'; return; }
         $("ig-gestao-tbody").innerHTML = historico.map((h) => {
@@ -1134,6 +1142,39 @@
             <td class="num" data-l="Acur. financeira"><b>${pct(h.acuracidade_financeira)}</b></td>
             <td data-l="Excel" style="width:28px;white-space:nowrap;"><a class="ig-link" href="/api/inventario-geral/exportar?id=${h.id}" title="Baixar Excel" style="font-size:15px;color:#15803d;"><i class="fas fa-file-excel"></i></a>${PODE_EXCLUIR && fechado && !h.enviado_ao_erp ? `<a class="ig-link" href="#" data-excluir-inv="${h.id}" data-numero="${esc(h.numero)}" title="Excluir do histórico" style="font-size:14px;color:#991b1b;margin-left:10px;"><i class="fas fa-trash-can"></i></a>` : ""}</td></tr>`;
         }).join("") || '<tr><td colspan="10" class="ig-vazio">Nenhum inventário geral criado ainda.</td></tr>';
+    }
+
+    // Previa: usa a contagem do momento, muda ate' encerrar.
+    function htmlDesempenho() {
+        if (!desempenho) return '<div class="ig-desemp"><h3>Desempenho</h3><i class="fas fa-spinner fa-spin"></i></div>';
+        if (desempenho.erro) return '<div class="ig-desemp"><h3>Desempenho</h3><small>Não foi possível calcular agora.</small></div>';
+        const e = desempenho.estoque, cor = (v) => (v ? (v > 0 ? "#166534" : "#991b1b") : "inherit");
+        const tile = (valor, rotulo, sub, estilo) => `<div class="ig-kpi estatico"><b${estilo ? ` style="${estilo}"` : ""}>${valor}</b><span>${rotulo}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+        const fin = e.erp_ok ? "" : "ERP não respondeu";
+        const acur = (v, ok, tot, dica) => v == null ? "—" : `<b title="${inteiro(ok)} de ${inteiro(tot)} ${dica}">${pct(v)}</b>`;
+        const linhas = desempenho.conferentes.map((c) => `<tr>
+            <td><b>${esc(c.conferente)}</b></td>
+            <td class="num">${inteiro(c.locais)}${c.em_aberto ? ` <small style="color:var(--eui-muted);">+${c.em_aberto} aberto</small>` : ""}</td>
+            <td class="num">${inteiro(c.leituras)}</td>
+            <td class="num">${inteiro(c.itens)}</td>
+            <td class="num" title="${num(c.horas)} h contando">${c.por_hora == null ? "—" : num(c.por_hora)}</td>
+            <td class="num">${acur(c.acur_sistema, c.bateu, c.so_dele, "itens só dele bateram com o sistema")}</td>
+            <td class="num">${acur(c.acur_recontagem, c.confirmados, c.comparados, "itens confirmados na recontagem")}</td></tr>`).join("")
+            || '<tr><td colspan="7" class="ig-vazio">Ninguém contou ainda.</td></tr>';
+        return `<div class="ig-desemp">
+            <h3>Desempenho</h3><small style="color:var(--eui-muted);">Prévia com a contagem do momento.</small>
+            <div class="ig-kpis">
+                ${tile(pct(e.acuracidade_itens), "Acuracidade itens", `${inteiro(e.itens_conferem)} de ${inteiro(e.itens_avaliados)} contados`)}
+                ${tile(pct(e.acuracidade_financeira), "Acuracidade R$", fin || (e.sem_custo ? `${inteiro(e.sem_custo)} sem custo` : `sobre ${brl(e.financeiro_avaliado)}`))}
+                ${tile(e.erp_ok ? (e.diferenca_liquida > 0 ? "+" : "") + brl(e.diferenca_liquida) : "—", "Diferença líquida", fin || "sobra − falta", `color:${cor(e.diferenca_liquida)};font-size:18px;`)}
+                ${tile(e.erp_ok ? brl(e.diferenca_absoluta) : "—", "Diferença absoluta", fin || "sobra + falta", "font-size:18px;")}
+            </div>
+            <div style="overflow-x:auto;margin-top:14px;"><table class="ig-table">
+                <thead><tr><th>Conferente</th><th class="num">Locais</th><th class="num">Leituras</th><th class="num">Itens</th><th class="num">Leituras/h</th>
+                <th class="num" title="Itens que só ele contou e bateram com o sistema">Bateu c/ sistema</th>
+                <th class="num" title="Nos locais dele recontados por outra pessoa, itens na mesma quantidade">Recontagem confirmou</th></tr></thead>
+                <tbody>${linhas}</tbody></table></div>
+        </div>`;
     }
 
     // ── Resultado (gestao) ──────────────────────────────────────────────
