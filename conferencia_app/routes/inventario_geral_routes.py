@@ -416,6 +416,29 @@ def api_cancelar_inventario():
     return jsonify({"message": f"Inventário {svc.numero(inv)} cancelado."})
 
 
+@inventario_geral_bp.route("/api/inventario-geral/completar-api", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_completar_da_api():
+    """Rele a API do CPS (fornecedor corrigiu a lista): gravar=false so' mostra."""
+    inv = svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    gravar = bool((request.get_json(silent=True) or {}).get("gravar"))
+    try:
+        resumo = svc.completar_da_api(inv, gravar)
+        codigos = resumo.pop("codigos", set())
+        resumo["leituras_a_parte"] = svc_local.migrar_fora_api(inv, gravar, codigos) if svc_local.por_local(inv) else 0
+    except cps.ErroApiInventario as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 502
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
+    if gravar:
+        db.session.commit()
+    return jsonify(resumo)
+
+
 @inventario_geral_bp.route("/api/inventario-geral/<int:inv_id>", methods=["DELETE"])
 @permission_required(PERM_EXCLUIR)
 def api_excluir_inventario(inv_id):

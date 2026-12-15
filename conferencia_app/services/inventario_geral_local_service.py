@@ -302,6 +302,38 @@ def _leitura_fora_api(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade,
     return leitura
 
 
+def migrar_fora_api(inv: Inventario, gravar: bool, entrando: set[str] = frozenset()) -> int:
+    """Leituras a parte de itens que agora estao no inventario (API do CPS
+    corrigida e relida): viram leitura normal do mesmo local/tarefa, com
+    quem leu e quando. entrando: codigos que a releitura vai incluir (a
+    previa conta as leituras deles antes de existirem). Quem chama faz o commit."""
+    if not gravar:
+        return sum(1 for f in ForaApi.query.filter_by(inventario_id=inv.id).all()
+                   if f.tarefa and (f.codigo_interno.upper() in entrando or geral.achar_produto(inv, f.codigo_interno)))
+    pares = [(f, geral.achar_produto(inv, f.codigo_interno))
+             for f in ForaApi.query.filter_by(inventario_id=inv.id).order_by(ForaApi.id).all()]
+    pares = [(f, p) for f, p in pares if p and f.tarefa]
+    if not gravar:
+        return len(pares)
+    for f, produto in pares:
+        lote = f.lote if geral.com_lote(produto.tipo_controle) else None
+        item = next((i for i in Item.query.filter_by(inventario_id=inv.id, cod_produto=produto.cod_produto).all()
+                     if (i.lote or "").upper() == (lote or "").upper()), None)
+        if not item:  # achado no fisico sem saldo no sistema: sobra
+            item = Item(inventario_id=inv.id, cod_produto=produto.cod_produto, codigo_interno=produto.codigo_interno,
+                        descricao=produto.descricao, unidade=produto.unidade, tipo_controle=produto.tipo_controle,
+                        lote=lote, qtde_sistema=0, adicionado_manual=True, adicionado_por=f.lido_por)
+            db.session.add(item)
+            db.session.flush()
+        leitura = Leitura(inventario_id=inv.id, item=item, rodada=2 if f.tarefa.passada == 1 else 3,
+                          recontagem=item.recontagens or 0, local=f.local, quantidade=f.quantidade,
+                          lido_por=f.lido_por, lido_em=f.lido_em)
+        db.session.add(leitura)
+        db.session.add(LeituraTarefa(leitura=leitura, tarefa=f.tarefa))
+        db.session.delete(f)
+    return len(pares)
+
+
 def fora_api_da_tarefa(tarefa: Tarefa) -> list[ForaApi]:
     return ForaApi.query.filter_by(tarefa_id=tarefa.id).order_by(ForaApi.id.desc()).all()
 

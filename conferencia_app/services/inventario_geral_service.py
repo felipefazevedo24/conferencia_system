@@ -218,6 +218,15 @@ def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None, mod
         db.session.add(Preparacao(inventario_id=inv.id))
     if modo_contagem == Modo.POR_LOCAL:
         db.session.add(Modo(inventario_id=inv.id, modo=Modo.POR_LOCAL))
+    _inserir_produtos(inv, produtos)
+    _gravar_inconsistentes(inv, produtos)
+    _tirar_foto_grv(inv, {_txt(p.get("codigo_interno")).upper() for p in produtos})
+    db.session.commit()
+    return inv
+
+
+def _inserir_produtos(inv: Inventario, produtos: list[dict]) -> None:
+    """Print da API: todo produto vira Produto; com saldo, Item (um por lote)."""
     # Em lote: um INSERT por produto eram 20 mil idas ao MySQL na abertura.
     linhas_produto, linhas_item = [], []
     for p in produtos:
@@ -243,13 +252,33 @@ def abrir(usuario: str, descricao: str = "", preparacao: bool | None = None, mod
     for modelo, linhas in ((Produto, linhas_produto), (Item, linhas_item)):
         for i in range(0, len(linhas), 1000):
             db.session.bulk_insert_mappings(modelo, linhas[i:i + 1000], render_nulls=True)
-    _gravar_inconsistentes(inv, produtos)
-    _tirar_foto_grv(inv, {_txt(p.get("codigo_interno")).upper() for p in produtos})
-    db.session.commit()
-    return inv
 
 
-def _tirar_foto_grv(inv: Inventario, codigos: set[str]) -> int:
+def completar_da_api(inv: Inventario, gravar: bool) -> dict:
+    """Rele a API do CPS e inclui so' os produtos que nao vieram na abertura
+    (o fornecedor corrigiu a lista com o inventario aberto). O que ja' esta'
+    no inventario nao muda. Sem gravar: so' diz o que entraria. Quem chama
+    faz o commit (junto com a migracao das leituras a parte)."""
+    _exigir_aberto(inv)
+    produtos = cps.listar_deposito()
+    ja = {c for (c,) in db.session.query(Produto.cod_produto).filter_by(inventario_id=inv.id)}
+    novos = [p for p in produtos if int(p["cod_produto"]) not in ja]
+    codigos = {_txt(p.get("codigo_interno")).upper() for p in novos}
+    resumo = {"novos": len(novos), "com_saldo": sum(1 for p in novos if float(p.get("qtde_total") or 0) > TOLERANCIA),
+              "exemplos": sorted(codigos)[:15], "codigos": codigos}
+    if not gravar or not novos:
+        return resumo
+    _inserir_produtos(inv, novos)
+    retrato = RetratoErp.query.filter_by(inventario_id=inv.id).first()
+    if retrato:  # produto novo inconsistente tambem fica fora do envio (409 derruba o lote)
+        cods = set(json.loads(retrato.inconsistentes or "[]")) | {int(p["cod_produto"]) for p in novos if _inconsistente(p)}
+        retrato.inconsistentes = json.dumps(sorted(cods))
+    na_foto = {_txt(c).upper() for (c,) in db.session.query(RetratoGrv.codigo).filter_by(inventario_id=inv.id)}
+    _tirar_foto_grv(inv, codigos - na_foto, tudo_se_vazio=False)
+    return resumo
+
+
+def _tirar_foto_grv(inv: Inventario, codigos: set[str], tudo_se_vazio: bool = True) -> int:
     """Copia do espelho do GRV so' os codigos do inventario (o que nao
     esta' no print do CPS nem da' pra ler). Se nenhum codigo bater, copia
     tudo: melhor uma lista maior que uma distribuicao vazia."""
@@ -258,6 +287,8 @@ def _tirar_foto_grv(inv: Inventario, codigos: set[str]) -> int:
     rows = db.session.query(EspelhoLinha.codigo, EspelhoLinha.localizacao, EspelhoLinha.descricao, EspelhoLinha.unidade,
                             EspelhoLinha.familia, EspelhoLinha.grupo, EspelhoLinha.grupo_nome, EspelhoLinha.qtde_total).all()
     do_inventario = [r for r in rows if _txt(r[0]).upper() in codigos]
+    if not do_inventario and not tudo_se_vazio:
+        return 0
     linhas = [
         {"inventario_id": inv.id, "codigo": c, "localizacao": l or "", "descricao": d, "unidade": u, "familia": f,
          "grupo": g, "grupo_nome": gn, "qtde_total": q or 0, "foto_em": foto_em}

@@ -1036,6 +1036,7 @@
                 if (r["Pendente"]) menu += item("ig-btn-encerrar-2", "fa-lock", "Encerrar 2ª contagem");
                 if (r["Aguardando 3ª"]) menu += item("ig-btn-encerrar-3", "fa-lock", "Encerrar 3ª contagem");
             }
+            menu += item("ig-btn-completar-api", "fa-rotate", "Reler lista do ERP (itens que faltaram)");
             menu += item("ig-btn-finalizar", "fa-flag-checkered", "Finalizar contagens", r.abertos ? `disabled title="Ainda há ${r.abertos} linha(s) com contagem em aberto"` : "");
         }
         menu += '<div class="eui-kebab__divider"></div>' + item("ig-btn-encerrar-inv", "fa-box-archive", "Encerrar inventário");
@@ -2273,6 +2274,17 @@
                 if (motivo === null) return;
                 toast((await api("/api/inventario-geral/cancelar", { method: "POST", body: JSON.stringify({ motivo }) })).message, "success");
                 aba = "gestao";
+            } else if (id === "ig-btn-completar-api") {
+                toast("Relendo a lista de produtos do ERP…", "", true);
+                const p = await api("/api/inventario-geral/completar-api", { method: "POST", body: JSON.stringify({ gravar: false }) });
+                if (!p.novos) { toast("A lista do ERP não tem produto novo: nada a incluir.", "success"); return; }
+                if (!(await dialogo({ titulo: "Incluir os itens que faltaram", botao: "Incluir",
+                    texto: `A API do ERP trouxe <b>${inteiro(p.novos)}</b> produto(s) que não estavam no inventário (<b>${inteiro(p.com_saldo)}</b> com saldo): `
+                        + `${p.exemplos.map(esc).join(", ")}${p.novos > p.exemplos.length ? "…" : ""}.`
+                        + (p.leituras_a_parte ? `<br><br><b>${inteiro(p.leituras_a_parte)}</b> leitura(s) salvas à parte desses itens passam para a contagem normal.` : "")
+                        + "<br><br>O que já foi contado não muda." }))) return;
+                const r = await api("/api/inventario-geral/completar-api", { method: "POST", body: JSON.stringify({ gravar: true }) });
+                toast(`${inteiro(r.novos)} produto(s) incluído(s)${r.leituras_a_parte ? `, ${inteiro(r.leituras_a_parte)} leitura(s) migrada(s)` : ""}.`, "success");
             } else if (id === "ig-btn-finalizar") {
                 if (!(await dialogo({ titulo: "Finalizar as contagens", botao: "Finalizar",
                     texto: "Depois disso não aceita mais contagem e libera o envio ao ERP no Resultado." }))) return;
