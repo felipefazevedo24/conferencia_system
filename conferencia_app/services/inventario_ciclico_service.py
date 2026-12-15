@@ -54,8 +54,9 @@ CRITERIOS = {
     "rua": "Depósito + rua + prateleira",
 }
 # Endereco do GRV e' deposito-rua-prateleira-...: AL-PB-01-02, CH-RA-04-00, EX-07-01. Os
-# demais (PRATELEIRA-03, ARMARIO-05...) nao tem rua.
+# demais (PRATELEIRA-03, ARMARIO-05...) vao pro deposito OUTROS (ver ruas_do_endereco).
 DEPOSITOS = ("AL", "CH", "EX")
+OUTROS = "OUTROS"
 STATUS_FECHADOS = {Item.STATUS_CONFERE, Item.STATUS_AJUSTE, Item.STATUS_MANTIDA, Item.STATUS_CANCELADO}
 STATUS_CONFERENTE = {Item.STATUS_AGUARDA_1A: 1, Item.STATUS_AGUARDA_2A: 2}
 MOTIVO = "Inventário Cíclico"
@@ -129,11 +130,16 @@ def ruas_do_endereco(endereco: str) -> dict[str, set[str]]:
     """{rua: prateleiras}: {"AL-PB": {"AL-PB-01"}} de "AL-PB-01-02". Em
     "AL-BI-A10" a prateleira e' a letra (o GRV tem tambem "AL-BI-A-01").
     Produto em dois lugares vem num endereco so' ("AL-PA-05-02;AL-PD-03-02")
-    e pertence aos dois."""
+    e pertence aos dois. Fora do padrao (PRATELEIRA-03): a rua e' a primeira
+    palavra e a prateleira o endereco inteiro - senao nao aparece pra distribuir."""
     ruas: dict[str, set[str]] = {}
     for parte in re.split(r"[;,]", _norm(endereco)):
+        parte = parte.strip()
         pedacos = [p.strip() for p in parte.split("-")]
         if len(pedacos) < 3 or pedacos[0] not in DEPOSITOS or not pedacos[1] or not pedacos[2]:
+            rua = re.split(r"[-\s]+", parte)[0]
+            if rua:
+                ruas.setdefault(rua, set()).update({parte} if parte != rua else set())
             continue
         rua, prateleira = f"{pedacos[0]}-{pedacos[1]}", pedacos[2]
         letra = re.fullmatch(r"([A-Z]+)\d+", prateleira)
@@ -162,16 +168,23 @@ def opcoes_ruas(estoque: dict) -> list[dict]:
                 for chave in {rua, *prats}:
                     totais[chave] = totais.get(chave, 0) + 1
 
-    def opcao(valor: str) -> dict:
+    def opcao(valor: str, prefixo: str) -> dict:
         n = totais[valor]
-        return {"valor": valor, "rotulo": f"{valor.rsplit('-', 1)[1]} ({n} {'item' if n == 1 else 'itens'})"}
+        rotulo = valor[len(prefixo):].lstrip("- ") if valor.startswith(prefixo) else valor
+        return {"valor": valor, "rotulo": f"{rotulo or valor} ({n} {'item' if n == 1 else 'itens'})"}
 
-    grupos = []
-    for deposito in DEPOSITOS:
-        ruas = sorted(r for r in prateleiras if r.startswith(f"{deposito}-"))
+    grupos, padrao = [], set()
+    for deposito in DEPOSITOS + (OUTROS,):
+        if deposito == OUTROS:
+            ruas = sorted((r for r in prateleiras if r not in padrao), key=_ordem_endereco)
+        else:
+            ruas = sorted(r for r in prateleiras if r.startswith(f"{deposito}-"))
+            padrao.update(ruas)
         if ruas:
+            prefixo = "" if deposito == OUTROS else f"{deposito}-"
             grupos.append({"deposito": deposito, "ruas": [
-                {**opcao(r), "prateleiras": [opcao(p) for p in sorted(prateleiras[r], key=_ordem_endereco)]} for r in ruas]})
+                {**opcao(r, prefixo), "prateleiras": [opcao(p, r) for p in sorted(prateleiras[r], key=_ordem_endereco)]}
+                for r in ruas]})
     return grupos
 
 
