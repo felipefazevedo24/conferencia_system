@@ -30,6 +30,7 @@ inventario_geral_bp = Blueprint("inventario_geral", __name__)
 
 PERM_CONTAGEM = "PAGE_INVENTARIO_GERAL_CONTAGEM"
 PERM_GESTAO = "PAGE_INVENTARIO_GERAL_GESTAO"
+PERM_EXCLUIR = "INVENTARIO_GERAL_EXCLUIR_HISTORICO"
 
 
 # Trilha da Bia que libera a contagem (exigida so' se a gestao ligar).
@@ -74,6 +75,7 @@ def page_inventario_geral():
         user=session.get("username"),
         pode_gestao=has_permission(PERM_GESTAO),
         pode_contar=has_permission(PERM_CONTAGEM),
+        pode_excluir=has_permission(PERM_EXCLUIR),
     )
 
 
@@ -403,6 +405,20 @@ def api_cancelar_inventario():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"message": f"Inventário {svc.numero(inv)} cancelado."})
+
+
+@inventario_geral_bp.route("/api/inventario-geral/<int:inv_id>", methods=["DELETE"])
+@permission_required(PERM_EXCLUIR)
+def api_excluir_inventario(inv_id):
+    inv = db.session.get(InventarioGeral, inv_id)
+    if not inv:
+        return jsonify({"error": "Inventário não encontrado."}), 404
+    numero = svc.numero(inv)
+    try:
+        svc.excluir(inv, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"message": f"Inventário {numero} excluído do histórico."})
 
 
 # ── Preparacao (simulacao com o time) ──────────────────────────────────

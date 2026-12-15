@@ -75,7 +75,8 @@ def simulacoes() -> list[dict]:
     """Todas as Preparacoes, a mais nova primeiro (seletor da tela)."""
     numeros = svc.numeros()
     rows = (db.session.query(Inventario.id, Inventario.descricao, Inventario.status)
-            .join(Preparacao, Preparacao.inventario_id == Inventario.id).order_by(Inventario.id.desc()).all())
+            .join(Preparacao, Preparacao.inventario_id == Inventario.id)
+            .filter(Inventario.id.notin_(svc.excluidos())).order_by(Inventario.id.desc()).all())
     return [{"id": i, "numero": numeros.get(i), "descricao": d, "status": s} for i, d, s in rows]
 
 

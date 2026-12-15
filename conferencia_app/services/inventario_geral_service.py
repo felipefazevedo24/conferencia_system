@@ -43,6 +43,7 @@ from ..models import (
 from ..tempo import agora_br
 from ..models import InventarioGeralResultado as Resultado
 from ..models import InventarioGeralCancelamento as Cancelamento
+from ..models import InventarioGeralExclusao as Exclusao
 from ..models import InventarioGeralRecusa as Recusa
 from ..models import InventarioGeralDistribuicao as Distribuicao
 from ..models import InventarioGeralDistribuicaoItem as DistItem
@@ -101,11 +102,12 @@ def inventario_ativo() -> Inventario | None:
 
 def numeros() -> dict[int, str]:
     """IG-AAAA-NNNN pela ordem de abertura no ano (simulacao: PREP-AAAA-NNNN,
-    sequencia propria). Calculado, nao gravado: inventario geral nao se
-    exclui, entao a sequencia nao muda."""
+    sequencia propria). Calculado, nao gravado: o excluido do historico
+    (ver excluir) sai da sequencia e os seguintes renumeram."""
     resultado, por_ano = {}, {}
     simulacoes = {i for (i,) in db.session.query(Preparacao.inventario_id)}
-    for inv_id, aberto_em in db.session.query(Inventario.id, Inventario.aberto_em).order_by(Inventario.id):
+    for inv_id, aberto_em in (db.session.query(Inventario.id, Inventario.aberto_em)
+                              .filter(Inventario.id.notin_(excluidos())).order_by(Inventario.id)):
         chave = ("PREP" if inv_id in simulacoes else "IG", (aberto_em or datetime.now()).year)
         por_ano[chave] = por_ano.get(chave, 0) + 1
         resultado[inv_id] = f"{chave[0]}-{chave[1]}-{por_ano[chave]:04d}"
@@ -942,7 +944,25 @@ def encerrar(inv: Inventario, usuario: str) -> Resultado:
 
 def historico() -> list[Inventario]:
     """Tela de Gestao: todos, o em andamento no topo junto com os fechados."""
-    return Inventario.query.order_by(Inventario.id.desc()).all()
+    return Inventario.query.filter(Inventario.id.notin_(excluidos())).order_by(Inventario.id.desc()).all()
+
+
+def excluidos():
+    """Subquery dos ids tirados do historico."""
+    return db.session.query(Exclusao.inventario_id)
+
+
+def excluir(inv: Inventario, usuario: str) -> None:
+    """Tira do historico (testes). So' cancelado ou encerrado sem nada
+    aplicado no ERP; os dados ficam no banco (ver InventarioGeralExclusao)."""
+    if inv.status not in FECHADOS:
+        raise ValueError("Só dá para excluir inventário cancelado ou encerrado.")
+    if aplicado_no_erp(inv):
+        raise ValueError("Este inventário foi aplicado no ERP - não pode ser excluído.")
+    if db.session.query(Exclusao.id).filter_by(inventario_id=inv.id).first():
+        raise ValueError("Este inventário já foi excluído.")
+    db.session.add(Exclusao(inventario_id=inv.id, excluido_por=usuario, excluido_em=agora_br()))
+    db.session.commit()
 
 
 def aplicado_no_erp(inv: Inventario) -> bool:

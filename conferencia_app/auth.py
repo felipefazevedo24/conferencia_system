@@ -114,6 +114,7 @@ PERMISSION_CATALOG = {
     "PAGE_LOGISTICA_INVENTARIO_PAINEL": "Logística > Inventário > Painel (valor ajustado, acuracidade e Excel)",
     "PAGE_INVENTARIO_GERAL_CONTAGEM": "Logística > Inventário geral > Contar (2ª e 3ª contagem, cega)",
     "PAGE_INVENTARIO_GERAL_GESTAO": "Logística > Inventário geral > Gestão (abrir, resultado, recontagem e envio ao ERP)",
+    "INVENTARIO_GERAL_EXCLUIR_HISTORICO": "Logística > Inventário geral > Excluir do histórico (cancelado ou não enviado ao ERP)",
     "PAGE_INVENTARIO_CICLICO_CONTAGEM": "Logística > Inventário cíclico > Contar os itens distribuídos para mim (cega)",
     "PAGE_INVENTARIO_CICLICO_GESTAO": "Logística > Inventário cíclico > Gestão (distribuir, liberar 2ª contagem e fazer a 3ª)",
     "PAGE_LOGISTICA_CARDEX": "Logística > Inventário > Cardex (movimento valorizado, Modelo 7)",

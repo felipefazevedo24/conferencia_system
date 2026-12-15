@@ -42,7 +42,8 @@ def consultar(codigo=None, local=None) -> dict:
          .join(Item, Item.id == Leitura.item_id)
          .join(Inventario, Inventario.id == Leitura.inventario_id)
          .outerjoin(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
-         .outerjoin(Tarefa, Tarefa.id == LeituraTarefa.tarefa_id))
+         .outerjoin(Tarefa, Tarefa.id == LeituraTarefa.tarefa_id)
+         .filter(Inventario.id.notin_(geral.excluidos())))
     if codigo:
         q = q.filter(db.func.upper(Item.codigo_interno) == codigo)
     if local:

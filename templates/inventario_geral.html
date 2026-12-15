@@ -813,6 +813,7 @@
     const TREINO = new URLSearchParams(location.search).has("treino");
     const PODE_GESTAO = !TREINO && {{ pode_gestao | tojson }};
     const PODE_CONTAR = TREINO || {{ pode_contar | tojson }};
+    const PODE_EXCLUIR = !TREINO && {{ pode_excluir | tojson }};
     const H5_URL = {{ url_for('static', filename='vendor/html5-qrcode/html5-qrcode.min.js') | tojson }};
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1129,7 +1130,7 @@
             <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + brl(dif)}</td>
             <td class="num" data-l="Acur. itens"><b>${pct(h.acuracidade_itens)}</b></td>
             <td class="num" data-l="Acur. financeira"><b>${pct(h.acuracidade_financeira)}</b></td>
-            <td data-l="Excel" style="width:28px;"><a class="ig-link" href="/api/inventario-geral/exportar?id=${h.id}" title="Baixar Excel" style="font-size:15px;color:#15803d;"><i class="fas fa-file-excel"></i></a></td></tr>`;
+            <td data-l="Excel" style="width:28px;white-space:nowrap;"><a class="ig-link" href="/api/inventario-geral/exportar?id=${h.id}" title="Baixar Excel" style="font-size:15px;color:#15803d;"><i class="fas fa-file-excel"></i></a>${PODE_EXCLUIR && fechado && !h.enviado_ao_erp ? `<a class="ig-link" href="#" data-excluir-inv="${h.id}" data-numero="${esc(h.numero)}" title="Excluir do histórico" style="font-size:14px;color:#991b1b;margin-left:10px;"><i class="fas fa-trash-can"></i></a>` : ""}</td></tr>`;
         }).join("") || '<tr><td colspan="10" class="ig-vazio">Nenhum inventário geral criado ainda.</td></tr>';
     }
 
@@ -2319,6 +2320,16 @@
         const abrirLoc = e.target.closest("[data-abrir-local]");
         if (abrirLoc) { abrirLocal(Number(abrirLoc.dataset.abrirLocal)); return; }
         if (e.target.closest("#ig-finalizar-local")) { if (tarefaAtual) finalizarLocal(tarefaAtual.id); return; }
+        const excInv = e.target.closest("[data-excluir-inv]");
+        if (excInv) {
+            e.preventDefault();
+            dialogo({ titulo: `Excluir o inventário ${excInv.dataset.numero}`, botao: "Excluir", perigo: true,
+                texto: "Ele some do histórico e os inventários seguintes são renumerados. As leituras continuam guardadas no banco." })
+                .then((ok) => ok && api(`/api/inventario-geral/${excInv.dataset.excluirInv}`, { method: "DELETE" })
+                    .then((r) => { toast(r.message, "success"); carregar(); }))
+                .catch((err) => toast(err.message, "error"));
+            return;
+        }
         const excLoc = e.target.closest("[data-excluir-local]");
         if (excLoc) {
             dialogo({ titulo: "Excluir leitura", botao: "Excluir", perigo: true, texto: "Excluir esta leitura?" })

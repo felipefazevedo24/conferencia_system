@@ -5848,6 +5848,20 @@ class InventarioGeralCancelamento(db.Model):
                                  backref=db.backref("cancelamento", uselist=False, cascade="all, delete-orphan"))
 
 
+class InventarioGeralExclusao(db.Model):
+    """Inventario geral tirado do historico (testes). So' esconde: linhas e
+    leituras ficam no banco - apagar esta linha traz de volta. Sai tambem da
+    numeracao, entao os seguintes renumeram. Tabela a parte pra nao precisar
+    de migration."""
+
+    __tablename__ = "inventario_geral_exclusao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, unique=True)
+    excluido_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    excluido_por = db.Column(db.String(100))
+
+
 class InventarioGeralConfig(db.Model):
     """Configuracao do inventario geral (chave/valor). Hoje so' a chave
     "preparacao": ligada, os PROXIMOS inventarios abrem como simulacao."""
