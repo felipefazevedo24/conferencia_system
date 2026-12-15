@@ -22,6 +22,7 @@ o inventario por item continua igual.
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
 
 from ..extensions import db
 from ..models import (
@@ -29,12 +30,14 @@ from ..models import (
     InventarioGeralEvento as Evento,
     InventarioGeralItem as Item,
     InventarioGeralLeitura as Leitura,
+    InventarioGeralLeituraForaApi as ForaApi,
     InventarioGeralLeituraTarefa as LeituraTarefa,
     InventarioGeralLocalTarefa as Tarefa,
     InventarioGeralModo as Modo,
     InventarioGeralRetratoGrv as RetratoGrv,
 )
 from ..tempo import agora_br
+from . import erp_estoque_service as erp
 from . import inventario_ciclico_service as ciclico
 from . import inventario_geral_service as geral
 
@@ -225,7 +228,7 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
     apurado tambem aceita (fica no historico de passagem, sem mudar o item)."""
     produto = geral.achar_produto(inv, codigo)
     if not produto:
-        raise ValueError("Item não encontrado entre os produtos do ERP (código errado, inativo ou fora do depósito).")
+        return _leitura_fora_api(inv, tarefa, codigo, lote, quantidade, usuario, acao)
     lote = geral._txt(lote)[:120] or None
     if geral.com_lote(produto.tipo_controle):
         if not lote:
@@ -252,6 +255,84 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
     db.session.add(leitura)
     db.session.add(LeituraTarefa(leitura=leitura, tarefa=tarefa))
     return leitura
+
+
+# ── Item fora da API do CPS ────────────────────────────────────────────
+def produto_fora_api(codigo) -> dict | None:
+    """Cadastro do GRV (bridge) de item que a API de inventario do CPS nao
+    trouxe. Sem saldo no que vai pra tela (contagem cega). None: nem no GRV."""
+    codigo = geral._txt(codigo).upper()
+    if not codigo:
+        return None
+    try:
+        try:
+            estoque = erp.buscar_estoque_produtos_grv([codigo])
+        except LookupError:  # bridge sem a consulta por codigo
+            estoque = erp.buscar_estoque_grv()
+    except Exception as exc:  # noqa: BLE001 - bridge fora nao derruba a tela
+        raise ValueError(f"Item fora da lista do ERP e o GRV não respondeu ({exc}). Tente de novo.")
+    cadastro = erp.cadastro_para(codigo, estoque)
+    if not cadastro:
+        return None
+    agregado = estoque["por_codigo"][codigo]
+    return {**cadastro, "saldo": float(agregado.get("qtde_total") or 0), "custo_medio": agregado.get("custo_medio")}
+
+
+def _leitura_fora_api(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str, acao=None) -> ForaApi:
+    grv = produto_fora_api(codigo)
+    if not grv:
+        raise ValueError("Item não encontrado nem na lista do ERP nem no GRV (código errado?).")
+    lote = geral._txt(lote)[:120] or None
+    if grv["controla_lote"] and not lote:
+        raise ValueError("Este item é controlado por lote - informe o lote.")
+    if grv["controla_lote"] is False:
+        lote = None
+    qtde = geral._qtde(quantidade)
+    if qtde <= geral.TOLERANCIA:
+        raise ValueError("Informe a quantidade que você está vendo no local (maior que zero).")
+    anteriores = [f for f in ForaApi.query.filter_by(tarefa_id=tarefa.id, codigo_interno=grv["codigo"]).all()
+                  if (f.lote or "").upper() == (lote or "").upper()]
+    item = SimpleNamespace(codigo_interno=grv["codigo"], lote=lote, unidade=grv["unidade"])
+    geral.tratar_repetida(anteriores, acao, usuario, item, tarefa.local, qtde)
+    leitura = ForaApi(inventario_id=inv.id, tarefa_id=tarefa.id, local=tarefa.local, codigo_interno=grv["codigo"],
+                      descricao=grv["descricao"][:300], unidade=grv["unidade"][:20], lote=lote, quantidade=qtde,
+                      saldo_grv=grv["saldo"], custo_medio=grv["custo_medio"], lido_por=usuario, lido_em=agora_br())
+    db.session.add(leitura)
+    return leitura
+
+
+def fora_api_da_tarefa(tarefa: Tarefa) -> list[ForaApi]:
+    return ForaApi.query.filter_by(tarefa_id=tarefa.id).order_by(ForaApi.id.desc()).all()
+
+
+def excluir_leitura_fora(leitura: ForaApi, usuario: str, gestor: bool = False) -> None:
+    """Mesmas regras da leitura normal: so' com o local em contagem."""
+    tarefa = leitura.tarefa
+    geral._exigir_aberto(tarefa_inventario(tarefa))
+    if not gestor and not _mesmo(leitura.lido_por, usuario):
+        raise ValueError("Só quem fez a leitura pode excluí-la.")
+    if tarefa.status != Tarefa.EM_CONTAGEM:
+        raise ValueError(f"O local {tarefa.local} já foi finalizado - a leitura não pode mais ser excluída.")
+    db.session.delete(leitura)
+    db.session.commit()
+
+
+def fora_api(inv: Inventario) -> tuple[list[dict], list[ForaApi]]:
+    """(resumo por item, todas as leituras). O resumo soma, como a apuracao,
+    so' a ultima passada contada de cada local."""
+    leituras = ForaApi.query.filter_by(inventario_id=inv.id).order_by(ForaApi.codigo_interno, ForaApi.id).all()
+    valem = {t.id for t in _ultimas_contadas(tarefas(inv)).values()}
+    resumo: dict[tuple[str, str], dict] = {}
+    for f in leituras:
+        linha = resumo.setdefault((f.codigo_interno, f.lote or ""), {
+            "codigo": f.codigo_interno, "descricao": f.descricao, "unidade": f.unidade, "lote": f.lote or "",
+            "contado": 0.0, "em_aberto": 0.0, "locais": set(), "saldo_grv": f.saldo_grv, "custo_medio": f.custo_medio})
+        if f.tarefa_id in valem:
+            linha["contado"] += f.quantidade
+            linha["locais"].add(f.local)
+        elif f.tarefa and f.tarefa.status in ABERTAS:
+            linha["em_aberto"] += f.quantidade
+    return list(resumo.values()), leituras
 
 
 def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None, acao=None) -> list[Leitura]:

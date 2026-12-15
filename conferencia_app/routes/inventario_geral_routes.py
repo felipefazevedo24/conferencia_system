@@ -231,6 +231,15 @@ def api_produto():
     """Confere o codigo lido antes da quantidade (sem saldo na resposta)."""
     inv = svc.inventario_ativo()
     produto = svc.achar_produto(inv, request.args.get("codigo")) if inv else None
+    if not produto and inv and svc_local.por_local(inv):
+        # Fora da API do CPS mas no GRV: conta e guarda a parte (ver InventarioGeralLeituraForaApi).
+        try:
+            grv = svc_local.produto_fora_api(request.args.get("codigo"))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 503
+        if grv:
+            return jsonify({"codigo_interno": grv["codigo"], "descricao": grv["descricao"], "unidade": grv["unidade"],
+                            "com_lote": bool(grv["controla_lote"]), "fora_api": True})
     if not produto:
         erro = "Item não encontrado entre os produtos do ERP."
         svc.registrar_evento(inv, Evento.ERRO, _usuario(), codigo=request.args.get("codigo"), detalhe=erro)

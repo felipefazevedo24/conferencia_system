@@ -5955,6 +5955,32 @@ class InventarioGeralLeituraTarefa(db.Model):
     tarefa = db.relationship("InventarioGeralLocalTarefa")
 
 
+class InventarioGeralLeituraForaApi(db.Model):
+    """Leitura de item que existe no GRV mas nao veio na API de inventario do
+    CPS (consultoriarf) - sem ela o item nem tem versao pro /aplicar. A
+    contagem aceita e guarda aqui, a parte: fica fora da apuracao e do envio
+    e sobe pro GRV depois, por fora. saldo_grv/custo_medio: do momento da
+    leitura (bridge). Tabela nova pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_leitura_fora_api"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    tarefa_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_local_tarefa.id"), index=True)
+    local = db.Column(db.String(80), nullable=False)
+    codigo_interno = db.Column(db.String(60), nullable=False, index=True)
+    descricao = db.Column(db.String(300))
+    unidade = db.Column(db.String(20))
+    lote = db.Column(db.String(120))
+    quantidade = db.Column(db.Float, nullable=False)
+    saldo_grv = db.Column(db.Float)
+    custo_medio = db.Column(db.Float)
+    lido_por = db.Column(db.String(100), nullable=False)
+    lido_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    tarefa = db.relationship("InventarioGeralLocalTarefa")
+
+
 class InventarioGeralEvento(db.Model):
     """O que a leitura sozinha nao guarda, gravado so' na Preparacao: entrada
     na contagem, tentativa com erro, leitura excluida (com a hora original),

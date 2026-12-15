@@ -1026,6 +1026,7 @@
         const r = estado.resumo || {}, aberto = inv.status === "Em contagem";
         const item = (id, icone, rotulo, extra) => `<button type="button" data-acao="${id}" ${extra || ""}><i class="fas ${icone}"></i> ${rotulo}</button>`;
         let menu = item("excel", "fa-file-excel", "Baixar Excel");
+        if (inv.por_local) menu += item("excel-fora", "fa-file-excel", "Itens fora da API do ERP (Excel)");
         if (aberto) {
             menu += '<div class="eui-kebab__divider"></div>';
             if (inv.por_local) {
@@ -1732,7 +1733,7 @@
             <td class="c-rodada">${m.lote ? `<span class="ig-lote">${esc(m.lote)}</span>` : "—"}</td>
             <td class="num c-qtd"><b>${num(m.quantidade)}</b> <small>${esc(m.unidade || "")}</small></td>
             <td class="c-rodada">${esc(m.etapa)}</td><td class="c-hora">${esc((m.lido_em || "").slice(11))}</td>
-            <td class="c-lixo">${aberto ? `<button class="eui-btn eui-btn--ghost eui-btn--sm" data-excluir-local="${m.id}" title="Excluir leitura"><i class="fas fa-trash"></i></button>` : ""}</td></tr>`).join("")
+            <td class="c-lixo">${aberto ? `<button class="eui-btn eui-btn--ghost eui-btn--sm" ${m.fora_api ? "data-excluir-fora" : "data-excluir-local"}="${m.id}" title="Excluir leitura"><i class="fas fa-trash"></i></button>` : ""}</td></tr>`).join("")
             || '<tr><td colspan="8" class="ig-vazio">Nenhuma leitura no local em contagem.</td></tr>';
         if (tarefaAtual && !meus.some((t) => t.id === tarefaAtual.id && t.status === "Em contagem")) fecharContagem();
     }
@@ -1949,7 +1950,8 @@
             produto = await api(`/api/inventario-geral/produto?codigo=${encodeURIComponent(codigo)}`);
             produto.lido = codigo;
             $("ig-prod-info").className = "ig-prod-info";
-            $("ig-prod-info").innerHTML = `<b>${esc(produto.codigo_interno)}</b> — ${esc(produto.descricao)} <small>(${esc(produto.unidade)}${produto.com_lote ? " · controlado por lote" : ""})</small>`;
+            $("ig-prod-info").innerHTML = `<b>${esc(produto.codigo_interno)}</b> — ${esc(produto.descricao)} <small>(${esc(produto.unidade)}${produto.com_lote ? " · controlado por lote" : ""})</small>`
+                + (produto.fora_api ? '<br><small style="color:#b45309;">Fora da lista do ERP: a contagem fica salva à parte.</small>' : "");
             travarLote(produto);
             desenharProximo();
             return true;
@@ -2300,6 +2302,7 @@
         if (acao) {
             kebab.classList.remove("is-open");
             if (acao.dataset.acao === "excel") location.href = "/api/inventario-geral/exportar";
+            else if (acao.dataset.acao === "excel-fora") location.href = "/api/inventario-geral/locais/fora-api/exportar";
             else acaoTopo(acao.dataset.acao);
             return;
         }
@@ -2327,6 +2330,14 @@
                 texto: "Ele some do histórico e os inventários seguintes são renumerados. As leituras continuam guardadas no banco." })
                 .then((ok) => ok && api(`/api/inventario-geral/${excInv.dataset.excluirInv}`, { method: "DELETE" })
                     .then((r) => { toast(r.message, "success"); carregar(); }))
+                .catch((err) => toast(err.message, "error"));
+            return;
+        }
+        const excFora = e.target.closest("[data-excluir-fora]");
+        if (excFora) {
+            dialogo({ titulo: "Excluir leitura", botao: "Excluir", perigo: true, texto: "Excluir esta leitura?" })
+                .then((ok) => ok && api(`/api/inventario-geral/locais/leituras-fora/${excFora.dataset.excluirFora}`, { method: "DELETE" })
+                    .then((r) => { toast(r.message, "success"); recarregarContagem(); }))
                 .catch((err) => toast(err.message, "error"));
             return;
         }

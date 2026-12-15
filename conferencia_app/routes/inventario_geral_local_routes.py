@@ -7,11 +7,16 @@ encerra. Regras em services/inventario_geral_local_service.py.
 """
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request, session
+from io import BytesIO
+
+from flask import Blueprint, jsonify, request, send_file, session
+from openpyxl import Workbook
+from openpyxl.styles import Font
 
 from ..auth import has_permission, permission_required, permission_required_any
 from ..extensions import db
 from ..models import InventarioGeralLeitura as Leitura, InventarioGeralLocalTarefa as Tarefa
+from ..models import InventarioGeralLeituraForaApi as ForaApi
 from ..services import inventario_geral_local_service as svc
 from ..services import inventario_geral_service as geral
 from ..services import inventario_passagem_service as passagem
@@ -45,7 +50,11 @@ def _tarefa_ou_404(tarefa_id):
     return tarefa, None
 
 
-def _leitura(l: Leitura) -> dict:
+def _leitura(l) -> dict:
+    if isinstance(l, ForaApi):  # item fora da API do CPS, guardado a parte
+        return {"id": l.id, "fora_api": True, "codigo_interno": l.codigo_interno, "descricao": l.descricao,
+                "unidade": l.unidade, "lote": l.lote, "quantidade": l.quantidade,
+                "lido_em": l.lido_em.strftime("%d/%m/%Y %H:%M:%S") if l.lido_em else None}
     return {"id": l.id, "codigo_interno": l.item.codigo_interno, "descricao": l.item.descricao, "unidade": l.item.unidade,
             "lote": l.item.lote, "quantidade": l.quantidade, "lido_em": l.lido_em.strftime("%d/%m/%Y %H:%M:%S") if l.lido_em else None}
 
@@ -54,7 +63,7 @@ def meus_locais(inv, usuario: str) -> list[dict]:
     """O que o operador ve: locais e as leituras dele no local em contagem."""
     resultado = []
     for t in svc.minhas_tarefas(inv, usuario):
-        leituras = svc.leituras_da_tarefa(t)
+        leituras = svc.leituras_da_tarefa(t) + svc.fora_api_da_tarefa(t)
         resultado.append({"id": t.id, "local": t.local, "status": t.status,
                           "etapa": "Contagem" if t.passada == 1 else "Recontagem",
                           "leituras": [_leitura(l) for l in leituras] if t.status == Tarefa.EM_CONTAGEM else [],
@@ -136,6 +145,19 @@ def api_excluir(leitura_id):
     return jsonify({"message": "Leitura excluída."})
 
 
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/leituras-fora/<int:leitura_id>", methods=["DELETE"])
+@permission_required_any(PERM_CONTAGEM, PERM_GESTAO)
+def api_excluir_fora(leitura_id):
+    leitura = db.session.get(ForaApi, leitura_id)
+    if not leitura:
+        return jsonify({"error": "Leitura não encontrada."}), 404
+    try:
+        svc.excluir_leitura_fora(leitura, _usuario(), gestor=has_permission(PERM_GESTAO))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"message": "Leitura excluída."})
+
+
 # ── Gestao ─────────────────────────────────────────────────────────────
 @inventario_geral_local_bp.route("/api/inventario-geral/locais", methods=["GET"])
 @permission_required(PERM_GESTAO)
@@ -144,6 +166,42 @@ def api_painel():
     if erro:
         return erro
     return jsonify(svc.painel(inv))
+
+
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/fora-api/exportar", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_exportar_fora_api():
+    """Itens contados que a API do CPS nao trouxe - pra subir no GRV por fora."""
+    inv = geral.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    resumo, leituras = svc.fora_api(inv)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Por item"
+    ws.append(["Código", "Descrição", "Un", "Lote", "Contado (locais finalizados)", "Em contagem agora",
+               "Saldo GRV dep. 1", "Diferença", "Custo médio", "Valor da diferença", "Locais"])
+    for r in sorted(resumo, key=lambda r: (r["codigo"], r["lote"])):
+        dif = None if r["saldo_grv"] is None else round(r["contado"] - r["saldo_grv"], 6)
+        ws.append([r["codigo"], r["descricao"], r["unidade"], r["lote"], r["contado"], r["em_aberto"] or None,
+                   r["saldo_grv"], dif, r["custo_medio"],
+                   round(dif * r["custo_medio"], 2) if dif is not None and r["custo_medio"] else None,
+                   ", ".join(sorted(r["locais"]))])
+    ws2 = wb.create_sheet("Leituras")
+    ws2.append(["Local", "Etapa", "Situação do local", "Código", "Descrição", "Un", "Lote", "Quantidade", "Lido por", "Lido em"])
+    for f in leituras:
+        t = f.tarefa
+        ws2.append([f.local, ("Contagem" if t.passada == 1 else f"Recontagem ({t.passada}ª)") if t else "",
+                    t.status if t else "", f.codigo_interno, f.descricao, f.unidade, f.lote, f.quantidade, f.lido_por,
+                    f.lido_em.strftime("%d/%m/%Y %H:%M") if f.lido_em else ""])
+    for planilha in (ws, ws2):
+        for c in planilha[1]:
+            c.font = Font(bold=True)
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, download_name=f"itens_fora_api_{geral.numero(inv)}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/detalhe", methods=["GET"])
