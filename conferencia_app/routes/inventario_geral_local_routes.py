@@ -81,6 +81,25 @@ def api_meus_locais():
     return jsonify({"locais": meus_locais(inv, _usuario())})
 
 
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/incluir", methods=["POST"])
+@permission_required(PERM_CONTAGEM)
+def api_incluir_local():
+    """Conferente inclui um local pra ele (fora da lista distribuida)."""
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    treino = bloqueio_treino()
+    if treino:
+        return jsonify({"error": treino["mensagem"], "treino": treino}), 403
+    try:
+        tarefa, no_grv = svc.incluir_local(inv, (request.get_json(silent=True) or {}).get("local"), _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"id": tarefa.id, "local": tarefa.local, "no_grv": no_grv,
+                    "message": f"Local {tarefa.local} incluído na sua lista."
+                               + ("" if no_grv else " (fora do cadastro do GRV)")})
+
+
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/tarefas/<int:tarefa_id>/<acao>", methods=["POST"])
 @permission_required(PERM_CONTAGEM)
 def api_tarefa_acao(tarefa_id, acao):
@@ -246,6 +265,8 @@ def api_distribuir():
     mensagem = f"{r['total']} local(is) distribuído(s) para {payload.get('conferente')}."
     if r["fora"]:
         mensagem += f" {r['fora']} já estava(m) com outro conferente."
+    if r["ja_leu"]:
+        mensagem += f" {payload.get('conferente')} já leu {', '.join(r['ja_leu'][:10])} - fica(m) para outra pessoa."
     return jsonify({"message": mensagem, **r})
 
 

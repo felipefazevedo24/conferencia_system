@@ -1738,6 +1738,18 @@
             || '<tr><td colspan="8" class="ig-vazio">Nenhuma leitura no local em contagem.</td></tr>';
         if (tarefaAtual && !meus.some((t) => t.id === tarefaAtual.id && t.status === "Em contagem")) fecharContagem();
     }
+    // Local fora da lista: o conferente inclui pra ele (o servidor recusa se ja' tem contagem).
+    async function incluirLocal(local) {
+        if (!(await dialogo({ titulo: `Incluir o local ${esc(local)}`, botao: "Incluir e contar",
+            texto: `O local <b>${esc(local)}</b> não está na sua lista. Incluir e começar a contar?` }))) { $("ig-loc-bipar-in").select(); return; }
+        try {
+            const r = await api("/api/inventario-geral/locais/incluir", { method: "POST", body: JSON.stringify({ local }) });
+            toast(r.message, "success");
+            $("ig-loc-bipar-in").value = "";
+            await recarregarContagem();
+            abrirLocal(r.id);
+        } catch (e) { toast(e.message, "error"); $("ig-loc-bipar-in").select(); }
+    }
     async function abrirLocal(id) {
         const t = ((contagem && contagem.meus_locais) || []).find((x) => x.id === id);
         if (!t) { toast("Este local não está mais com você.", "error"); recarregarContagem(); return; }
@@ -2490,6 +2502,7 @@
         e.preventDefault();
         const alvo = $("ig-loc-bipar-in").value.trim().toUpperCase();
         const t = ((contagem && contagem.meus_locais) || []).find((x) => x.local === alvo);
+        if (!t && alvo && !TREINO) { incluirLocal(alvo); return; }
         if (!t) { toast(alvo ? `O local ${alvo} não está na sua lista.` : "Bipe ou digite o local.", "error"); $("ig-loc-bipar-in").select(); return; }
         $("ig-loc-bipar-in").value = "";
         abrirLocal(t.id);

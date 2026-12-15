@@ -125,6 +125,21 @@ def previa_locais(inv: Inventario, alvo, texto) -> list[dict]:
              "conferente_atual": grupos[l][-1].conferente if l in grupos else None} for l in ordem]
 
 
+def ja_leu(lista: list[Tarefa], local: str, conferente: str) -> bool:
+    """O mesmo conferente nunca le o mesmo endereco de novo: vale local que
+    ele finalizou e tambem o que foi cancelado depois de ele ter lido algo."""
+    for t in lista:
+        if t.local != local or not _mesmo(t.conferente, conferente):
+            continue
+        if t.status == Tarefa.CONTADO:
+            return True
+        if t.status == Tarefa.CANCELADO and (
+                db.session.query(LeituraTarefa.id).filter_by(tarefa_id=t.id).first()
+                or db.session.query(ForaApi.id).filter_by(tarefa_id=t.id).first()):
+            return True
+    return False
+
+
 def distribuir(inv: Inventario, locais, conferente, usuario: str) -> dict:
     """Primeira contagem dos locais escolhidos. Local que ja' tem contagem
     (nao cancelada) fica de fora - recontagem e' outra acao."""
@@ -139,15 +154,46 @@ def distribuir(inv: Inventario, locais, conferente, usuario: str) -> dict:
             escolhidos.append(l)
     if not escolhidos:
         raise ValueError("Selecione ao menos um local.")
-    ja = {t.local for t in tarefas(inv) if t.status != Tarefa.CANCELADO}
-    agora, novos = agora_br(), [l for l in escolhidos if l not in ja]
+    lista = tarefas(inv)
+    ja = {t.local for t in lista if t.status != Tarefa.CANCELADO}
+    livres = [l for l in escolhidos if l not in ja]
+    leu = [l for l in livres if ja_leu(lista, l, conferente)]
+    agora, novos = agora_br(), [l for l in livres if l not in leu]
     for l in novos:
         db.session.add(Tarefa(inventario_id=inv.id, local=l, passada=1, conferente=conferente,
                               status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora))
     if not novos:
-        raise ValueError("Os locais selecionados já estão com outro conferente.")
+        raise ValueError(f"{conferente} já leu {', '.join(leu[:10])} - escolha outra pessoa." if leu
+                         else "Os locais selecionados já estão com outro conferente.")
     db.session.commit()
-    return {"total": len(novos), "fora": len(escolhidos) - len(novos)}
+    return {"total": len(novos), "fora": len(escolhidos) - len(livres), "ja_leu": leu}
+
+
+def incluir_local(inv: Inventario, local, usuario: str) -> tuple[Tarefa, bool]:
+    """O conferente inclui um local pra ele mesmo (achou material fora da
+    lista). Vale local fora do cadastro. Local que ja' tem contagem (de
+    qualquer um, aberta ou finalizada) nao entra: recontagem e' da gestao.
+    Devolve (tarefa, esta' no GRV)."""
+    _exigir_local(inv)
+    local = _local(local)
+    if not local:
+        raise ValueError("Informe o local.")
+    lista = tarefas(inv)
+    do_local = [t for t in lista if t.local == local and t.status != Tarefa.CANCELADO]
+    if not do_local and ja_leu(lista, local, usuario):
+        raise ValueError(f"Você já leu o local {local} - outra pessoa precisa contar.")
+    if do_local:
+        t = do_local[-1]
+        if t.status in ABERTAS and _mesmo(t.conferente, usuario):
+            return t, True
+        if t.status in ABERTAS:
+            raise ValueError(f"O local {local} já está com {t.conferente}.")
+        raise ValueError(f"O local {local} já foi contado por {t.conferente}. Para recontar, fale com a gestão.")
+    tarefa = Tarefa(inventario_id=inv.id, local=local, passada=1, conferente=usuario[:80],
+                    status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora_br())
+    db.session.add(tarefa)
+    db.session.commit()
+    return tarefa, local in set(locais_do_grv(inv))
 
 
 def recontar(inv: Inventario, local, conferente, usuario: str) -> Tarefa:
@@ -161,7 +207,7 @@ def recontar(inv: Inventario, local, conferente, usuario: str) -> Tarefa:
         raise ValueError(f"O local {local} ainda não foi contado - não há o que recontar.")
     if any(t.status in ABERTAS for t in do_local):
         raise ValueError(f"O local {local} já está em contagem com {next(t.conferente for t in do_local if t.status in ABERTAS)}.")
-    if any(_mesmo(t.conferente, conferente) for t in do_local):
+    if any(_mesmo(t.conferente, conferente) for t in do_local) or ja_leu(tarefas(inv), local, conferente):
         raise ValueError(f"{conferente} já contou o local {local} - a recontagem é de outra pessoa.")
     tarefa = Tarefa(inventario_id=inv.id, local=local, passada=max(t.passada for t in do_local) + 1,
                     conferente=conferente, status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora_br())
