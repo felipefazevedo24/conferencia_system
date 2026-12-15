@@ -896,7 +896,7 @@
             const pedidos = corpo.lotes && corpo.lotes.length ? corpo.lotes : [{ lote: corpo.lote, quantidade: corpo.quantidade }];
             const novas = pedidos.map((x) => {
                 const qtd = Number(String(x.quantidade || "").replace(",", "."));
-                if (!(qtd > 0)) erro("Informe a quantidade que você está vendo no local (maior que zero).");
+                if (String(x.quantidade ?? "").trim() === "" || !(qtd >= 0)) erro("Informe a quantidade contada (0 se não achou).");
                 const lote = String(x.lote || "").trim();
                 if (prod.com_lote && !lote) erro("Este item é controlado por lote - informe o lote.");
                 return { id: ++TR.seq, codigo_interno: prod.codigo_interno, descricao: prod.descricao, unidade: prod.unidade,

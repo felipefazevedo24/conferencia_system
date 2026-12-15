@@ -236,10 +236,11 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
     else:
         lote = None
     qtde = geral._qtde(quantidade)
-    if qtde <= geral.TOLERANCIA:
-        raise ValueError("Informe a quantidade que você está vendo no local (maior que zero).")
     item = next((i for i in Item.query.filter_by(inventario_id=inv.id, cod_produto=produto.cod_produto).all()
                  if (i.lote or "").upper() == (lote or "").upper()), None)
+    if not item and qtde <= geral.TOLERANCIA:
+        # Zero vale (procurou e nao achou), mas de item sem saldo e' so' ruido - como no modo por item.
+        raise ValueError(f"{'Lote ' + lote if lote else 'Item'} sem saldo no sistema: não precisa registrar zero.")
     if not item:  # achado no fisico sem saldo no sistema: sobra
         item = Item(inventario_id=inv.id, cod_produto=produto.cod_produto, codigo_interno=produto.codigo_interno,
                     descricao=produto.descricao, unidade=produto.unidade, tipo_controle=produto.tipo_controle,
@@ -288,8 +289,8 @@ def _leitura_fora_api(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade,
     if grv["controla_lote"] is False:
         lote = None
     qtde = geral._qtde(quantidade)
-    if qtde <= geral.TOLERANCIA:
-        raise ValueError("Informe a quantidade que você está vendo no local (maior que zero).")
+    if qtde <= geral.TOLERANCIA and grv["saldo"] <= geral.TOLERANCIA:
+        raise ValueError("Item sem saldo no sistema: não precisa registrar zero.")
     anteriores = [f for f in ForaApi.query.filter_by(tarefa_id=tarefa.id, codigo_interno=grv["codigo"]).all()
                   if (f.lote or "").upper() == (lote or "").upper()]
     item = SimpleNamespace(codigo_interno=grv["codigo"], lote=lote, unidade=grv["unidade"])
