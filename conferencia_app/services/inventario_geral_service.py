@@ -44,6 +44,7 @@ from ..tempo import agora_br
 from ..models import InventarioGeralResultado as Resultado
 from ..models import InventarioGeralCancelamento as Cancelamento
 from ..models import InventarioGeralExclusao as Exclusao
+from ..models import InventarioGeralPausa as Pausa
 from ..models import InventarioGeralRecusa as Recusa
 from ..models import InventarioGeralDistribuicao as Distribuicao
 from ..models import InventarioGeralDistribuicaoItem as DistItem
@@ -346,6 +347,36 @@ def _exigir_aberto(inv: Inventario) -> None:
         raise ValueError(f"O inventário está '{inv.status}' - não aceita mais contagem.")
 
 
+def pausa_ativa(inv: Inventario) -> Pausa | None:
+    return Pausa.query.filter_by(inventario_id=inv.id, liberado_em=None).order_by(Pausa.id.desc()).first()
+
+
+def exigir_liberado(inv: Inventario) -> None:
+    """Toda acao do conferente passa aqui: com a contagem pausada ele so' ve."""
+    pausa = pausa_ativa(inv)
+    if pausa:
+        raise ValueError(f"Contagem pausada pela gestão ({pausa.pausado_por}, {pausa.pausado_em:%H:%M}). "
+                         "Aguarde a liberação.")
+
+
+def pausar(inv: Inventario, usuario: str) -> Pausa:
+    _exigir_aberto(inv)
+    if pausa_ativa(inv):
+        raise ValueError("A contagem já está pausada.")
+    pausa = Pausa(inventario_id=inv.id, pausado_por=usuario, pausado_em=agora_br())
+    db.session.add(pausa)
+    db.session.commit()
+    return pausa
+
+
+def liberar(inv: Inventario, usuario: str) -> None:
+    pausa = pausa_ativa(inv)
+    if not pausa:
+        raise ValueError("A contagem não está pausada.")
+    pausa.liberado_em, pausa.liberado_por = agora_br(), usuario
+    db.session.commit()
+
+
 def _leituras(item: Item, rodada: int) -> list[Leitura]:
     """Leituras que valem pra rodada (as da recontagem atual do item)."""
     return [l for l in item.leituras if l.rodada == rodada and l.recontagem == (item.recontagens or 0)]
@@ -423,6 +454,7 @@ def registrar_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario:
     """Operador leu local + item (+ lote) + quantidade. Vale pra rodada em
     que o item esta' (2a se pendente, 3a se aguardando). Item/lote sem saldo
     no sistema entra na hora com 1a contagem = 0."""
+    exigir_liberado(inv)
     leitura = _nova_leitura(inv, local, codigo, lote, quantidade, usuario, acao)
     db.session.commit()
     return leitura
@@ -431,6 +463,7 @@ def registrar_leitura(inv: Inventario, local, codigo, lote, quantidade, usuario:
 def registrar_leituras(inv: Inventario, local, codigo, lotes, usuario: str, acao=None) -> list[Leitura]:
     """Varios lotes do mesmo item no mesmo local, numa leitura so' (como no
     inventario rotativo). Cada lote vira uma leitura propria; tudo ou nada."""
+    exigir_liberado(inv)
     lotes = [l for l in (lotes or []) if isinstance(l, dict)]
     if not lotes:
         raise ValueError("Informe ao menos um lote.")
@@ -513,6 +546,8 @@ def _exigir_vez(inv: Inventario, item: Item, rodada: int, local: str, usuario: s
 def excluir_leitura(leitura: Leitura, usuario: str, gestor: bool = False) -> None:
     """Corrige leitura errada enquanto a rodada dela nao foi encerrada."""
     _exigir_aberto(leitura.item.inventario)
+    if not gestor:
+        exigir_liberado(leitura.item.inventario)
     if not gestor and leitura.lido_por.upper() != (usuario or "").upper():
         raise ValueError("Só quem fez a leitura pode excluí-la.")
     item = leitura.item

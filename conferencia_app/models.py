@@ -5862,6 +5862,21 @@ class InventarioGeralExclusao(db.Model):
     excluido_por = db.Column(db.String(100))
 
 
+class InventarioGeralPausa(db.Model):
+    """Contagem pausada pela gestao (pedido 15/12/2026: so' se conta com um
+    gestor acompanhando). Pausa vigente = linha sem liberado_em; as linhas
+    ficam como historico. Tabela a parte pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_pausa"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    pausado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    pausado_por = db.Column(db.String(100))
+    liberado_em = db.Column(db.DateTime)
+    liberado_por = db.Column(db.String(100))
+
+
 class InventarioGeralConfig(db.Model):
     """Configuracao do inventario geral (chave/valor). Hoje so' a chave
     "preparacao": ligada, os PROXIMOS inventarios abrem como simulacao."""

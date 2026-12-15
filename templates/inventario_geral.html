@@ -1008,6 +1008,9 @@
         } else if (inv && inv.status !== "Em contagem") {
             $("ig-avisos").innerHTML = `<div class="ig-aviso"><i class="fas fa-lock"></i> Inventário <b>${esc(inv.status)}</b>${inv.finalizado_por ? ` por ${esc(inv.finalizado_por)} em ${esc(inv.finalizado_em || "—")}` : ""} — não aceita mais contagem.</div>`;
         }
+        if (inv && inv.pausa && !TREINO) {
+            $("ig-avisos").innerHTML += `<div class="ig-aviso"><i class="fas fa-pause"></i> <b>Contagem pausada</b> pela gestão (${esc(inv.pausa.por || "")}, ${esc(String(inv.pausa.em || "").slice(11, 16))}). Aguarde a liberação.</div>`;
+        }
         if (TREINO) {
             $("ig-avisos").innerHTML = '<div class="ig-aviso"><i class="fas fa-graduation-cap"></i> <b>MODO TREINO</b> — inventário e locais fictícios: nada é gravado. <a href="/logistica/inventario-geral">Sair do treino</a></div>';
         } else if (aba === "contar" && contagem && contagem.treino_pendente) {
@@ -1036,6 +1039,7 @@
         if (inv.por_local) menu += item("excel-fora", "fa-file-excel", "Itens fora da API do ERP (Excel)");
         if (aberto) {
             menu += '<div class="eui-kebab__divider"></div>';
+            menu += inv.pausa ? item("ig-btn-liberar", "fa-play", "Liberar contagem") : item("ig-btn-pausar", "fa-pause", "Pausar contagem");
             if (inv.por_local) {
                 if (r["Pendente"]) menu += item("ig-btn-loc-primeira", "fa-lock", "Encerrar 1ª contagem dos locais");
                 if (r["Aguardando 3ª"] || r["Sem correspondência"]) menu += item("ig-btn-loc-recontagem", "fa-lock", "Encerrar recontagem dos locais");
@@ -1627,6 +1631,10 @@
         const b = e.target.closest("[data-dica]");
         if (b) $("ig-ritmo-dica").textContent = b.dataset.dica;
     }));
+    // Pausado: a tela confere sozinha e destrava quando a gestao liberar.
+    setInterval(() => {
+        if (!TREINO && estado && estado.inventario && estado.inventario.pausa && document.visibilityState === "visible") carregar();
+    }, 20000);
     // Painel ao vivo durante a simulacao.
     setInterval(() => {
         if (aba === "preparacao" && document.visibilityState === "visible" && estado && abasDisponiveis().preparacao) carregarPreparacao().catch(() => {});
@@ -2327,6 +2335,12 @@
                 if (motivo === null) return;
                 toast((await api("/api/inventario-geral/cancelar", { method: "POST", body: JSON.stringify({ motivo }) })).message, "success");
                 aba = "gestao";
+            } else if (id === "ig-btn-pausar") {
+                if (!(await dialogo({ titulo: "Pausar a contagem", botao: "Pausar",
+                    texto: "Ninguém inicia, lê, exclui leitura ou finaliza local até a gestão liberar. O que já foi contado não muda." }))) return;
+                toast((await api("/api/inventario-geral/pausa", { method: "POST", body: JSON.stringify({ pausar: true }) })).message, "success");
+            } else if (id === "ig-btn-liberar") {
+                toast((await api("/api/inventario-geral/pausa", { method: "POST", body: JSON.stringify({ pausar: false }) })).message, "success");
             } else if (id === "ig-btn-completar-api") {
                 toast("Relendo a lista de produtos do ERP…", "", true);
                 const p = await api("/api/inventario-geral/completar-api", { method: "POST", body: JSON.stringify({ gravar: false }) });

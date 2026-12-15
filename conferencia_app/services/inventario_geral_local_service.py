@@ -175,6 +175,7 @@ def incluir_local(inv: Inventario, local, usuario: str) -> tuple[Tarefa, bool]:
     qualquer um, aberta ou finalizada) nao entra: recontagem e' da gestao.
     Devolve (tarefa, esta' no GRV)."""
     _exigir_local(inv)
+    geral.exigir_liberado(inv)
     local = _local(local)
     if not local:
         raise ValueError("Informe o local.")
@@ -237,6 +238,7 @@ def _exigir_dono(tarefa: Tarefa, usuario: str) -> None:
 
 def iniciar(tarefa: Tarefa, usuario: str) -> Tarefa:
     geral._exigir_aberto(tarefa_inventario(tarefa))
+    geral.exigir_liberado(tarefa_inventario(tarefa))
     _exigir_dono(tarefa, usuario)
     if tarefa.status == Tarefa.EM_CONTAGEM:
         return tarefa
@@ -249,6 +251,7 @@ def iniciar(tarefa: Tarefa, usuario: str) -> Tarefa:
 
 def finalizar(tarefa: Tarefa, usuario: str) -> Tarefa:
     geral._exigir_aberto(tarefa_inventario(tarefa))
+    geral.exigir_liberado(tarefa_inventario(tarefa))
     _exigir_dono(tarefa, usuario)
     if tarefa.status != Tarefa.EM_CONTAGEM:
         raise ValueError(f"O local {tarefa.local} não está em contagem.")
@@ -388,6 +391,8 @@ def excluir_leitura_fora(leitura: ForaApi, usuario: str, gestor: bool = False) -
     """Mesmas regras da leitura normal: so' com o local em contagem."""
     tarefa = leitura.tarefa
     geral._exigir_aberto(tarefa_inventario(tarefa))
+    if not gestor:
+        geral.exigir_liberado(tarefa_inventario(tarefa))
     if not gestor and not _mesmo(leitura.lido_por, usuario):
         raise ValueError("Só quem fez a leitura pode excluí-la.")
     if tarefa.status != Tarefa.EM_CONTAGEM:
@@ -418,6 +423,7 @@ def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None
     """Uma leitura, ou varios lotes do mesmo item de uma vez (tudo ou nada)."""
     inv = tarefa_inventario(tarefa)
     _exigir_local(inv)
+    geral.exigir_liberado(inv)
     _exigir_dono(tarefa, usuario)
     if tarefa.status != Tarefa.EM_CONTAGEM:
         raise ValueError(f"Inicie o local {tarefa.local} antes de contar." if tarefa.status == Tarefa.DISTRIBUIDO
@@ -447,6 +453,8 @@ def excluir_leitura(leitura: Leitura, usuario: str, gestor: bool = False) -> Non
         raise ValueError("Esta leitura não é de um local deste inventário.")
     tarefa = link.tarefa
     geral._exigir_aberto(tarefa_inventario(tarefa))
+    if not gestor:
+        geral.exigir_liberado(tarefa_inventario(tarefa))
     if not gestor and not _mesmo(leitura.lido_por, usuario):
         raise ValueError("Só quem fez a leitura pode excluí-la.")
     if tarefa.status != Tarefa.EM_CONTAGEM:

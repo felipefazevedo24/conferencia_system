@@ -93,6 +93,8 @@ def api_estado():
         "aberto_por": inv.aberto_por, "finalizado_em": _dt(inv.finalizado_em), "finalizado_por": inv.finalizado_por,
         "preparacao": svc.eh_preparacao(inv), "por_local": svc_local.por_local(inv),
     }
+    pausa = svc.pausa_ativa(inv)
+    cab["pausa"] = {"por": pausa.pausado_por, "em": _dt(pausa.pausado_em)} if pausa else None
     if gestao:
         resposta = {"inventario": cab, **modo, "resumo": svc.resumo(inv), "gestao": True,
                     "api_configurada": cps.configurada(), "gravacao_configurada": cps.configurada(gravacao=True),
@@ -437,6 +439,21 @@ def api_completar_da_api():
     if gravar:
         db.session.commit()
     return jsonify(resumo)
+
+
+@inventario_geral_bp.route("/api/inventario-geral/pausa", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_pausa():
+    """pausar=true trava toda acao do conferente ate' a gestao liberar."""
+    inv = svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    pausar = bool((request.get_json(silent=True) or {}).get("pausar"))
+    try:
+        svc.pausar(inv, _usuario()) if pausar else svc.liberar(inv, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"message": "Contagem pausada." if pausar else "Contagem liberada."})
 
 
 @inventario_geral_bp.route("/api/inventario-geral/<int:inv_id>", methods=["DELETE"])
