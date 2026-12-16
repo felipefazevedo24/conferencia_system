@@ -5923,6 +5923,22 @@ class InventarioGeralPreparacao(db.Model):
                                  backref=db.backref("preparacao", uselist=False, cascade="all, delete-orphan"))
 
 
+class InventarioGeralChaparia(db.Model):
+    """Linha do inventario geral fechada na 1a contagem fisica por ser
+    chaparia: todos os locais do item (lidos e esperados pelo GRV) comecam
+    com "CH". Sem 2a contagem - aprovado pelo auditor em 16/12/2026. Fica o
+    registro para a auditoria ver por que nao houve recontagem. Tabela a
+    parte pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_chaparia"
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_item.id"), nullable=False, unique=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    locais = db.Column(db.String(500))
+    fechado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class InventarioGeralModo(db.Model):
     """Modo de contagem escolhido na abertura (08/12/2026). Sem linha = por
     item, o de sempre (lista codigo + endereco). "local": o gestor distribui

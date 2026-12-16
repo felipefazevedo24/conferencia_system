@@ -51,9 +51,10 @@ def _dt(valor):
     return valor.strftime("%d/%m/%Y %H:%M") if valor else None
 
 
-def _item_gestao(i: Item, cadastro: dict | None = None, fora=None) -> dict:
+def _item_gestao(i: Item, cadastro: dict | None = None, fora=None, chaparia=None) -> dict:
     cad = (cadastro or {}).get((i.codigo_interno or "").upper()) or {}
     return {
+        "chaparia": {"locais": chaparia["locais"], "em": _dt(chaparia["em"]), "texto": chaparia["texto"]} if chaparia else None,
         "familia": cad.get("familia") or "", "grupo": cad.get("grupo_nome") or cad.get("grupo") or "",
         "fora": {"por": fora.fora_por, "em": _dt(fora.fora_em)} if fora else None,
         "id": i.id, "cod_produto": i.cod_produto, "codigo_interno": i.codigo_interno, "descricao": i.descricao,
@@ -114,8 +115,9 @@ def api_estado():
                 cadastro = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
             except Exception:
                 cadastro = {}
-            fora = svc.fora_da_contagem(inv)
-            resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id)) for i in svc.itens_com_leituras(inv, com_fora=True)],
+            fora, chaparia = svc.fora_da_contagem(inv), svc.chaparia(inv)
+            resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id), chaparia.get(i.id))
+                                   for i in svc.itens_com_leituras(inv, com_fora=True)],
                             painel_envio=_painel_envio(inv), envios=envios)
         return jsonify(resposta)
     return jsonify({"inventario": cab, "gestao": False})
@@ -751,12 +753,13 @@ def api_exportar():
             ls = [l.quantidade for l in i.leituras if l.rodada == rodada and l.recontagem == (i.recontagens or 0)]
             if ls:
                 contado[i.id] = sum(ls)
+    chaparia = svc.chaparia(inv)
     wb = Workbook()
     ws = wb.active
     ws.title = "Inventario geral"
     ws.append(["Código", "Descrição", "Família", "Grupo", "Unidade", "Lote", "1ª (sistema)", "Contado", "Diferença contado x sistema",
                "2ª contagem", "2ª por", "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença",
-               "Adicionado no físico", "Recontagens",
+               "Adicionado no físico", "Recontagens", "Observação",
                "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
                "Diferença (R$)"])
     for i in itens:
@@ -769,7 +772,8 @@ def api_exportar():
                    i.unidade, i.lote or "", i.qtde_sistema,
                    round(qtde, 6) if qtde is not None else None, dif_contado,
                    i.contagem2, i.contagem2_por, i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif,
-                   "Sim" if i.adicionado_manual else "", i.recontagens, custo,
+                   "Sim" if i.adicionado_manual else "", i.recontagens,
+                   f"{svc.TEXTO_CHAPARIA} - {chaparia[i.id]['locais']}" if i.id in chaparia else "", custo,
                    round(i.qtde_sistema * custo, 2) if custo is not None else None,
                    round(qtde * custo, 2) if custo is not None and qtde is not None else None,
                    round(dif_contado * custo, 2) if custo is not None and dif_contado is not None else None])
