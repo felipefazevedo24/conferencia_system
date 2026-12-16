@@ -62,10 +62,13 @@ def _leitura(l) -> dict:
 def meus_locais(inv, usuario: str) -> list[dict]:
     """O que o operador ve: locais e as leituras dele no local em contagem."""
     resultado = []
-    for t in svc.minhas_tarefas(inv, usuario):
+    minhas = svc.minhas_tarefas(inv, usuario)
+    so = svc.so_itens(minhas)
+    for t in minhas:
         leituras = svc.leituras_da_tarefa(t) + svc.fora_api_da_tarefa(t)
         resultado.append({"id": t.id, "local": t.local, "status": t.status,
-                          "etapa": "Contagem" if t.passada == 1 else "Recontagem",
+                          "etapa": "Contagem" if t.passada == 1 else "Recontagem de item" if t.id in so else "Recontagem",
+                          "itens": sorted(so.get(t.id, ())),
                           "leituras": [_leitura(l) for l in leituras] if t.status == Tarefa.EM_CONTAGEM else [],
                           "n_leituras": len(leituras)})
     return resultado
@@ -312,10 +315,12 @@ def api_recontar():
     if str(payload.get("conferente") or "").strip() not in _conferentes(PERM_CONTAGEM):
         return jsonify({"error": "Escolha um conferente com acesso à contagem do inventário geral."}), 400
     try:
-        t = svc.recontar(inv, payload.get("local"), payload.get("conferente"), _usuario())
+        t = svc.recontar(inv, payload.get("local"), payload.get("conferente"), _usuario(), payload.get("codigos"))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    return jsonify({"message": f"Recontagem do local {t.local} entregue a {t.conferente}."})
+    n = len(svc.so_itens([t]).get(t.id, ()))
+    o_que = f"de {n} item(ns) do local" if n else "do local"
+    return jsonify({"message": f"Recontagem {o_que} {t.local} entregue a {t.conferente}."})
 
 
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/tarefas/<int:tarefa_id>/cancelar", methods=["POST"])

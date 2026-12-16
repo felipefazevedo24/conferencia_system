@@ -646,6 +646,7 @@
                             <input class="eui-input" id="ig-local" placeholder="Bipe ou digite o local" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next">
                             <button type="button" class="eui-btn eui-btn--subtle" data-scan="ig-local" aria-label="Ler o local com a câmera"><i class="fas fa-camera"></i> <span>Ler</span></button>
                         </div>
+                        <div class="ig-hint warn hidden" id="ig-local-so"></div>
                     </div>
                     <div class="ig-field">
                         <label for="ig-codigo">Cód. produto</label>
@@ -1823,7 +1824,7 @@
         $("ig-loc-bipar").classList.toggle("hidden", !aberto);
         $("ig-meus-locais-info").textContent = meus.length ? `${meus.length} local(is) para contar` : "";
         $("ig-meus-locais-tbody").innerHTML = meus.map((t) => `<tr class="${aberto ? "ig-click" : ""}" ${aberto ? `data-abrir-local="${t.id}"` : ""}>
-            <td class="c-end"><span class="ig-local">${esc(t.local)}</span></td>
+            <td class="c-end"><span class="ig-local">${esc(t.local)}</span>${t.itens && t.itens.length ? `<div class="ig-hint">Só: ${esc(t.itens.join(", "))}</div>` : ""}</td>
             <td><span class="ig-etapa ${t.etapa === "Contagem" ? "e2" : "e3"}">${esc(t.etapa)}</span></td>
             <td>${chipTarefa(t.status)}</td><td class="num">${inteiro(t.n_leituras)}</td>
             <td class="ig-seta">${aberto ? `<b style="font-size:12px;">${t.status === "Em contagem" ? "Continuar" : "Começar"}</b> <i class="fas fa-chevron-right"></i>` : ""}</td></tr>`).join("")
@@ -1862,6 +1863,8 @@
         } catch (e) { toast(e.message, "error"); recarregarContagem(); return; }
         tarefaAtual = { id: t.id, local: t.local };
         limparItem();
+        $("ig-local-so").textContent = t.itens && t.itens.length ? `Recontar só: ${t.itens.join(", ")}` : "";
+        $("ig-local-so").classList.toggle("hidden", !(t.itens && t.itens.length));
         $("ig-local").value = t.local;
         $("ig-local").readOnly = true;
         document.querySelector('[data-scan="ig-local"]').classList.add("hidden");
@@ -1986,31 +1989,40 @@
         try {
             const d = await api(`/api/inventario-geral/locais/detalhe?local=${encodeURIComponent(local)}`);
             const passadas = [...new Set(d.tarefas.filter((t) => t.status === "Contado").map((t) => t.passada))].sort((a, b) => a - b);
+            // Recontagem de item: a coluna dela so' vale para os itens pedidos.
+            const soItens = Object.fromEntries(d.tarefas.filter((t) => t.status === "Contado" && t.itens).map((t) => [t.passada, t.itens]));
             const contaram = d.tarefas.filter((t) => t.status !== "Cancelado").map((t) => t.conferente);
             const aberto = estado.inventario.status === "Em contagem";
             const podeRecontar = aberto && d.tarefas.some((t) => t.status === "Contado") && !d.tarefas.some((t) => t.status === "Distribuído" || t.status === "Em contagem");
             $("ig-loc-det-titulo").textContent = `Local ${d.local}`;
             $("ig-loc-det-corpo").innerHTML = `
-                <div style="display:grid;gap:4px;">${d.tarefas.map((t) => `<div style="font-size:13px;">${t.passada}ª · <b>${esc(t.conferente)}</b> ${chipTarefa(t.status)}
+                <div style="display:grid;gap:4px;">${d.tarefas.map((t) => `<div style="font-size:13px;">${t.passada}ª · <b>${esc(t.conferente)}</b> ${chipTarefa(t.status)}${t.itens ? ` <span class="ig-hint">só ${esc(t.itens.join(", "))}</span>` : ""}
                     <span class="ig-hint">${t.iniciado_em ? `início ${esc(t.iniciado_em)}` : ""}${t.finalizado_em ? ` · fim ${esc(t.finalizado_em)}` : ""} · ${inteiro(t.leituras)} leitura(s)</span>
                     ${aberto && (t.status === "Distribuído" || t.status === "Em contagem") ? `<button type="button" class="ig-link" data-loc-cancelar="${t.id}">tirar do conferente</button>` : ""}</div>`).join("")}</div>
                 <div class="ig-scroll" style="max-height:48vh;"><table class="ig-table cartoes">
-                    <thead><tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Esperado</th>${passadas.map((p) => `<th class="num">${p}ª</th>`).join("")}<th class="num">Total contado</th><th class="num">Sistema</th><th>Status</th></tr></thead>
+                    <thead><tr>${podeRecontar ? "<th></th>" : ""}<th>Código</th><th>Descrição</th><th>Lote</th><th>Esperado</th>${passadas.map((p) => `<th class="num">${p}ª${soItens[p] ? " (item)" : ""}</th>`).join("")}<th class="num">Total contado</th><th class="num">Sistema</th><th>Status</th></tr></thead>
                     <tbody>${d.itens.map((i) => `<tr>
+                        ${podeRecontar ? `<td><input type="checkbox" data-loc-item="${esc(i.codigo)}" aria-label="Recontar ${esc(i.codigo)}"></td>` : ""}
                         <td class="ig-cod">${esc(i.codigo)}</td><td class="c-desc">${esc(i.descricao)}</td><td>${i.lote ? `<span class="ig-lote">${esc(i.lote)}</span>` : "—"}</td>
                         <td>${i.esperado ? "Sim" : '<span class="ig-hint warn">não (sobra no local)</span>'}</td>
-                        ${passadas.map((p) => `<td class="num">${i.passadas[p] == null ? (i.esperado ? '<span class="ig-hint warn">0</span>' : "—") : num(i.passadas[p])}</td>`).join("")}
+                        ${passadas.map((p) => `<td class="num">${i.passadas[p] == null ? (i.esperado && (!soItens[p] || soItens[p].includes((i.codigo || "").toUpperCase())) ? '<span class="ig-hint warn">0</span>' : "—") : num(i.passadas[p])}</td>`).join("")}
                         <td class="num" title="Soma dos locais que valem">${num(i.contado_total)}</td><td class="num">${num(i.sistema)}</td><td>${stChip(i.status)}</td></tr>`).join("")
-                        || `<tr><td colspan="${7 + passadas.length}" class="ig-vazio">Nada lido e nada esperado neste local.</td></tr>`}</tbody>
+                        || `<tr><td colspan="${8 + passadas.length}" class="ig-vazio">Nada lido e nada esperado neste local.</td></tr>`}</tbody>
                 </table></div>
-                <p style="margin:0;font-size:11.5px;color:var(--eui-muted);">Total contado = soma do item em todos os locais, pela última contagem finalizada de cada um.</p>
+                <p style="margin:0;font-size:11.5px;color:var(--eui-muted);">Total contado = soma do item em todos os locais, pela última contagem finalizada de cada um.${podeRecontar ? " Marque itens para recontar só eles." : ""}</p>
                 ${podeRecontar ? `<div class="ig-sel-pe" style="display:flex;gap:8px;align-items:end;justify-content:flex-end;flex-wrap:wrap;">
-                    <div class="ig-field" style="min-width:220px;"><label for="ig-loc-recontar-conf">Recontar o local (outra pessoa)</label>
+                    <div class="ig-field" style="min-width:220px;"><label for="ig-loc-recontar-conf">Recontar (outra pessoa)</label>
                         <select class="eui-input" id="ig-loc-recontar-conf">${conferentesOpts(contaram)}</select></div>
-                    <button type="button" class="eui-btn eui-btn--primary" data-loc-recontar="${esc(d.local)}"><i class="fas fa-rotate"></i> Mandar recontar</button></div>` : ""}`;
+                    <button type="button" class="eui-btn eui-btn--primary" id="ig-loc-recontar-btn" data-loc-recontar="${esc(d.local)}"><i class="fas fa-rotate"></i> Recontar o local</button></div>` : ""}`;
             $("ig-modal-local-det").classList.add("open");
         } catch (e) { toast(e.message, "error"); }
     }
+    const itensMarcadosLocal = () => [...new Set([...document.querySelectorAll("#ig-loc-det-corpo [data-loc-item]:checked")].map((c) => c.dataset.locItem))];
+    $("ig-loc-det-corpo").addEventListener("change", (e) => {
+        if (!e.target.closest("[data-loc-item]") || !$("ig-loc-recontar-btn")) return;
+        const n = itensMarcadosLocal().length;
+        $("ig-loc-recontar-btn").innerHTML = `<i class="fas fa-rotate"></i> ${n ? `Recontar ${n} item(ns)` : "Recontar o local"}`;
+    });
     async function encerrarLocais(etapa) {
         let texto;
         if (etapa === "primeira") {
@@ -2156,6 +2168,7 @@
             $("ig-local").readOnly = false; $("ig-local").value = "";
             document.querySelector('[data-scan="ig-local"]').classList.remove("hidden");
             $("ig-finalizar-local").classList.add("hidden");
+            $("ig-local-so").classList.add("hidden");
         }
         pararScanner();
         $("ig-modal-contagem").classList.remove("open");
@@ -2528,7 +2541,7 @@
         if (e.target.closest("#ig-loc-transferir")) { transferirLocais(); return; }
         const locRec = e.target.closest("[data-loc-recontar]");
         if (locRec) {
-            api("/api/inventario-geral/locais/recontar", { method: "POST", body: JSON.stringify({ local: locRec.dataset.locRecontar, conferente: $("ig-loc-recontar-conf").value }) })
+            api("/api/inventario-geral/locais/recontar", { method: "POST", body: JSON.stringify({ local: locRec.dataset.locRecontar, conferente: $("ig-loc-recontar-conf").value, codigos: itensMarcadosLocal() }) })
                 .then(async (r) => { toast(r.message, "success"); $("ig-modal-local-det").classList.remove("open"); await carregarLocais(); desenhar(); })
                 .catch((err) => toast(err.message, "error"));
             return;

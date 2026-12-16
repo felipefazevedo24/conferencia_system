@@ -5969,6 +5969,19 @@ class InventarioGeralLocalTarefa(db.Model):
     cancelado_em = db.Column(db.DateTime)
 
 
+class InventarioGeralLocalTarefaItem(db.Model):
+    """Recontagem de ITEM no local (pedido 16/12/2026): a tarefa com linhas
+    aqui so' conta esses codigos, e so' para eles substitui a passada
+    anterior; o resto do local segue valendo como estava. Tabela a parte pra
+    nao precisar de migration em inventario_geral_local_tarefa."""
+
+    __tablename__ = "inventario_geral_local_tarefa_item"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tarefa_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_local_tarefa.id"), nullable=False, index=True)
+    codigo = db.Column(db.String(60), nullable=False)
+
+
 class InventarioGeralLeituraTarefa(db.Model):
     """Liga a leitura ao local (tarefa) em que foi feita. Tabela a parte pra
     nao precisar de migration em inventario_geral_leitura; some junto com a
