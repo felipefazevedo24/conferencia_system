@@ -782,11 +782,11 @@ def painel(inv: Inventario) -> dict:
 
 def locais_contados(inv: Inventario) -> dict[int, dict[str, float]]:
     """{item_id: {local: quantidade}} pela ultima contagem finalizada de
-    cada local (a mesma que soma o "Contado")."""
-    ultima = _ultimas_contadas(tarefas(inv))
-    local_da_tarefa = {t.id: t.local for t in ultima.values()}
+    cada local (a mesma que soma o "Contado"), com as recontagens de item."""
+    lista = tarefas(inv)
+    local_da_tarefa = {t.id: t.local for t in lista}
     resultado: dict[int, dict[str, float]] = {}
-    for tarefa_id, linhas in _leituras_por_tarefa(list(local_da_tarefa)).items():
+    for tarefa_id, linhas in _leituras_que_valem(inv, lista).items():
         for item_id, qtde, _ in linhas:
             por_local = resultado.setdefault(item_id, {})
             local = local_da_tarefa[tarefa_id]
