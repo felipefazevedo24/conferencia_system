@@ -703,6 +703,20 @@ def painel(inv: Inventario) -> dict:
     }
 
 
+def locais_contados(inv: Inventario) -> dict[int, dict[str, float]]:
+    """{item_id: {local: quantidade}} pela ultima contagem finalizada de
+    cada local (a mesma que soma o "Contado")."""
+    ultima = _ultimas_contadas(tarefas(inv))
+    local_da_tarefa = {t.id: t.local for t in ultima.values()}
+    resultado: dict[int, dict[str, float]] = {}
+    for tarefa_id, linhas in _leituras_por_tarefa(list(local_da_tarefa)).items():
+        for item_id, qtde, _ in linhas:
+            por_local = resultado.setdefault(item_id, {})
+            local = local_da_tarefa[tarefa_id]
+            por_local[local] = por_local.get(local, 0.0) + (qtde or 0)
+    return resultado
+
+
 def contagem_atual(inv: Inventario, itens=None, atual=None) -> dict[int, float]:
     """{item_id: quantidade contada ate' agora}. Apurado: a final. Senao a
     soma dos locais que valem; item que ninguem achou e com TODOS os seus
