@@ -51,8 +51,11 @@ def _dt(valor):
     return valor.strftime("%d/%m/%Y %H:%M") if valor else None
 
 
-def _item_gestao(i: Item) -> dict:
+def _item_gestao(i: Item, cadastro: dict | None = None, fora=None) -> dict:
+    cad = (cadastro or {}).get((i.codigo_interno or "").upper()) or {}
     return {
+        "familia": cad.get("familia") or "", "grupo": cad.get("grupo_nome") or cad.get("grupo") or "",
+        "fora": {"por": fora.fora_por, "em": _dt(fora.fora_em)} if fora else None,
         "id": i.id, "cod_produto": i.cod_produto, "codigo_interno": i.codigo_interno, "descricao": i.descricao,
         "unidade": i.unidade, "lote": i.lote, "com_lote": svc.com_lote(i.tipo_controle),
         "qtde_sistema": i.qtde_sistema, "adicionado_manual": i.adicionado_manual, "adicionado_por": i.adicionado_por,
@@ -106,7 +109,13 @@ def api_estado():
             envios = [{"tipo": e.tipo, "referencia": e.referencia, "status": e.status, "http": e.http_status,
                        "enviado_em": _dt(e.enviado_em), "enviado_por": e.enviado_por, "resposta": e.resposta}
                       for e in inv.envios]
-            resposta.update(itens=[_item_gestao(i) for i in svc.itens_com_leituras(inv)],
+            # Familia/grupo do cadastro no CPS: ERP fora so' deixa os filtros vazios.
+            try:
+                cadastro = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
+            except Exception:
+                cadastro = {}
+            fora = svc.fora_da_contagem(inv)
+            resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id)) for i in svc.itens_com_leituras(inv, com_fora=True)],
                             painel_envio=_painel_envio(inv), envios=envios)
         return jsonify(resposta)
     return jsonify({"inventario": cab, "gestao": False})
@@ -440,6 +449,24 @@ def api_completar_da_api():
     if gravar:
         db.session.commit()
     return jsonify(resumo)
+
+
+@inventario_geral_bp.route("/api/inventario-geral/itens/fora", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_itens_fora():
+    """fora=true tira as linhas (e os outros lotes do produto) da contagem; false devolve."""
+    inv = svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    dados = request.get_json(silent=True) or {}
+    try:
+        if dados.get("fora"):
+            n = svc.tirar_da_contagem(inv, dados.get("ids"), _usuario())
+            return jsonify({"message": f"{n} linha(s) fora da contagem."})
+        n = svc.voltar_para_contagem(inv, dados.get("ids"), _usuario())
+        return jsonify({"message": f"{n} linha(s) de volta à contagem."})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @inventario_geral_bp.route("/api/inventario-geral/pausa", methods=["POST"])

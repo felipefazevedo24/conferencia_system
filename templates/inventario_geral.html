@@ -397,11 +397,17 @@
         <div class="eui-card"><div class="eui-card__body">
             <div class="ig-toolbar">
                 <input type="search" class="eui-input" id="ig-busca-res" placeholder="Buscar por código, descrição, lote ou local…">
+                <select class="eui-input" id="ig-res-familia" style="max-width:220px;" aria-label="Família"></select>
+                <select class="eui-input" id="ig-res-grupo" style="max-width:220px;" aria-label="Grupo"></select>
                 <span style="margin-left:auto;font-size:12px;color:var(--eui-muted);" id="ig-res-info"></span>
+                <div class="eui-kebab hidden" id="ig-res-kebab">
+                    <button type="button" class="eui-btn eui-btn--ghost" id="ig-res-btn-acoes">Ações <i class="fas fa-chevron-down" style="font-size:11px;"></i></button>
+                    <div class="eui-kebab__menu" id="ig-res-menu"></div>
+                </div>
             </div>
             <div class="ig-filtros" id="ig-filtros" style="margin-bottom:12px;"></div>
             <div class="ig-scroll"><table class="ig-table cartoes">
-                <thead><tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Un.</th><th class="num">1ª (sistema)</th><th class="num">2ª</th><th class="num">3ª</th><th>Status</th><th class="num">Final</th><th class="num">Diferença</th><th>Locais</th><th></th></tr></thead>
+                <thead><tr><th id="ig-res-th-marca"><input type="checkbox" id="ig-res-marca-todos" aria-label="Marcar todos do filtro"></th><th>Código</th><th>Descrição</th><th>Lote</th><th>Un.</th><th class="num">1ª (sistema)</th><th class="num">2ª</th><th class="num">3ª</th><th>Status</th><th class="num">Final</th><th class="num">Diferença</th><th>Locais</th><th></th></tr></thead>
                 <tbody id="ig-res-tbody"></tbody>
             </table></div>
             <p style="margin:8px 0 0;font-size:11.5px;color:var(--eui-muted);">Em itálico: soma parcial das leituras de uma contagem ainda não encerrada.</p>
@@ -1198,39 +1204,88 @@
     function desenharResultado() {
         const inv = estado.inventario, r = estado.resumo || {};
         const aberto = inv.status === "Em contagem";
-        $("ig-filtros").innerHTML = [["", "Todos", r.total]].concat(STATUS.map((s) => [s, s, r[s]]))
+        $("ig-filtros").innerHTML = [["", "Todos", r.total]].concat(STATUS.map((s) => [s, s, r[s]]), r.fora ? [[FORA, FORA, r.fora]] : [])
             .map(([valor, rotulo, n]) => `<button type="button" class="ig-filtro${filtroStatus === valor ? " is-active" : ""}" data-filtro="${esc(valor)}">${esc(rotulo)} <b>${inteiro(n)}</b></button>`).join("");
         if (itens === null) {
             $("ig-res-info").textContent = "";
-            $("ig-res-tbody").innerHTML = '<tr><td colspan="12" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i> Carregando as linhas…</td></tr>';
+            $("ig-res-tbody").innerHTML = '<tr><td colspan="13" class="ig-vazio"><i class="fas fa-spinner fa-spin"></i> Carregando as linhas…</td></tr>';
             $("ig-envios-card").classList.add("hidden");
             return;
         }
         const termo = ($("ig-busca-res").value || "").trim().toLowerCase();
         const casa = (i) => !termo || [i.codigo_interno, i.descricao, i.lote, ...i.leituras.map((l) => l.local)].some((v) => String(v || "").toLowerCase().includes(termo));
+        opcoesCadastro("ig-res-familia", "Todas as famílias", "familia");
+        opcoesCadastro("ig-res-grupo", "Todos os grupos", "grupo");
+        const fam = $("ig-res-familia").value, grp = $("ig-res-grupo").value;
+        // Fora da contagem so' no chip dele (os outros contam como o resumo).
+        const noStatus = (i) => filtroStatus === FORA ? !!i.fora : !i.fora && (!filtroStatus || i.status === filtroStatus);
         // Linhas ja' lidas primeiro: com milhares de linhas, o que foi contado
         // sumia depois do corte de 600 (sort estavel mantem a ordem do ERP).
-        const lista = itens.filter((i) => casa(i) && (!filtroStatus || i.status === filtroStatus))
+        const lista = itens.filter((i) => casa(i) && noStatus(i) && (!fam || i.familia === fam) && (!grp || i.grupo === grp))
             .sort((a, b) => (b.leituras.length ? 1 : 0) - (a.leituras.length ? 1 : 0));
+        listaRes = lista;
+        const ids = new Set(itens.map((i) => i.id));
+        marcados.forEach((id) => { if (!ids.has(id)) marcados.delete(id); });
+        $("ig-res-th-marca").classList.toggle("hidden", !aberto);
+        $("ig-res-marca-todos").checked = aberto && lista.length > 0 && lista.every((i) => marcados.has(i.id));
+        menuResultado(aberto);
         $("ig-res-info").textContent = `${inteiro(lista.length)} de ${inteiro(itens.length)} linha(s)`
             + (lista.length > LIMITE_RES ? ` · mostrando ${LIMITE_RES} — use a busca para achar as demais` : "");
         $("ig-res-tbody").innerHTML = lista.slice(0, LIMITE_RES).map((i) => {
             const dif = i.qtde_final == null ? null : i.qtde_final - i.qtde_sistema;
-            return `<tr>
+            return `<tr${i.fora ? ' style="opacity:.6;"' : ""}>
+                ${aberto ? `<td><input type="checkbox" data-marca="${i.id}"${marcados.has(i.id) ? " checked" : ""} aria-label="Marcar ${esc(i.codigo_interno)}"></td>` : ""}
                 <td class="ig-cod t">${esc(i.codigo_interno)}${i.adicionado_manual ? ` <i class="fas fa-plus-circle" title="Lido no físico sem saldo no sistema (${esc(i.adicionado_por || "")})"></i>` : ""}</td>
                 <td class="t">${esc(i.descricao)}</td><td data-l="Lote">${i.lote ? `<span class="ig-lote">${esc(i.lote)}</span>` : "—"}</td><td data-l="Unidade">${esc(i.unidade)}</td>
                 <td class="num" data-l="1ª (sistema)">${num(i.qtde_sistema)}</td>
                 <td class="num" data-l="2ª">${celContagem(i, 2, i.contagem2)}</td>
                 <td class="num" data-l="3ª">${celContagem(i, 3, i.contagem3)}</td>
-                <td data-l="Status">${stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}</td>
+                <td data-l="Status">${i.fora ? `<span class="ig-st pendente" title="${esc(i.fora.por || "")} · ${esc(i.fora.em || "")} (antes: ${esc(i.status)})">${FORA}</span>` : stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}</td>
                 <td class="num" data-l="Final"><b>${num(i.qtde_final)}</b></td>
                 <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
                 <td data-l="Locais"><div>${celLocais(i)}</div></td>
                 <td>${aberto && i.status === "Sem correspondência" && !estado.inventario.por_local ? `<button class="eui-btn eui-btn--subtle eui-btn--sm" data-recontar="${i.id}">Limpar e recontar</button>` : ""}</td></tr>`;
-        }).join("") || '<tr><td colspan="12" class="ig-vazio">Nenhuma linha.</td></tr>';
+        }).join("") || '<tr><td colspan="13" class="ig-vazio">Nenhuma linha.</td></tr>';
         // Envio ao ERP so' depois de finalizar as contagens.
         $("ig-envios-card").classList.toggle("hidden", aberto);
         if (!aberto) desenharPainelEnvio(inv);
+    }
+
+    // ── Tirar da contagem (aba Resultado) ──────────────────────────────
+    const FORA = "Fora da contagem";
+    let marcados = new Set(), listaRes = [];
+    function opcoesCadastro(id, todos, campo) {
+        const sel = $(id), atual = sel.value;
+        const valores = [...new Set(itens.map((i) => i[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+        sel.innerHTML = `<option value="">${todos}</option>` + valores.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+        sel.value = valores.includes(atual) ? atual : "";
+        sel.classList.toggle("hidden", !valores.length);  // ERP fora: sem cadastro pra filtrar
+    }
+    function menuResultado(aberto) {
+        $("ig-res-kebab").classList.toggle("hidden", !aberto);
+        const sel = itens.filter((i) => marcados.has(i.id)), dentro = sel.filter((i) => !i.fora).length, fora = sel.length - dentro;
+        const item = (id, icone, rotulo, n) => `<button type="button" data-res-acao="${id}"${n ? "" : " disabled"}><i class="fas ${icone}"></i> ${rotulo}</button>`;
+        $("ig-res-menu").innerHTML = item("tirar", "fa-ban", `Tirar da contagem (${inteiro(dentro)})`, dentro)
+            + item("voltar", "fa-rotate-left", `Voltar para a contagem (${inteiro(fora)})`, fora)
+            + '<div class="eui-kebab__divider"></div>' + item("limpar", "fa-square", `Desmarcar (${inteiro(sel.length)})`, sel.length);
+        $("ig-res-btn-acoes").innerHTML = `Ações${sel.length ? ` · ${inteiro(sel.length)}` : ""} <i class="fas fa-chevron-down" style="font-size:11px;"></i>`;
+    }
+    async function acaoResultado(acao) {
+        const sel = itens.filter((i) => marcados.has(i.id));
+        if (acao === "limpar") { marcados.clear(); desenharResultado(); return; }
+        const fora = acao === "tirar", alvo = sel.filter((i) => !!i.fora !== fora);
+        if (!alvo.length) return;
+        const produtos = new Set(alvo.map((i) => i.cod_produto)).size;
+        if (!(await dialogo({ titulo: fora ? "Tirar da contagem" : "Voltar para a contagem", botao: fora ? "Tirar" : "Voltar",
+            perigo: fora, texto: (fora
+                ? `<b>${inteiro(produtos)}</b> produto(s) saem do resultado, da acuracidade, do Excel e do ajuste no ERP. O saldo deles não muda.`
+                : `<b>${inteiro(produtos)}</b> produto(s) voltam para a contagem com o que já foi lido.`)
+                + "<br><br>Vale para todos os lotes do produto." }))) return;
+        try {
+            toast((await api("/api/inventario-geral/itens/fora", { method: "POST", body: JSON.stringify({ fora, ids: alvo.map((i) => i.id) }) })).message, "success");
+            marcados.clear();
+            await carregar();
+        } catch (err) { toast(err.message, "error"); }
     }
 
     // ── Envio ao ERP (painel da aba Resultado) ─────────────────────────
@@ -2394,6 +2449,11 @@
 
     // ── Eventos ─────────────────────────────────────────────────────────
     document.addEventListener("click", (e) => {
+        const resKebab = $("ig-res-kebab");
+        if (e.target.closest("#ig-res-btn-acoes")) { resKebab.classList.toggle("is-open"); return; }
+        if (!e.target.closest("#ig-res-kebab")) resKebab.classList.remove("is-open");
+        const resAcao = e.target.closest("[data-res-acao]");
+        if (resAcao) { resKebab.classList.remove("is-open"); acaoResultado(resAcao.dataset.resAcao); return; }
         const kebab = $("ig-kebab");
         if (e.target.closest("#ig-btn-acoes")) { kebab.classList.toggle("is-open"); return; }
         if (kebab && !e.target.closest("#ig-kebab")) kebab.classList.remove("is-open");
@@ -2566,6 +2626,20 @@
         } catch (err) { toast(err.message, "error"); $("ig-num-input").select(); }
     });
     $("ig-busca-res").addEventListener("input", () => desenharResultado());
+    $("ig-res-familia").addEventListener("change", () => desenharResultado());
+    $("ig-res-grupo").addEventListener("change", () => desenharResultado());
+    $("ig-res-marca-todos").addEventListener("change", (e) => {
+        listaRes.forEach((i) => e.target.checked ? marcados.add(i.id) : marcados.delete(i.id));
+        desenharResultado();
+    });
+    $("ig-res-tbody").addEventListener("change", (e) => {
+        const m = e.target.closest("[data-marca]");
+        if (!m) return;
+        const id = Number(m.dataset.marca);
+        m.checked ? marcados.add(id) : marcados.delete(id);
+        menuResultado(true);
+        $("ig-res-marca-todos").checked = listaRes.length > 0 && listaRes.every((i) => marcados.has(i.id));
+    });
     $("ig-loc-busca").addEventListener("input", () => desenharLocais());
     $("ig-loc-filtro").addEventListener("change", () => desenharLocais());
     $("ig-loc-sel-tbody").addEventListener("change", contarSelLocais);

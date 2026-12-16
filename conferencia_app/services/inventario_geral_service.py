@@ -45,6 +45,7 @@ from ..models import InventarioGeralResultado as Resultado
 from ..models import InventarioGeralCancelamento as Cancelamento
 from ..models import InventarioGeralExclusao as Exclusao
 from ..models import InventarioGeralPausa as Pausa
+from ..models import InventarioGeralItemFora as ItemFora
 from ..models import InventarioGeralRecusa as Recusa
 from ..models import InventarioGeralDistribuicao as Distribuicao
 from ..models import InventarioGeralDistribuicaoItem as DistItem
@@ -167,17 +168,62 @@ def registrar_evento(inv: Inventario | None, tipo: str, usuario: str | None, **c
         current_app.logger.warning("Inventario geral: evento de preparacao nao gravado", exc_info=True)
 
 
-def filtro_escopo(inv: Inventario) -> list:
+def _ids_fora(inv: Inventario):
+    return db.session.query(ItemFora.item_id).filter(ItemFora.inventario_id == inv.id)
+
+
+def filtro_escopo(inv: Inventario, com_fora: bool = False) -> list:
     """Condicoes de Item que valem no inventario. Oficial: todos. Preparacao:
     so' os codigos distribuidos (sem distribuicao nenhuma, so' o que foi
-    lido) - senao o que ninguem foi contar viraria zero/divergencia."""
+    lido) - senao o que ninguem foi contar viraria zero/divergencia. Linha
+    tirada da contagem pela gestao nunca vale (com_fora: so' pra lista da tela)."""
+    fora = [] if com_fora else [Item.id.notin_(_ids_fora(inv))]
     if not eh_preparacao(inv):
-        return []
+        return fora
     distribuidos = (db.session.query(db.func.upper(DistItem.codigo)).join(Distribuicao)
                     .filter(Distribuicao.inventario_id == inv.id, Distribuicao.cancelado_em.is_(None)))
     if distribuidos.first():
-        return [db.func.upper(Item.codigo_interno).in_(distribuidos)]
-    return [Item.id.in_(db.session.query(Leitura.item_id).filter(Leitura.inventario_id == inv.id))]
+        return [db.func.upper(Item.codigo_interno).in_(distribuidos)] + fora
+    return [Item.id.in_(db.session.query(Leitura.item_id).filter(Leitura.inventario_id == inv.id))] + fora
+
+
+def fora_da_contagem(inv: Inventario) -> dict[int, ItemFora]:
+    return {f.item_id: f for f in ItemFora.query.filter_by(inventario_id=inv.id)}
+
+
+def _linhas_do_produto(inv: Inventario, ids) -> list[Item]:
+    """As linhas pedidas e os outros lotes do mesmo produto (ver ItemFora)."""
+    try:
+        ids = {int(i) for i in ids or []}
+    except (TypeError, ValueError):
+        raise ValueError("Item inválido.")
+    produtos = {c for (c,) in db.session.query(Item.cod_produto).filter(Item.inventario_id == inv.id, Item.id.in_(ids or [0]))}
+    if not produtos:
+        raise ValueError("Marque ao menos um item.")
+    return Item.query.filter(Item.inventario_id == inv.id, Item.cod_produto.in_(produtos)).all()
+
+
+def tirar_da_contagem(inv: Inventario, ids, usuario: str) -> int:
+    _exigir_aberto(inv)
+    ja = fora_da_contagem(inv)
+    novos = [i for i in _linhas_do_produto(inv, ids) if i.id not in ja]
+    if not novos:
+        raise ValueError("Esses itens já estão fora da contagem.")
+    agora = agora_br()
+    for i in novos:
+        db.session.add(ItemFora(inventario_id=inv.id, item_id=i.id, fora_em=agora, fora_por=usuario))
+    db.session.commit()
+    return len(novos)
+
+
+def voltar_para_contagem(inv: Inventario, ids, usuario: str) -> int:
+    _exigir_aberto(inv)
+    linhas = [i.id for i in _linhas_do_produto(inv, ids)]
+    n = ItemFora.query.filter(ItemFora.inventario_id == inv.id, ItemFora.item_id.in_(linhas)).delete(synchronize_session=False)
+    if not n:
+        raise ValueError("Esses itens não estão fora da contagem.")
+    db.session.commit()
+    return n
 
 
 def _conferir_movimento(inv: Inventario, usuario: str) -> None:
@@ -675,20 +721,22 @@ def locais_anteriores(item: Item) -> list[str]:
     return sorted({l.local for l in leituras})
 
 
-def _itens_com_leituras(inv: Inventario, status: str | None = None, so_escopo: bool = False) -> list[Item]:
+def _itens_com_leituras(inv: Inventario, status: str | None = None, so_escopo: bool = False,
+                        com_fora: bool = False) -> list[Item]:
     """Linhas com as leituras carregadas de uma vez: item a item eram
     milhares de consultas e a tela levava segundos no MySQL."""
     q = Item.query.filter(Item.inventario_id == inv.id).options(selectinload(Item.leituras))
     if so_escopo:
-        q = q.filter(*filtro_escopo(inv))
+        q = q.filter(*filtro_escopo(inv, com_fora))
     if status:
         q = q.filter(Item.status == status)
     return q.order_by(Item.id).all()
 
 
-def itens_com_leituras(inv: Inventario) -> list[Item]:
-    """Linhas da tela e do Excel (na Preparacao, so' as da simulacao)."""
-    return _itens_com_leituras(inv, so_escopo=True)
+def itens_com_leituras(inv: Inventario, com_fora: bool = False) -> list[Item]:
+    """Linhas da tela e do Excel (na Preparacao, so' as da simulacao).
+    com_fora: inclui as tiradas da contagem (so' a tela, pra poder voltar)."""
+    return _itens_com_leituras(inv, so_escopo=True, com_fora=com_fora)
 
 
 def _leitura_da_rodada_atual():
@@ -714,6 +762,7 @@ def resumo(inv: Inventario) -> dict:
                  .filter(Leitura.inventario_id == inv.id, _leitura_da_rodada_atual(), *filtro_escopo(inv))
                  .group_by(Leitura.rodada).all())
     contagem["lidas_2a"], contagem["lidas_3a"] = lidas.get(2, 0), lidas.get(3, 0)
+    contagem["fora"] = db.session.query(db.func.count(ItemFora.id)).filter(ItemFora.inventario_id == inv.id).scalar() or 0
     return contagem
 
 
@@ -727,7 +776,7 @@ def dirigidos(inv: Inventario) -> list[Item]:
     ninguem. Item de lista transferida fica so' com o 2o conferente (todos
     verem o mesmo item fazia duas pessoas somarem), a nao ser que ele nao
     possa contar por ter lido na primeira."""
-    itens = (Item.query.filter(Item.inventario_id == inv.id,
+    itens = (Item.query.filter(Item.inventario_id == inv.id, Item.id.notin_(_ids_fora(inv)),
                               or_(Item.status == Item.STATUS_AGUARDA_3A,
                                   and_(Item.status == Item.STATUS_PENDENTE, Item.recontagens > 0)))
             .options(selectinload(Item.leituras)).order_by(Item.id).all())
@@ -786,7 +835,7 @@ def _payloads(inv: Inventario, inconsistentes: set[int], operador: str, rodada: 
     por_produto: dict[int, list[Item]] = {}
     # Simulacao: so' o que foi contado de verdade (o resto do estoque nao esta' nela).
     itens_envio = ([i for i in _itens_com_leituras(inv, so_escopo=True) if i.qtde_final is not None]
-                   if eh_preparacao(inv) else inv.itens)
+                   if eh_preparacao(inv) else Item.query.filter(Item.inventario_id == inv.id, *filtro_escopo(inv)).all())
     for item in itens_envio:
         if item.cod_produto not in (ja_aplicados or set()):
             por_produto.setdefault(item.cod_produto, []).append(item)

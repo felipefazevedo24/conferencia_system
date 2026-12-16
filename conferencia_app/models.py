@@ -5877,6 +5877,21 @@ class InventarioGeralPausa(db.Model):
     liberado_por = db.Column(db.String(100))
 
 
+class InventarioGeralItemFora(db.Model):
+    """Linha tirada da contagem pela gestao (pedido 16/12/2026): nao entra no
+    resultado, na acuracidade, no Excel nem no ajuste do ERP; as leituras
+    continuam gravadas. Sempre o produto inteiro (todos os lotes): um lote so'
+    fora faria o envio zerar esse lote no ERP. Voltar = apagar a linha."""
+
+    __tablename__ = "inventario_geral_item_fora"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_item.id"), nullable=False, unique=True)
+    fora_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    fora_por = db.Column(db.String(100))
+
+
 class InventarioGeralConfig(db.Model):
     """Configuracao do inventario geral (chave/valor). Hoje so' a chave
     "preparacao": ligada, os PROXIMOS inventarios abrem como simulacao."""
