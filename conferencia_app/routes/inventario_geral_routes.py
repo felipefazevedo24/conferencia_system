@@ -19,6 +19,7 @@ from ..extensions import db
 from ..models import InventarioGeral, InventarioGeralDistribuicao, InventarioGeralItem as Item, InventarioGeralLeitura as Leitura
 from ..models import InventarioGeralEvento as Evento
 from ..services import inventario_cps_client as cps
+from ..services import erp_estoque_service as erp_estoque
 from ..services import estoque_espelho_service as espelho
 from ..services import inventario_ciclico_service as ciclico
 from ..services import inventario_geral_preparacao_service as prep
@@ -697,24 +698,50 @@ def api_exportar():
     if not inv:
         return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
     custos = json.loads(inv.resultado.custos or "{}") if inv.resultado else {}
+    erp_ok = True
+    if not inv.resultado:
+        # Em andamento: custo medio do cadastro do item no CPS (tproduto.preco_custo),
+        # nao o da ultima NF. ERP fora nao impede baixar: a coluna sai vazia.
+        try:
+            por_codigo = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
+            custos = {c: (float(v["custo_cadastro"]) if v.get("custo_cadastro") is not None else None)
+                      for c, v in por_codigo.items()}
+        except Exception:
+            erp_ok = False
     itens = svc.itens_com_leituras(inv)
+    # Contado ate' agora (a 2a/3a so' se preenchem ao encerrar a rodada).
+    if svc_local.por_local(inv):
+        contado = svc_local.contagem_atual(inv)
+    else:
+        contado = {}
+        for i in itens:
+            if i.qtde_final is not None:
+                contado[i.id] = i.qtde_final
+                continue
+            rodada = 3 if i.status == Item.STATUS_AGUARDA_3A else 2
+            ls = [l.quantidade for l in i.leituras if l.rodada == rodada and l.recontagem == (i.recontagens or 0)]
+            if ls:
+                contado[i.id] = sum(ls)
     wb = Workbook()
     ws = wb.active
     ws.title = "Inventario geral"
-    ws.append(["Código", "Descrição", "Unidade", "Lote", "1ª (sistema)", "2ª contagem", "2ª por",
-               "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença", "Adicionado no físico", "Recontagens"]
-              + (["Custo médio", "Valor sistema", "Valor final", "Diferença (R$)"] if inv.resultado else []))
+    ws.append(["Código", "Descrição", "Unidade", "Lote", "1ª (sistema)", "Contado", "Diferença contado x sistema",
+               "2ª contagem", "2ª por", "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença",
+               "Adicionado no físico", "Recontagens",
+               "Custo médio" if erp_ok else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
+               "Diferença (R$)"])
     for i in itens:
         dif = (i.qtde_final - i.qtde_sistema) if i.qtde_final is not None else None
-        linha = [i.codigo_interno, i.descricao, i.unidade, i.lote or "", i.qtde_sistema, i.contagem2, i.contagem2_por,
-                 i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif, "Sim" if i.adicionado_manual else "",
-                 i.recontagens]
-        if inv.resultado:
-            custo = custos.get((i.codigo_interno or "").upper())
-            valores = [None, None, None] if custo is None or i.qtde_final is None else [
-                round(i.qtde_sistema * custo, 2), round(i.qtde_final * custo, 2), round(dif * custo, 2)]
-            linha += [custo] + valores
-        ws.append(linha)
+        qtde = contado.get(i.id)
+        dif_contado = round(qtde - i.qtde_sistema, 6) if qtde is not None else None
+        custo = custos.get((i.codigo_interno or "").upper())
+        ws.append([i.codigo_interno, i.descricao, i.unidade, i.lote or "", i.qtde_sistema,
+                   round(qtde, 6) if qtde is not None else None, dif_contado,
+                   i.contagem2, i.contagem2_por, i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif,
+                   "Sim" if i.adicionado_manual else "", i.recontagens, custo,
+                   round(i.qtde_sistema * custo, 2) if custo is not None else None,
+                   round(qtde * custo, 2) if custo is not None and qtde is not None else None,
+                   round(dif_contado * custo, 2) if custo is not None and dif_contado is not None else None])
     ws = wb.create_sheet("Leituras por local")
     ws.append(["Código", "Descrição", "Lote", "Contagem", "Local", "Quantidade", "Lido por", "Lido em", "Recontagem"])
     for i in itens:

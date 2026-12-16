@@ -219,6 +219,9 @@ def _agregar_itens(itens: list[dict[str, Any]]) -> dict[str, Any]:
             # Custo fiscal do cadastro (valor do estoque, igual a contabilidade).
             # None = bridge antiga, sem o campo.
             "custo_fiscal": item.get("custo_fiscal"),
+            # Custo medio do cadastro (tproduto.preco_custo) como veio, mesmo
+            # com saldo 0 - o custo_medio abaixo fica None sem quantidade.
+            "custo_cadastro": item.get("custo_medio"),
             "localizacoes": [],
             "_custo_total": 0.0,  # acumulador interno pra media ponderada - nao exposto
         })

@@ -660,6 +660,29 @@ def painel(inv: Inventario) -> dict:
     }
 
 
+def contagem_atual(inv: Inventario, itens=None, atual=None) -> dict[int, float]:
+    """{item_id: quantidade contada ate' agora}. Apurado: a final. Senao a
+    soma dos locais que valem; item esperado num local ja' contado e que
+    ninguem achou: 0. Item sem nada disso fica de fora (ainda nao contado)."""
+    if itens is None:
+        itens = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id, *geral.filtro_escopo(inv))}
+    if atual is None:
+        atual = {i: v["qtde"] for i, v in vigentes(inv).items()}
+    contados = set(_ultimas_contadas(tarefas(inv)))
+    procurados = {c for local, codigos in esperados_por_local(inv).items() if local in contados for c in codigos}
+    contagem = {}
+    for item in itens.values():
+        if item.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA):
+            contagem[item.id] = item.qtde_final or 0
+        elif item.id in atual:
+            contagem[item.id] = atual[item.id]
+        elif item.status != Item.STATUS_PENDENTE:  # apurado como nao encontrado
+            contagem[item.id] = item.contagem3 if item.contagem3 is not None else (item.contagem2 or 0)
+        elif geral._txt(item.codigo_interno).upper() in procurados:
+            contagem[item.id] = 0.0
+    return contagem
+
+
 def _pct(parte, total):
     return round(parte / total * 100, 2) if total else None
 
@@ -745,14 +768,7 @@ def desempenho(inv: Inventario) -> dict:
     conferentes.sort(key=lambda p: (-p["leituras"], p["conferente"]))
 
     # Acuracidade do estoque com a contagem do momento.
-    contagem = {}
-    for item in itens.values():
-        if item.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA):
-            contagem[item.id] = item.qtde_final or 0
-        elif item.id in atual:
-            contagem[item.id] = atual[item.id]
-        elif item.status != Item.STATUS_PENDENTE:  # apurado como nao encontrado
-            contagem[item.id] = item.contagem3 if item.contagem3 is not None else (item.contagem2 or 0)
+    contagem = contagem_atual(inv, itens, atual)
     conferem = sum(1 for i, q in contagem.items() if geral._igual(q, itens[i].qtde_sistema))
 
     erp_ok, inicial, dif_abs, dif_liq, sem_custo = True, 0.0, 0.0, 0.0, 0
@@ -766,7 +782,9 @@ def desempenho(inv: Inventario) -> dict:
             item = itens[item_id]
             codigo = geral._txt(item.codigo_interno).upper()
             if codigo not in custos:
-                custos[codigo] = erp.custo_medio_para(codigo, "", estoque)
+                # Custo do cadastro: sobra de item com saldo 0 tambem tem valor.
+                v = estoque.get("por_codigo", {}).get(codigo) or {}
+                custos[codigo] = float(v["custo_cadastro"]) if v.get("custo_cadastro") is not None else None
             custo = custos[codigo]
             if custo is None:
                 sem_custo += 1
