@@ -217,6 +217,44 @@ def recontar(inv: Inventario, local, conferente, usuario: str) -> Tarefa:
     return tarefa
 
 
+def transferir(inv: Inventario, de, para, usuario: str) -> dict:
+    """Passa todos os locais abertos de um conferente para outro. Local ja'
+    iniciado com leitura recomeca do zero com o novo (a passada antiga e'
+    cancelada e fica no historico): nunca duas pessoas no mesmo local. Fica
+    com o primeiro o local que o novo ja' leu ou ja' contou."""
+    _exigir_local(inv)
+    de, para = geral._txt(de)[:80], geral._txt(para)[:80]
+    if not de or not para:
+        raise ValueError("Escolha de quem e para quem.")
+    if _mesmo(de, para):
+        raise ValueError("Escolha outra pessoa para receber os locais.")
+    lista = tarefas(inv)
+    abertas = sorted((t for t in lista if t.status in ABERTAS and _mesmo(t.conferente, de)), key=lambda t: _ordem(t.local))
+    if not abertas:
+        raise ValueError(f"{de} não tem local em aberto.")
+    agora, passados, recomecam, ficaram = agora_br(), 0, [], []
+    for t in abertas:
+        do_local = [x for x in lista if x.local == t.local and x.status != Tarefa.CANCELADO and x.id != t.id]
+        if any(_mesmo(x.conferente, para) for x in do_local) or ja_leu(lista, t.local, para):
+            ficaram.append(t.local)
+            continue
+        leu = t.status == Tarefa.EM_CONTAGEM and (
+            db.session.query(LeituraTarefa.id).filter_by(tarefa_id=t.id).first()
+            or db.session.query(ForaApi.id).filter_by(tarefa_id=t.id).first())
+        if leu:
+            t.status, t.cancelado_por, t.cancelado_em = Tarefa.CANCELADO, usuario, agora
+            db.session.add(Tarefa(inventario_id=inv.id, local=t.local, passada=t.passada, conferente=para,
+                                  status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora))
+            recomecam.append(t.local)
+        else:
+            t.conferente, t.status, t.iniciado_em = para, Tarefa.DISTRIBUIDO, None
+        passados += 1
+    if not passados:
+        raise ValueError(f"{para} já leu ou contou todos esses locais - escolha outra pessoa.")
+    db.session.commit()
+    return {"total": passados, "recomecam": recomecam, "ficaram": ficaram}
+
+
 def cancelar(tarefa: Tarefa, usuario: str) -> None:
     """Tira o local do conferente. Leitura que ele ja' fez fica guardada
     (historico), mas nao conta: so' vale passada contada."""

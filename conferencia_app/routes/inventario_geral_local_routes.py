@@ -279,6 +279,28 @@ def api_distribuir():
     return jsonify({"message": mensagem, **r})
 
 
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/transferir", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_transferir():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    payload = request.get_json(silent=True) or {}
+    para = str(payload.get("para") or "").strip()
+    if para not in _conferentes(PERM_CONTAGEM):
+        return jsonify({"error": "Escolha um conferente com acesso à contagem do inventário geral."}), 400
+    try:
+        r = svc.transferir(inv, payload.get("de"), para, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    mensagem = f"{r['total']} local(is) passado(s) para {para}."
+    if r["recomecam"]:
+        mensagem += f" {len(r['recomecam'])} já iniciado(s) recomeça(m) do zero."
+    if r["ficaram"]:
+        mensagem += f" Ficaram com {payload.get('de')} (já lidos por {para}): {', '.join(r['ficaram'][:10])}."
+    return jsonify({"message": mensagem, **r})
+
+
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/recontar", methods=["POST"])
 @permission_required(PERM_GESTAO)
 @exige_trilha("inventario-geral-gestao")

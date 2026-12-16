@@ -499,7 +499,7 @@
             </div>
         </div></div>
         <div class="eui-card"><div class="eui-card__body">
-            <div class="ig-card-head"><h3><i class="fas fa-map-location-dot"></i> Locais</h3><span class="ig-hint" id="ig-loc-totais"></span></div>
+            <div class="ig-card-head"><h3><i class="fas fa-map-location-dot"></i> Locais</h3><span class="ig-hint"><span id="ig-loc-totais"></span> · <button type="button" class="ig-link" id="ig-loc-transferir"><i class="fas fa-right-left"></i> Transferir locais</button></span></div>
             <div class="ig-toolbar">
                 <input type="search" class="eui-input" id="ig-loc-busca" placeholder="Buscar local ou conferente">
                 <select class="eui-input" id="ig-loc-filtro" style="max-width:240px;" aria-label="Filtrar locais">
@@ -1874,6 +1874,26 @@
             <td class="ig-seta"><i class="fas fa-chevron-right"></i></td></tr>`).join("")
             || `<tr><td colspan="7" class="ig-vazio">${painelLocais.locais.length ? "Nada com esse filtro." : "Nenhum local distribuído ainda."}</td></tr>`;
     }
+    async function transferirLocais() {
+        const abertos = {};
+        ((painelLocais && painelLocais.locais) || []).forEach((l) => l.tarefas
+            .filter((x) => x.status === "Distribuído" || x.status === "Em contagem")
+            .forEach((x) => { abertos[x.conferente] = (abertos[x.conferente] || 0) + 1; }));
+        const nomes = Object.keys(abertos).sort();
+        if (!nomes.length) { toast("Nenhum conferente com local em aberto.", "error"); return; }
+        const ok = await dialogo({ titulo: "Transferir locais", botao: "Transferir",
+            texto: `<div class="ig-field"><label for="ig-tr-de">De</label><select class="eui-input" id="ig-tr-de">
+                ${nomes.map((n) => `<option value="${esc(n)}">${esc(n)} (${abertos[n]} em aberto)</option>`).join("")}</select></div>
+                <div class="ig-field" style="margin-top:10px;"><label for="ig-tr-para">Para</label><select class="eui-input" id="ig-tr-para">${conferentesOpts()}</select></div>
+                <p style="margin:10px 0 0;font-size:12.5px;color:var(--eui-muted);">Local já iniciado recomeça do zero com o novo conferente.</p>` });
+        if (!ok) return;
+        try {
+            const r = await api("/api/inventario-geral/locais/transferir", { method: "POST",
+                body: JSON.stringify({ de: $("ig-tr-de").value, para: $("ig-tr-para").value }) });
+            toast(r.message, "success");
+            await carregarLocais(); desenhar();
+        } catch (e) { toast(e.message, "error"); }
+    }
     function conferentesOpts(excluir) {
         const fora = new Set((excluir || []).map((x) => String(x).toUpperCase()));
         return '<option value="">Selecione…</option>' + ((locOpcoes && locOpcoes.conferentes) || [])
@@ -2445,6 +2465,7 @@
                 .catch((err) => toast(err.message, "error"));
             return;
         }
+        if (e.target.closest("#ig-loc-transferir")) { transferirLocais(); return; }
         const locRec = e.target.closest("[data-loc-recontar]");
         if (locRec) {
             api("/api/inventario-geral/locais/recontar", { method: "POST", body: JSON.stringify({ local: locRec.dataset.locRecontar, conferente: $("ig-loc-recontar-conf").value }) })
