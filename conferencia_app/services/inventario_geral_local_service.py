@@ -700,14 +700,19 @@ def painel(inv: Inventario) -> dict:
 
 def contagem_atual(inv: Inventario, itens=None, atual=None) -> dict[int, float]:
     """{item_id: quantidade contada ate' agora}. Apurado: a final. Senao a
-    soma dos locais que valem; item esperado num local ja' contado e que
-    ninguem achou: 0. Item sem nada disso fica de fora (ainda nao contado)."""
+    soma dos locais que valem; item que ninguem achou e com TODOS os seus
+    enderecos do GRV ja' contados: 0. Faltando endereco, pode estar la':
+    fica de fora (ainda nao contado), senao derruba a acuracidade antes da hora."""
     if itens is None:
         itens = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id, *geral.filtro_escopo(inv))}
     if atual is None:
         atual = {i: v["qtde"] for i, v in vigentes(inv).items()}
     contados = set(_ultimas_contadas(tarefas(inv)))
-    procurados = {c for local, codigos in esperados_por_local(inv).items() if local in contados for c in codigos}
+    enderecos: dict[str, set[str]] = {}
+    for local, codigos in esperados_por_local(inv).items():
+        for c in codigos:
+            enderecos.setdefault(c, set()).add(local)
+    procurados = {c for c, locais in enderecos.items() if locais <= contados}
     contagem = {}
     for item in itens.values():
         if item.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA):

@@ -699,15 +699,17 @@ def api_exportar():
         return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
     custos = json.loads(inv.resultado.custos or "{}") if inv.resultado else {}
     erp_ok = True
+    # Familia/grupo vem do cadastro no CPS (o item do inventario nao guarda).
+    # ERP fora nao impede baixar: as colunas saem vazias.
+    try:
+        por_codigo = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
+    except Exception:
+        por_codigo, erp_ok = {}, False
     if not inv.resultado:
         # Em andamento: custo medio do cadastro do item no CPS (tproduto.preco_custo),
-        # nao o da ultima NF. ERP fora nao impede baixar: a coluna sai vazia.
-        try:
-            por_codigo = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
-            custos = {c: (float(v["custo_cadastro"]) if v.get("custo_cadastro") is not None else None)
-                      for c, v in por_codigo.items()}
-        except Exception:
-            erp_ok = False
+        # nao o da ultima NF.
+        custos = {c: (float(v["custo_cadastro"]) if v.get("custo_cadastro") is not None else None)
+                  for c, v in por_codigo.items()}
     itens = svc.itens_com_leituras(inv)
     # Contado ate' agora (a 2a/3a so' se preenchem ao encerrar a rodada).
     if svc_local.por_local(inv):
@@ -725,17 +727,19 @@ def api_exportar():
     wb = Workbook()
     ws = wb.active
     ws.title = "Inventario geral"
-    ws.append(["Código", "Descrição", "Unidade", "Lote", "1ª (sistema)", "Contado", "Diferença contado x sistema",
+    ws.append(["Código", "Descrição", "Família", "Grupo", "Unidade", "Lote", "1ª (sistema)", "Contado", "Diferença contado x sistema",
                "2ª contagem", "2ª por", "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença",
                "Adicionado no físico", "Recontagens",
-               "Custo médio" if erp_ok else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
+               "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
                "Diferença (R$)"])
     for i in itens:
         dif = (i.qtde_final - i.qtde_sistema) if i.qtde_final is not None else None
         qtde = contado.get(i.id)
         dif_contado = round(qtde - i.qtde_sistema, 6) if qtde is not None else None
         custo = custos.get((i.codigo_interno or "").upper())
-        ws.append([i.codigo_interno, i.descricao, i.unidade, i.lote or "", i.qtde_sistema,
+        cad = por_codigo.get((i.codigo_interno or "").upper()) or {}
+        ws.append([i.codigo_interno, i.descricao, cad.get("familia") or "", cad.get("grupo_nome") or cad.get("grupo") or "",
+                   i.unidade, i.lote or "", i.qtde_sistema,
                    round(qtde, 6) if qtde is not None else None, dif_contado,
                    i.contagem2, i.contagem2_por, i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif,
                    "Sim" if i.adicionado_manual else "", i.recontagens, custo,
