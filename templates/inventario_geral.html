@@ -1241,7 +1241,7 @@
                 <td class="num" data-l="1ª (sistema)">${num(i.qtde_sistema)}</td>
                 <td class="num" data-l="2ª">${celContagem(i, 2, i.contagem2)}</td>
                 <td class="num" data-l="3ª">${celContagem(i, 3, i.contagem3)}</td>
-                <td data-l="Status">${i.fora ? `<span class="ig-st pendente" title="${esc(i.fora.por || "")} · ${esc(i.fora.em || "")} (antes: ${esc(i.status)})">${FORA}</span>` : stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}</td>
+                <td data-l="Status">${i.fora ? `<span class="ig-st pendente" title="${esc(i.fora.por || "")} · ${esc(i.fora.em || "")} (antes: ${esc(i.status)})">${FORA}</span>` : stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}${i.chaparia ? `<div style="font-size:11px;color:var(--eui-muted);margin-top:2px;" title="Locais: ${esc(i.chaparia.locais)} · ${esc(i.chaparia.em || "")}"><i class="fas fa-layer-group"></i> ${esc(i.chaparia.texto)}</div>` : ""}</td>
                 <td class="num" data-l="Final"><b>${num(i.qtde_final)}</b></td>
                 <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
                 <td data-l="Locais"><div>${celLocais(i)}</div></td>

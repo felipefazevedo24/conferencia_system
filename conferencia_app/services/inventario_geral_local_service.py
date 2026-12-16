@@ -651,6 +651,7 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
         raise ValueError(f"{len(locais)} endereço(s) do GRV com saldo ainda não foram contados ({', '.join(locais[:10])}"
                          f"{'…' if len(locais) > 10 else ''}). Distribua e conte antes de encerrar.")
     total, agora, apurados = vigentes(inv), agora_br(), {}
+    locais_item = _locais_do_item(inv)
     for item in Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE,
                                   *geral.filtro_escopo(inv)).all():
         v = total.get(item.id, {"qtde": 0.0, "por": set()})
@@ -658,6 +659,10 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
         item.contagem2_por, item.contagem2_em = ", ".join(sorted(v["por"]))[:100] or None, agora
         if geral._igual(item.contagem2, item.qtde_sistema):
             item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+        elif geral.eh_chaparia(locais_item.get(item.id)):
+            # Chaparia (todos os locais com "CH"): divergencia confirmada na
+            # 1a contagem, sem recontagem - aprovado pelo auditor (16/12/2026).
+            geral.fechar_chaparia(item, locais_item[item.id], agora)
         else:
             item.status = Item.STATUS_AGUARDA_3A
         apurados[item.status] = apurados.get(item.status, 0) + 1
@@ -773,6 +778,20 @@ def painel(inv: Inventario) -> dict:
         "grv_sem_distribuicao": sem_contagem[:500],
         "recontagem": previa_recontagem(inv),
     }
+
+
+def locais_contados(inv: Inventario) -> dict[int, dict[str, float]]:
+    """{item_id: {local: quantidade}} pela ultima contagem finalizada de
+    cada local (a mesma que soma o "Contado")."""
+    ultima = _ultimas_contadas(tarefas(inv))
+    local_da_tarefa = {t.id: t.local for t in ultima.values()}
+    resultado: dict[int, dict[str, float]] = {}
+    for tarefa_id, linhas in _leituras_por_tarefa(list(local_da_tarefa)).items():
+        for item_id, qtde, _ in linhas:
+            por_local = resultado.setdefault(item_id, {})
+            local = local_da_tarefa[tarefa_id]
+            por_local[local] = por_local.get(local, 0.0) + (qtde or 0)
+    return resultado
 
 
 def contagem_atual(inv: Inventario, itens=None, atual=None) -> dict[int, float]:

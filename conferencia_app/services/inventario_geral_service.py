@@ -621,8 +621,10 @@ def encerrar_rodada(inv: Inventario, rodada: int, usuario: str) -> dict:
         faltam = sem_contagem_1a(inv)
         if faltam:
             raise ValueError(_msg_enderecos(faltam, "encerrar"))
+        esperados = enderecos_grv(inv)
         for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE, so_escopo=True):
-            _fechar_2a(item, agora)  # sempre vai pra 3a: duas pessoas contam todo item
+            # Vai pra 3a (duas pessoas contam todo item), menos chaparia.
+            _fechar_2a(item, agora, esperados)
             apurados[item.status] = apurados.get(item.status, 0) + 1
     elif rodada == 3:
         for item in _itens_com_leituras(inv, Item.STATUS_AGUARDA_3A, so_escopo=True):
@@ -689,10 +691,46 @@ def sem_contagem_1a(inv: Inventario) -> list[dict]:
     return ordem_por_endereco(linhas)
 
 
-def _fechar_2a(item: Item, agora: datetime) -> None:
+# Chaparia (16/12/2026, aprovado pelo auditor): item cujos locais comecam
+# TODOS com "CH" fecha na 1a contagem fisica, sem 2a/3a. Item misto (achado
+# ou esperado tambem fora de CH) segue a regra normal.
+PREFIXO_CHAPARIA = "CH"
+TEXTO_CHAPARIA = "Chaparia: sem 2ª contagem (aprovado pelo auditor)"
+
+
+def eh_chaparia(locais) -> bool:
+    locais = {_txt(l).upper() for l in (locais or ()) if _txt(l)}
+    return bool(locais) and all(l.startswith(PREFIXO_CHAPARIA) for l in locais)
+
+
+def fechar_chaparia(item: Item, locais, agora: datetime) -> None:
+    """Fecha com a contagem que ja' esta' em contagem2: bateu = Confere;
+    senao Divergencia confirmada (vale o contado)."""
+    from ..models import InventarioGeralChaparia as Chaparia
+    if _igual(item.contagem2, item.qtde_sistema):
+        item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+    else:
+        item.status, item.qtde_final = Item.STATUS_DIVERGENCIA, item.contagem2
+    if not Chaparia.query.filter_by(item_id=item.id).first():
+        db.session.add(Chaparia(item_id=item.id, inventario_id=item.inventario_id,
+                                locais=", ".join(sorted({_txt(l).upper() for l in locais}))[:500], fechado_em=agora))
+
+
+def chaparia(inv: Inventario) -> dict[int, dict]:
+    """{item_id: {locais, em}} das linhas fechadas pela regra da chaparia."""
+    from ..models import InventarioGeralChaparia as Chaparia
+    return {c.item_id: {"locais": c.locais, "em": c.fechado_em, "texto": TEXTO_CHAPARIA}
+            for c in Chaparia.query.filter_by(inventario_id=inv.id)}
+
+
+def _fechar_2a(item: Item, agora: datetime, esperados: dict[str, list[str]] | None = None) -> None:
     leituras = _leituras(item, 2)
     item.contagem2 = round(sum(l.quantidade for l in leituras), 6)
     item.contagem2_por, item.contagem2_em = _leitores(leituras) or None, agora
+    locais = {l.local for l in leituras} | set((esperados or {}).get(_txt(item.codigo_interno).upper(), ()))
+    if eh_chaparia(locais):
+        fechar_chaparia(item, locais, agora)
+        return
     item.status = Item.STATUS_AGUARDA_3A
 
 
@@ -1231,9 +1269,10 @@ def transferir(dist: Distribuicao, para: str, usuario: str) -> Transferencia:
     db.session.flush()
     if primeira_vez:
         fechar = {_txt(l.codigo).upper() for l in dist.itens} - codigos_na_primeira(inv)
+        esperados = enderecos_grv(inv)
         for item in _itens_com_leituras(inv, Item.STATUS_PENDENTE):
             if not item.recontagens and _txt(item.codigo_interno).upper() in fechar:
-                _fechar_2a(item, agora)
+                _fechar_2a(item, agora, esperados)
     db.session.commit()
     return transferencia
 
