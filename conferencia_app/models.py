@@ -5973,6 +5973,44 @@ class InventarioGeralReapuracao(db.Model):
     feito_em = db.Column(db.DateTime, default=agora_br, nullable=False)
 
 
+class InventarioGeralLeituraOutroLocal(db.Model):
+    """Resposta do operador quando o item ja' tinha contagem em outro local
+    (pedido 17/12/2026): "somar" (material a mais, os dois valem) ou
+    "substituir" (o mesmo material com outro nome de local - vale so' esta;
+    as do outro local vao para LeituraSubstituida). Tabela a parte pra nao
+    precisar de migration."""
+
+    __tablename__ = "inventario_geral_leitura_outro_local"
+
+    id = db.Column(db.Integer, primary_key=True)
+    leitura_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_leitura.id"), nullable=False, unique=True)
+    acao = db.Column(db.String(12), nullable=False)
+    locais = db.Column(db.String(500))
+    decidido_por = db.Column(db.String(100))
+    decidido_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    leitura = db.relationship("InventarioGeralLeitura",
+                              backref=db.backref("outro_local", uselist=False, cascade="all, delete-orphan"))
+
+
+class InventarioGeralLeituraSubstituida(db.Model):
+    """Leitura de outro local que deixou de contar porque uma leitura nova a
+    substituiu (ver LeituraOutroLocal). Nao se apaga: fica no historico de
+    passagem; so' sai da soma. Some junto se a leitura nova for excluida."""
+
+    __tablename__ = "inventario_geral_leitura_substituida"
+
+    id = db.Column(db.Integer, primary_key=True)
+    leitura_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_leitura.id"), nullable=False, unique=True)
+    por_leitura_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_leitura.id"), nullable=False, index=True)
+    substituida_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    leitura = db.relationship("InventarioGeralLeitura", foreign_keys=[leitura_id],
+                              backref=db.backref("substituida", uselist=False, cascade="all, delete-orphan"))
+    por_leitura = db.relationship("InventarioGeralLeitura", foreign_keys=[por_leitura_id],
+                                  backref=db.backref("substituiu", cascade="all, delete-orphan"))
+
+
 class InventarioGeralModo(db.Model):
     """Modo de contagem escolhido na abertura (08/12/2026). Sem linha = por
     item, o de sempre (lista codigo + endereco). "local": o gestor distribui

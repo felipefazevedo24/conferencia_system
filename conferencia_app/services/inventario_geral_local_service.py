@@ -32,6 +32,8 @@ from ..models import (
     InventarioGeralItem as Item,
     InventarioGeralLeitura as Leitura,
     InventarioGeralLeituraForaApi as ForaApi,
+    InventarioGeralLeituraOutroLocal as OutroLocal,
+    InventarioGeralLeituraSubstituida as Substituida,
     InventarioGeralLeituraTarefa as LeituraTarefa,
     InventarioGeralLocalTarefa as Tarefa,
     InventarioGeralLocalTarefaItem as TarefaItem,
@@ -338,7 +340,8 @@ def leituras_da_tarefa(tarefa: Tarefa) -> list[Leitura]:
 
 
 # ── Leitura ────────────────────────────────────────────────────────────
-def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str, acao=None) -> Leitura:
+def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usuario: str, acao=None,
+                  outro_local=None) -> Leitura:
     """Como a leitura do modo por item, mas o local vem da tarefa e nao ha'
     regra de item: o operador nao sabe o que era esperado ali. Item ja'
     apurado tambem aceita (fica no historico de passagem, sem mudar o item)."""
@@ -365,11 +368,29 @@ def _nova_leitura(inv: Inventario, tarefa: Tarefa, codigo, lote, quantidade, usu
         db.session.flush()
     anteriores = (Leitura.query.join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
                   .filter(LeituraTarefa.tarefa_id == tarefa.id, Leitura.item_id == item.id).all())
+    # Ja' respondeu o aviso de outro local neste local: vale a mesma resposta.
+    ja_respondido = next((l.outro_local.acao for l in anteriores if l.outro_local), None)
     geral.tratar_repetida(anteriores, acao, usuario, item, tarefa.local, qtde)
+    # So' na 1a contagem do local: na recontagem somar com os outros locais e' o esperado.
+    outros = _contado_em_outros(inv, item, tarefa.local) if tarefa.passada == 1 else []
+    outro_local = outro_local or ja_respondido
+    if outros and outro_local not in ("somar", "substituir"):
+        raise geral.LeituraOutroLocal([{
+            "codigo": item.codigo_interno, "lote": item.lote or "", "unidade": item.unidade or "",
+            "local": tarefa.local, "nova": qtde,
+            "outros": [{"local": loc, "quantidade": q, "lido_por": por, "lido_em": em.strftime("%d/%m %H:%M") if em else ""}
+                       for _, loc, q, por, em in outros]}])
     leitura = Leitura(inventario_id=inv.id, item=item, rodada=2 if tarefa.passada == 1 else 3,
                       recontagem=item.recontagens or 0, local=tarefa.local, quantidade=qtde,
                       lido_por=usuario, lido_em=agora_br())
     db.session.add(leitura)
+    if outros:
+        db.session.flush()
+        db.session.add(OutroLocal(leitura_id=leitura.id, acao=outro_local, decidido_por=usuario,
+                                  locais=", ".join(sorted({o[1] for o in outros}, key=_ordem))[:500]))
+        if outro_local == "substituir":
+            for leitura_id, *_ in outros:
+                db.session.add(Substituida(leitura_id=leitura_id, por_leitura_id=leitura.id))
     db.session.add(LeituraTarefa(leitura=leitura, tarefa=tarefa))
     return leitura
 
@@ -486,7 +507,8 @@ def fora_api(inv: Inventario) -> tuple[list[dict], list[ForaApi]]:
     return list(resumo.values()), leituras
 
 
-def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None, acao=None) -> list[Leitura]:
+def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None, acao=None,
+              outro_local=None) -> list[Leitura]:
     """Uma leitura, ou varios lotes do mesmo item de uma vez (tudo ou nada)."""
     inv = tarefa_inventario(tarefa)
     _exigir_local(inv)
@@ -510,7 +532,7 @@ def registrar(tarefa: Tarefa, codigo, lote, quantidade, usuario: str, lotes=None
     else:
         pedidos = [(lote, quantidade)]
     try:
-        leituras = geral.ler_varios(pedidos, lambda lt, q: _nova_leitura(inv, tarefa, codigo, lt, q, usuario, acao))
+        leituras = geral.ler_varios(pedidos, lambda lt, q: _nova_leitura(inv, tarefa, codigo, lt, q, usuario, acao, outro_local))
     except ValueError:
         db.session.rollback()
         raise
@@ -572,7 +594,7 @@ def _codigos(inv: Inventario) -> dict[int, str]:
 def _leituras_que_valem(inv: Inventario, lista: list[Tarefa]) -> dict[int, list[tuple]]:
     """{tarefa_id: [(item_id, quantidade, lido_por)]} so' do que vale (ver _vigencia)."""
     valem, _ = _vigencia(lista)
-    por_tarefa = _leituras_por_tarefa(list(valem))
+    por_tarefa = _leituras_por_tarefa(list(valem), sem_substituidas=True)
     if not any(so is not None or menos for so, menos in valem.values()):
         return por_tarefa
     codigo_de = _codigos(inv)
@@ -583,8 +605,9 @@ def _leituras_que_valem(inv: Inventario, lista: list[Tarefa]) -> dict[int, list[
     return {tid: [l for l in linhas if vale(valem[tid], l[0])] for tid, linhas in por_tarefa.items()}
 
 
-def _leituras_por_tarefa(ids: list[int]) -> dict[int, list[tuple]]:
-    """{tarefa_id: [(item_id, quantidade, lido_por)]}."""
+def _leituras_por_tarefa(ids: list[int], sem_substituidas: bool = False) -> dict[int, list[tuple]]:
+    """{tarefa_id: [(item_id, quantidade, lido_por)]}. sem_substituidas: sem
+    as que outra leitura substituiu (ver LeituraSubstituida) - para a soma."""
     resultado: dict[int, list[tuple]] = {}
     if not ids:
         return resultado
@@ -592,9 +615,32 @@ def _leituras_por_tarefa(ids: list[int]) -> dict[int, list[tuple]]:
         rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por)
                 .join(Leitura, Leitura.id == LeituraTarefa.leitura_id)
                 .filter(LeituraTarefa.tarefa_id.in_(ids[i:i + 500])))
+        if sem_substituidas:
+            rows = rows.filter(~Leitura.id.in_(db.session.query(Substituida.leitura_id)))
         for tarefa_id, item_id, qtde, por in rows:
             resultado.setdefault(tarefa_id, []).append((item_id, qtde, por))
     return resultado
+
+
+def _contado_em_outros(inv: Inventario, item: Item, local: str) -> list[tuple]:
+    """[(leitura_id, local, quantidade, lido_por, lido_em)] do item que valem
+    hoje em OUTROS locais ja' finalizados (ver _vigencia), sem as substituidas."""
+    if not item.id:
+        return []
+    lista = tarefas(inv)
+    valem, _ = _vigencia(lista)
+    codigo = geral._txt(item.codigo_interno).upper()
+    local_de = {t.id: t.local for t in lista}
+    ids = [tid for tid, (so, menos) in valem.items()
+           if local_de[tid] != local and (so is None or codigo in so) and codigo not in menos]
+    if not ids:
+        return []
+    rows = (db.session.query(Leitura.id, LeituraTarefa.tarefa_id, Leitura.quantidade, Leitura.lido_por, Leitura.lido_em)
+            .join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+            .filter(LeituraTarefa.tarefa_id.in_(ids), Leitura.item_id == item.id,
+                    ~Leitura.id.in_(db.session.query(Substituida.leitura_id)))
+            .order_by(Leitura.id))
+    return [(lid, local_de[tid], q, por, em) for lid, tid, q, por, em in rows]
 
 
 def vigentes(inv: Inventario) -> dict[int, dict]:
@@ -902,10 +948,13 @@ def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
     ids = list(valem)
     resultado: dict[int, dict] = {}
     for k in range(0, len(ids), 500):
-        rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por)
+        rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por,
+                                 OutroLocal.acao)
                 .join(Leitura, Leitura.id == LeituraTarefa.leitura_id)
-                .filter(LeituraTarefa.tarefa_id.in_(ids[k:k + 500])))
-        for tarefa_id, item_id, qtde, por in rows:
+                .outerjoin(OutroLocal, OutroLocal.leitura_id == Leitura.id)
+                .filter(LeituraTarefa.tarefa_id.in_(ids[k:k + 500]),
+                        ~Leitura.id.in_(db.session.query(Substituida.leitura_id))))
+        for tarefa_id, item_id, qtde, por, acao in rows:
             item = itens.get(item_id)
             apurado = item and (item.contagem3_em or item.contagem2_em)
             local, finalizado = fim[tarefa_id]
@@ -915,7 +964,8 @@ def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
             c = codigo_de.get(item_id, "")
             if (so is not None and c not in so) or c in menos:
                 continue
-            atual = resultado.setdefault(item_id, {"qtde": 0.0, "por": set(), "locais": set()})
+            atual = resultado.setdefault(item_id, {"qtde": 0.0, "por": set(), "locais": set(), "somar": False})
+            atual["somar"] = atual["somar"] or acao == "somar"
             atual["qtde"] += qtde or 0
             atual["por"].add(por)
             atual["locais"].add(local)
@@ -925,16 +975,21 @@ def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
 def reapurar_lidos_depois(inv: Inventario) -> int:
     """Linha ja' fechada e contada de novo depois: vale a ULTIMA contagem, so'
     o que foi lido depois do fechamento - nao soma com a anterior, porque o
-    caso real era o mesmo lugar com dois nomes (ver Reapuracao). A nova vai
-    na 3a e reapura: = sistema -> Confere; senao Divergencia com ela."""
+    caso real era o mesmo lugar com dois nomes (ver Reapuracao). Se o
+    operador respondeu "Somar" no aviso de outro local, soma. A nova vai na
+    3a e reapura: = sistema -> Confere; senao Divergencia com ela."""
     fechados = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id,
                                                   Item.status.in_((Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)),
                                                   *geral.filtro_escopo(inv))}
     if not fechados:
         return 0
-    agora, n = agora_br(), 0
+    agora, n, total = agora_br(), 0, None
     for item_id, v in lidos_depois(inv, fechados).items():
         item, nova = fechados[item_id], round(v["qtde"], 6)
+        if v["somar"]:
+            # O operador disse que era material a mais: soma com o que ja' valia.
+            total = vigentes(inv) if total is None else total
+            nova = round(total.get(item_id, {}).get("qtde", 0.0), 6)
         anterior = item.contagem3 if item.contagem3 is not None else item.contagem2
         if geral._igual(nova, anterior):
             continue

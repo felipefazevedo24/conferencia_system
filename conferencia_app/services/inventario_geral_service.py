@@ -511,16 +511,31 @@ def tratar_repetida(anteriores: list[Leitura], acao, usuario: str, item: Item, l
         "lido_em": ultima.lido_em.strftime("%H:%M") if ultima.lido_em else ""}])
 
 
+class LeituraOutroLocal(ValueError):
+    """Inventario por local (17/12/2026): o item ja' tem contagem que vale em
+    outro local. A tela pergunta se soma (material a mais) ou substitui (o
+    mesmo material com outro nome de local - caso BR-03 x CH-BR-03)."""
+
+    def __init__(self, outros: list[dict]):
+        super().__init__("Este item já foi contado em outro local.")
+        self.outros = outros
+
+
 def ler_varios(pedidos, ler) -> list[Leitura]:
-    """Varios lotes de uma vez: junta as repetidas de todos numa pergunta so'."""
-    leituras, repetidas = [], []
+    """Varios lotes de uma vez: junta as repetidas de todos numa pergunta so'
+    (primeiro a do mesmo local, depois a de outro local)."""
+    leituras, repetidas, outros = [], [], []
     for pedido in pedidos:
         try:
             leituras.append(ler(*pedido))
         except LeituraRepetida as exc:
             repetidas += exc.repetidas
+        except LeituraOutroLocal as exc:
+            outros += exc.outros
     if repetidas:
         raise LeituraRepetida(repetidas)
+    if outros:
+        raise LeituraOutroLocal(outros)
     return leituras
 
 

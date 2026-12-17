@@ -2341,22 +2341,29 @@
         const btn = $("ig-registrar");
         btn.disabled = true;
         const falhas = falhasRede();
-        const enviar = (acao) => tarefaAtual
+        const enviar = (acao, outro) => tarefaAtual
             ? api(`/api/inventario-geral/locais/tarefas/${tarefaAtual.id}/leituras`, { method: "POST", body: JSON.stringify({
                 inventario_numero: numeroContagem, codigo: $("ig-codigo").value, lote: $("ig-lote").value,
-                quantidade: $("ig-qtd").value, ...(lotes ? { lotes } : {}), ...(acao ? { acao } : {}) }) })
+                quantidade: $("ig-qtd").value, ...(lotes ? { lotes } : {}), ...(acao ? { acao } : {}),
+                ...(outro ? { outro_local: outro } : {}) }) })
             : api("/api/inventario-geral/leituras", { method: "POST", body: JSON.stringify({
                 inventario_id: estado.inventario.id, inventario_numero: numeroContagem,
                 local: $("ig-local").value, codigo: $("ig-codigo").value, lote: $("ig-lote").value, quantidade: $("ig-qtd").value,
                 ...(lotes ? { lotes } : {}), ...(falhas ? { falhas_rede: falhas } : {}), ...(acao ? { acao } : {}) }) });
         try {
-            let r;
-            try { r = await enviar(); } catch (e) {
-                const rep = e.dados && e.dados.repetidas;
-                if (!rep) throw e;
-                const acao = await perguntarRepetida(rep);
-                if (!acao) { btn.disabled = false; return; }
-                r = await enviar(acao);
+            // Pode perguntar duas vezes: mesmo local (somar/substituir) e depois outro local.
+            let r, acao = null, outro = null;
+            for (;;) {
+                try { r = await enviar(acao, outro); break; } catch (e) {
+                    const d = e.dados || {};
+                    if (d.repetidas && !acao) {
+                        acao = await perguntarRepetida(d.repetidas);
+                        if (!acao) { btn.disabled = false; return; }
+                    } else if (d.outros_locais && !outro) {
+                        outro = await perguntarOutroLocal(d.outros_locais);
+                        if (!outro) { btn.disabled = false; return; }
+                    } else throw e;
+                }
             }
             if (falhas && !tarefaAtual) guardarFalhas(0);
             const qtdTotal = r.leituras.reduce((s, l) => s + l.quantidade, 0);
@@ -2382,6 +2389,22 @@
         const r = await dialogo({ titulo: "Item já contado neste local", texto: linhas
                 + (pode ? "" : "<br><br>A contagem anterior é de outra pessoa: não dá para substituir."),
             botao: "Somar", alternativa: pode ? "Substituir" : null, voltar: "Cancelar" });
+        return r === "alt" ? "substituir" : r ? "somar" : null;
+    }
+    // Item ja' contado em OUTRO local (pedido 17/12/2026): material a mais (somar)
+    // ou o mesmo material com outro nome de local (substituir - caso BR-03 x CH-BR-03).
+    async function perguntarOutroLocal(rep) {
+        const un = (x) => x.unidade ? " " + esc(x.unidade) : "";
+        const linhas = rep.map((x) => {
+            const antes = x.outros.reduce((s, o) => s + o.quantidade, 0);
+            return `<b>${esc(x.codigo)}</b>${x.lote ? ` · lote ${esc(x.lote)}` : ""} já foi contado em outro local:<br>`
+                + x.outros.map((o) => `· ${esc(o.local)}: <b>${num(o.quantidade)}${un(x)}</b> (${esc(o.lido_por)}${o.lido_em ? ", " + esc(o.lido_em) : ""})`).join("<br>")
+                + `<br>Agora em ${esc(x.local)}: <b>${num(x.nova)}${un(x)}</b>.<br>`
+                + `<b>Somar</b>: é material a mais, total ${num(antes + x.nova)}${un(x)}.<br>`
+                + `<b>Substituir</b>: é o mesmo material, vale só ${num(x.nova)}${un(x)} (a contagem do outro local deixa de contar).`;
+        }).join("<br><br>");
+        const r = await dialogo({ titulo: "Item já contado em outro local", texto: linhas,
+            botao: "Somar", alternativa: "Substituir", voltar: "Cancelar" });
         return r === "alt" ? "substituir" : r ? "somar" : null;
     }
     // Tentativas que nao chegaram ao servidor: seguem junto da proxima que chegar.
