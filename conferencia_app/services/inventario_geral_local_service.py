@@ -955,12 +955,12 @@ def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
     resultado: dict[int, dict] = {}
     for k in range(0, len(ids), 500):
         rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por,
-                                 OutroLocal.acao)
+                                 OutroLocal.acao, Leitura.id)
                 .join(Leitura, Leitura.id == LeituraTarefa.leitura_id)
                 .outerjoin(OutroLocal, OutroLocal.leitura_id == Leitura.id)
                 .filter(LeituraTarefa.tarefa_id.in_(ids[k:k + 500]),
                         ~Leitura.id.in_(db.session.query(Substituida.leitura_id))))
-        for tarefa_id, item_id, qtde, por, acao in rows:
+        for tarefa_id, item_id, qtde, por, acao, leitura_id in rows:
             item = itens.get(item_id)
             apurado = item and (item.contagem3_em or item.contagem2_em)
             local, finalizado = fim[tarefa_id]
@@ -970,7 +970,8 @@ def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
             c = codigo_de.get(item_id, "")
             if (so is not None and c not in so) or c in menos:
                 continue
-            atual = resultado.setdefault(item_id, {"qtde": 0.0, "por": set(), "locais": set(), "somar": False})
+            atual = resultado.setdefault(item_id, {"qtde": 0.0, "por": set(), "locais": set(), "somar": False, "leituras": []})
+            atual["leituras"].append(leitura_id)
             atual["somar"] = atual["somar"] or acao == "somar"
             atual["qtde"] += qtde or 0
             atual["por"].add(por)
@@ -997,7 +998,11 @@ def reapurar_lidos_depois(inv: Inventario) -> int:
             total = vigentes(inv) if total is None else total
             nova = round(total.get(item_id, {}).get("qtde", 0.0), 6)
         anterior = item.contagem3 if item.contagem3 is not None else item.contagem2
-        if geral._igual(nova, anterior):
+        if not v["somar"]:
+            # Vale so' a nova: as leituras dos outros locais saem da soma (como
+            # o "Substituir"), senao a tela e o Excel somavam as duas.
+            _substituir_antigas(item_id, v["locais"], v["leituras"][0])
+        if geral._igual(nova, anterior) and v["somar"]:
             continue
         item.contagem3 = nova
         item.contagem3_por, item.contagem3_em = ", ".join(sorted(v["por"]))[:100] or None, agora
@@ -1008,8 +1013,39 @@ def reapurar_lidos_depois(inv: Inventario) -> int:
         db.session.add(Reapuracao(inventario_id=inv.id, item_id=item_id, anterior=anterior, nova=nova,
                                   locais=", ".join(sorted(v["locais"], key=_ordem))[:500], feito_em=agora))
         n += 1
+    n += _substituir_reapuradas(inv)
     if n:
         db.session.commit()
+    return n
+
+
+def _substituir_antigas(item_id: int, manter: set[str], por_leitura_id: int) -> int:
+    """Tira da soma as leituras do item em locais fora de `manter` (contagem
+    finalizada, ainda nao substituidas). Nao apaga: ver LeituraSubstituida."""
+    antigas = (db.session.query(Leitura.id).join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+               .join(Tarefa, Tarefa.id == LeituraTarefa.tarefa_id)
+               .filter(Leitura.item_id == item_id, Tarefa.status == Tarefa.CONTADO, Tarefa.local.notin_(list(manter)),
+                       ~Leitura.id.in_(db.session.query(Substituida.leitura_id))).all())
+    for (leitura_id,) in antigas:
+        db.session.add(Substituida(leitura_id=leitura_id, por_leitura_id=por_leitura_id))
+    return len(antigas)
+
+
+def _substituir_reapuradas(inv: Inventario) -> int:
+    """Reapuradas antes de 17/12/2026 (fim do dia) ficaram com a leitura
+    antiga na soma: a tela mostrava o dobro. Acerta tirando as dos locais que
+    nao sao os da ultima reapuracao - menos quando o operador escolheu Somar."""
+    n = 0
+    for item_id, r in reapuracoes(inv).items():
+        locais = {l for l in (r.locais or "").split(", ") if l}
+        novas = (db.session.query(Leitura.id, OutroLocal.acao).join(LeituraTarefa, LeituraTarefa.leitura_id == Leitura.id)
+                 .join(Tarefa, Tarefa.id == LeituraTarefa.tarefa_id)
+                 .outerjoin(OutroLocal, OutroLocal.leitura_id == Leitura.id)
+                 .filter(Leitura.item_id == item_id, Tarefa.status == Tarefa.CONTADO, Tarefa.local.in_(list(locais)))
+                 .order_by(Leitura.id).all())
+        if not novas or any(acao == "somar" for _, acao in novas):
+            continue
+        n += _substituir_antigas(item_id, locais, novas[0][0])
     return n
 
 
