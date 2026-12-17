@@ -1956,21 +1956,38 @@
             || `<tr><td colspan="7" class="ig-vazio">${painelLocais.locais.length ? "Nada com esse filtro." : "Nenhum local distribuído ainda."}</td></tr>`;
     }
     async function transferirLocais() {
+        // {conferente: [{local, status}]} dos locais em aberto.
         const abertos = {};
         ((painelLocais && painelLocais.locais) || []).forEach((l) => l.tarefas
             .filter((x) => x.status === "Distribuído" || x.status === "Em contagem")
-            .forEach((x) => { abertos[x.conferente] = (abertos[x.conferente] || 0) + 1; }));
+            .forEach((x) => { (abertos[x.conferente] = abertos[x.conferente] || []).push({ local: l.local, status: x.status }); }));
         const nomes = Object.keys(abertos).sort();
         if (!nomes.length) { toast("Nenhum conferente com local em aberto.", "error"); return; }
-        const ok = await dialogo({ titulo: "Transferir locais", botao: "Transferir",
+        const pedido = dialogo({ titulo: "Transferir locais", botao: "Transferir",
             texto: `<div class="ig-field"><label for="ig-tr-de">De</label><select class="eui-input" id="ig-tr-de">
-                ${nomes.map((n) => `<option value="${esc(n)}">${esc(n)} (${abertos[n]} em aberto)</option>`).join("")}</select></div>
+                ${nomes.map((n) => `<option value="${esc(n)}">${esc(n)} (${abertos[n].length} em aberto)</option>`).join("")}</select></div>
+                <div class="ig-field" style="margin-top:10px;"><label><input type="checkbox" id="ig-tr-todos" checked> Locais (todos)</label>
+                <div id="ig-tr-locais" class="ig-scroll" style="max-height:32vh;margin-top:4px;"></div></div>
                 <div class="ig-field" style="margin-top:10px;"><label for="ig-tr-para">Para</label><select class="eui-input" id="ig-tr-para">${conferentesOpts()}</select></div>
                 <p style="margin:10px 0 0;font-size:12.5px;color:var(--eui-muted);">Local já iniciado recomeça do zero com o novo conferente.</p>` });
+        // Escolher quais locais passar (pedido 17/12/2026): todos marcados por padrao.
+        const marcas = () => [...$("ig-tr-locais").querySelectorAll("input[data-tr-local]")];
+        const listar = () => {
+            $("ig-tr-locais").innerHTML = abertos[$("ig-tr-de").value].map((x) => `<label style="display:block;font-size:13px;">
+                <input type="checkbox" data-tr-local="${esc(x.local)}" checked> <span class="ig-local">${esc(x.local)}</span> ${chipTarefa(x.status)}</label>`).join("");
+            $("ig-tr-todos").checked = true;
+        };
+        listar();
+        $("ig-tr-de").addEventListener("change", listar);
+        $("ig-tr-todos").addEventListener("change", () => marcas().forEach((c) => { c.checked = $("ig-tr-todos").checked; }));
+        $("ig-tr-locais").addEventListener("change", () => { $("ig-tr-todos").checked = marcas().every((c) => c.checked); });
+        const ok = await pedido;
         if (!ok) return;
+        const locais = marcas().filter((c) => c.checked).map((c) => c.dataset.trLocal);
+        if (!locais.length) { toast("Marque ao menos um local.", "error"); return; }
         try {
             const r = await api("/api/inventario-geral/locais/transferir", { method: "POST",
-                body: JSON.stringify({ de: $("ig-tr-de").value, para: $("ig-tr-para").value }) });
+                body: JSON.stringify({ de: $("ig-tr-de").value, para: $("ig-tr-para").value, locais }) });
             toast(r.message, "success");
             await carregarLocais(); desenhar();
         } catch (e) { toast(e.message, "error"); }

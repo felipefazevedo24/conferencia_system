@@ -297,7 +297,8 @@ def api_transferir():
     if para not in _conferentes(PERM_CONTAGEM):
         return jsonify({"error": "Escolha um conferente com acesso à contagem do inventário geral."}), 400
     try:
-        r = svc.transferir(inv, payload.get("de"), para, _usuario())
+        locais = payload.get("locais") if isinstance(payload.get("locais"), list) else None
+        r = svc.transferir(inv, payload.get("de"), para, _usuario(), locais)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     mensagem = f"{r['total']} local(is) passado(s) para {para}."

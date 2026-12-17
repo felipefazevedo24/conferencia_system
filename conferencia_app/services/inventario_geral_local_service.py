@@ -243,8 +243,9 @@ def so_itens(lista: list[Tarefa]) -> dict[int, set[str]]:
     return resultado
 
 
-def transferir(inv: Inventario, de, para, usuario: str) -> dict:
-    """Passa todos os locais abertos de um conferente para outro. Local ja'
+def transferir(inv: Inventario, de, para, usuario: str, locais=None) -> dict:
+    """Passa os locais abertos de um conferente para outro - todos, ou so'
+    os `locais` escolhidos (pedido 17/12/2026). Local ja'
     iniciado com leitura recomeca do zero com o novo (a passada antiga e'
     cancelada e fica no historico): nunca duas pessoas no mesmo local. Fica
     com o primeiro o local que o novo ja' leu ou ja' contou."""
@@ -258,6 +259,11 @@ def transferir(inv: Inventario, de, para, usuario: str) -> dict:
     abertas = sorted((t for t in lista if t.status in ABERTAS and _mesmo(t.conferente, de)), key=lambda t: _ordem(t.local))
     if not abertas:
         raise ValueError(f"{de} não tem local em aberto.")
+    if locais is not None:
+        escolhidos = {_local(l) for l in locais if _local(l)}
+        abertas = [t for t in abertas if t.local in escolhidos]
+        if not abertas:
+            raise ValueError(f"Marque ao menos um local em aberto de {de}.")
     agora, passados, recomecam, ficaram = agora_br(), 0, [], []
     for t in abertas:
         do_local = [x for x in lista if x.local == t.local and x.status != Tarefa.CANCELADO and x.id != t.id]
