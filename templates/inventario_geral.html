@@ -1048,8 +1048,10 @@
             menu += '<div class="eui-kebab__divider"></div>';
             menu += inv.pausa ? item("ig-btn-liberar", "fa-play", "Liberar contagem") : item("ig-btn-pausar", "fa-pause", "Pausar contagem");
             if (inv.por_local) {
-                if (r["Pendente"]) menu += item("ig-btn-loc-primeira", "fa-lock", "Encerrar 1ª contagem dos locais");
-                if (r["Aguardando 3ª"] || r["Sem correspondência"]) menu += item("ig-btn-loc-recontagem", "fa-lock", "Encerrar recontagem dos locais");
+                if (r["Pendente"]) menu += item("ig-btn-loc-liberar", "fa-forward", "Liberar 2ª contagem (itens com locais contados)")
+                    + item("ig-btn-loc-primeira", "fa-lock", "Encerrar 1ª contagem dos locais");
+                if (r["Aguardando 3ª"] || r["Sem correspondência"]) menu += item("ig-btn-loc-distribuir", "fa-people-arrows", "Distribuir recontagem")
+                    + item("ig-btn-loc-recontagem", "fa-lock", "Encerrar recontagem dos locais");
             } else {
                 if (r["Pendente"]) menu += item("ig-btn-encerrar-2", "fa-lock", "Encerrar 2ª contagem");
                 if (r["Aguardando 3ª"]) menu += item("ig-btn-encerrar-3", "fa-lock", "Encerrar 3ª contagem");
@@ -1205,7 +1207,7 @@
     function desenharResultado() {
         const inv = estado.inventario, r = estado.resumo || {};
         const aberto = inv.status === "Em contagem";
-        $("ig-filtros").innerHTML = [["", "Todos", r.total]].concat(STATUS.map((s) => [s, s, r[s]]), r.fora ? [[FORA, FORA, r.fora]] : [])
+        $("ig-filtros").innerHTML = [["", "Todos", r.total]].concat(STATUS.map((s) => [s, s, r[s]]), r.fora ? [[FORA, FORA, r.fora]] : [], r.sem_contabil ? [[SEM_CONTABIL, SEM_CONTABIL, r.sem_contabil]] : [])
             .map(([valor, rotulo, n]) => `<button type="button" class="ig-filtro${filtroStatus === valor ? " is-active" : ""}" data-filtro="${esc(valor)}">${esc(rotulo)} <b>${inteiro(n)}</b></button>`).join("");
         if (itens === null) {
             $("ig-res-info").textContent = "";
@@ -1219,7 +1221,8 @@
         opcoesCadastro("ig-res-grupo", "Todos os grupos", "grupo");
         const fam = $("ig-res-familia").value, grp = $("ig-res-grupo").value;
         // Fora da contagem so' no chip dele (os outros contam como o resumo).
-        const noStatus = (i) => filtroStatus === FORA ? !!i.fora : !i.fora && (!filtroStatus || i.status === filtroStatus);
+        const noStatus = (i) => filtroStatus === FORA ? !!i.fora : filtroStatus === SEM_CONTABIL ? !!i.sem_contabil && !i.fora
+            : !i.fora && (!filtroStatus || i.status === filtroStatus);
         // Linhas ja' lidas primeiro: com milhares de linhas, o que foi contado
         // sumia depois do corte de 600 (sort estavel mantem a ordem do ERP).
         const lista = itens.filter((i) => casa(i) && noStatus(i) && (!fam || i.familia === fam) && (!grp || i.grupo === grp))
@@ -1241,7 +1244,7 @@
                 <td class="num" data-l="1ª (sistema)">${num(i.qtde_sistema)}</td>
                 <td class="num" data-l="2ª">${celContagem(i, 2, i.contagem2)}</td>
                 <td class="num" data-l="3ª">${celContagem(i, 3, i.contagem3)}</td>
-                <td data-l="Status">${i.fora ? `<span class="ig-st pendente" title="${esc(i.fora.por || "")} · ${esc(i.fora.em || "")} (antes: ${esc(i.status)})">${FORA}</span>` : stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}${i.chaparia ? `<div style="font-size:11px;color:var(--eui-muted);margin-top:2px;" title="Locais: ${esc(i.chaparia.locais)} · ${esc(i.chaparia.em || "")}"><i class="fas fa-layer-group"></i> ${esc(i.chaparia.texto)}</div>` : ""}</td>
+                <td data-l="Status">${i.fora ? `<span class="ig-st pendente" title="${esc(i.fora.por || "")} · ${esc(i.fora.em || "")} (antes: ${esc(i.status)})">${FORA}</span>` : stChip(i.status)}${i.recontagens ? ` <small title="recontagens">↻${i.recontagens}</small>` : ""}${i.chaparia ? `<div style="font-size:11px;color:var(--eui-muted);margin-top:2px;" title="Locais: ${esc(i.chaparia.locais)} · ${esc(i.chaparia.em || "")}"><i class="fas fa-layer-group"></i> ${esc(i.chaparia.texto)}</div>` : ""}${i.sem_contabil ? `<div style="font-size:11px;color:var(--eui-muted);margin-top:2px;" title="${esc(i.sem_contabil.por || "")} · ${esc(i.sem_contabil.em || "")}"><i class="fas fa-calculator"></i> ${SEM_CONTABIL}</div>` : ""}</td>
                 <td class="num" data-l="Final"><b>${num(i.qtde_final)}</b></td>
                 <td class="num" data-l="Diferença" style="color:${dif ? (dif > 0 ? "#166534" : "#991b1b") : "inherit"};">${dif == null ? "—" : (dif > 0 ? "+" : "") + num(dif)}</td>
                 <td data-l="Locais"><div>${celLocais(i)}</div></td>
@@ -1253,7 +1256,7 @@
     }
 
     // ── Tirar da contagem (aba Resultado) ──────────────────────────────
-    const FORA = "Fora da contagem";
+    const FORA = "Fora da contagem", SEM_CONTABIL = "Desconsiderado da contabilidade";
     let marcados = new Set(), listaRes = [];
     function opcoesCadastro(id, todos, campo) {
         const sel = $(id), atual = sel.value;
@@ -1268,12 +1271,16 @@
         const item = (id, icone, rotulo, n) => `<button type="button" data-res-acao="${id}"${n ? "" : " disabled"}><i class="fas ${icone}"></i> ${rotulo}</button>`;
         $("ig-res-menu").innerHTML = item("tirar", "fa-ban", `Tirar da contagem (${inteiro(dentro)})`, dentro)
             + item("voltar", "fa-rotate-left", `Voltar para a contagem (${inteiro(fora)})`, fora)
+            + '<div class="eui-kebab__divider"></div>'
+            + item("sem-contabil", "fa-calculator", `Desconsiderar da contabilidade (${inteiro(sel.filter((i) => !i.sem_contabil).length)})`, sel.filter((i) => !i.sem_contabil).length)
+            + item("contabil", "fa-rotate-left", `Voltar a considerar na contabilidade (${inteiro(sel.filter((i) => i.sem_contabil).length)})`, sel.filter((i) => i.sem_contabil).length)
             + '<div class="eui-kebab__divider"></div>' + item("limpar", "fa-square", `Desmarcar (${inteiro(sel.length)})`, sel.length);
         $("ig-res-btn-acoes").innerHTML = `Ações${sel.length ? ` · ${inteiro(sel.length)}` : ""} <i class="fas fa-chevron-down" style="font-size:11px;"></i>`;
     }
     async function acaoResultado(acao) {
         const sel = itens.filter((i) => marcados.has(i.id));
         if (acao === "limpar") { marcados.clear(); desenharResultado(); return; }
+        if (acao === "sem-contabil" || acao === "contabil") { await acaoContabilidade(sel, acao === "contabil"); return; }
         const fora = acao === "tirar", alvo = sel.filter((i) => !!i.fora !== fora);
         if (!alvo.length) return;
         const produtos = new Set(alvo.map((i) => i.cod_produto)).size;
@@ -1284,6 +1291,22 @@
                 + "<br><br>Vale para todos os lotes do produto." }))) return;
         try {
             toast((await api("/api/inventario-geral/itens/fora", { method: "POST", body: JSON.stringify({ fora, ids: alvo.map((i) => i.id) }) })).message, "success");
+            marcados.clear();
+            await carregar();
+        } catch (err) { toast(err.message, "error"); }
+    }
+
+    async function acaoContabilidade(sel, considerar) {
+        const alvo = sel.filter((i) => !!i.sem_contabil === considerar);
+        if (!alvo.length) return;
+        const produtos = new Set(alvo.map((i) => i.cod_produto)).size;
+        if (!(await dialogo({ titulo: considerar ? "Voltar a considerar na contabilidade" : "Desconsiderar da contabilidade",
+            botao: considerar ? "Voltar" : "Desconsiderar", texto: (considerar
+                ? `<b>${inteiro(produtos)}</b> produto(s) voltam para os indicadores.`
+                : `<b>${inteiro(produtos)}</b> produto(s) saem da acuracidade, do financeiro e dos valores do Excel. A contagem e o ajuste no ERP continuam.`)
+                + "<br><br>Vale para todos os lotes do produto." }))) return;
+        try {
+            toast((await api("/api/inventario-geral/itens/contabilidade", { method: "POST", body: JSON.stringify({ considerar, ids: alvo.map((i) => i.id) }) })).message, "success");
             marcados.clear();
             await carregar();
         } catch (err) { toast(err.message, "error"); }
@@ -2028,14 +2051,52 @@
         if (etapa === "primeira") {
             const { itens } = await api("/api/inventario-geral/sem-contagem");
             if (itens.length) { await avisoSemContagem(itens, "Encerrar a 1ª contagem dos locais"); return; }
-            texto = "Apura os itens pendentes com a soma dos locais contados. O que bater com o sistema fica <b>Confere</b>; o resto vai para recontagem.<br><br>Local não contado não entra: o que estava nele conta como não encontrado.";
+            texto = "Apura os itens pendentes com a soma dos locais contados. O que bater com o sistema fica <b>Confere</b>; o resto vai para recontagem.<br><br>Local não contado não entra: o que estava nele conta como não encontrado."
+                + await equipeHtml("Recontagem fica com (o sistema divide os locais; deixe vazio para distribuir depois)");
         } else {
             const p = (await api("/api/inventario-geral/locais")).recontagem;
             texto = `Apura <b>${inteiro(p.itens)}</b> item(ns) com a última contagem de cada local.`
                 + (p.sem_recontagem ? `<br><br><b>${inteiro(p.sem_recontagem)}</b> item(ns) não tiveram nenhum local recontado: a contagem atual deles será <b>confirmada como divergência</b>.` : "");
         }
         if (!(await dialogo({ titulo: etapa === "primeira" ? "Encerrar a 1ª contagem dos locais" : "Encerrar a recontagem dos locais", botao: "Encerrar", texto }))) return;
-        toast((await api(`/api/inventario-geral/locais/encerrar/${etapa}`, { method: "POST" })).message, "success");
+        const r = await api(`/api/inventario-geral/locais/encerrar/${etapa}`, { method: "POST", body: JSON.stringify({ equipe: equipeMarcada() }) });
+        toast(r.message, "success");
+        if (r.recontagem) await avisoSemLocal(r.recontagem.sem_local);
+    }
+    // Recontagem automatica: cada item vai pro local onde foi contado (sem
+    // leitura: endereco do GRV); o servidor divide os locais entre a equipe.
+    async function equipeHtml(rotulo) {
+        if (!locOpcoes) locOpcoes = await api("/api/inventario-geral/distribuicao/opcoes");
+        return `<div class="ig-field" style="margin-top:12px;"><label>${esc(rotulo)}</label>
+            <div id="ig-equipe" style="max-height:180px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px;">
+            ${(locOpcoes.conferentes || []).map((c) => `<label style="font-size:13px;"><input type="checkbox" data-equipe="${esc(c)}"> ${esc(c)}</label>`).join("")}</div></div>`;
+    }
+    const equipeMarcada = () => [...document.querySelectorAll("#ig-equipe [data-equipe]:checked")].map((x) => x.dataset.equipe);
+    async function avisoSemLocal(itens) {
+        if (!itens || !itens.length) return;
+        await dialogo({ titulo: `${inteiro(itens.length)} item(ns) sem local para recontar`, botao: "Ok", voltar: "Fechar",
+            texto: `<p style="margin:0 0 8px;">Ninguém leu e não têm endereço no GRV. Mande recontar no local onde estiverem.</p>
+                <div style="max-height:260px;overflow:auto;font-size:12.5px;">${itens.map((i) => `<div><b>${esc(i.codigo)}</b> · ${esc(i.descricao)}</div>`).join("")}</div>` });
+    }
+    async function liberarSegunda() {
+        const { itens: n } = await api("/api/inventario-geral/locais/liberar-segunda");
+        if (!n) { toast("Nenhum item com todos os locais contados ainda.", "error"); return; }
+        const texto = `<b>${inteiro(n)}</b> item(ns) já têm todos os locais contados (onde foram lidos e o endereço do GRV). Eles são apurados agora: o que bater fica <b>Confere</b>, o divergente vai para recontagem. O resto continua na 1ª.`
+            + await equipeHtml("Recontagem fica com (deixe vazio para distribuir depois)");
+        if (!(await dialogo({ titulo: "Liberar 2ª contagem", botao: "Liberar", texto }))) return;
+        const r = await api("/api/inventario-geral/locais/liberar-segunda", { method: "POST", body: JSON.stringify({ equipe: equipeMarcada() }) });
+        toast(r.message, "success");
+        if (r.recontagem) await avisoSemLocal(r.recontagem.sem_local);
+    }
+    async function distribuirRecontagem() {
+        const p = await api("/api/inventario-geral/locais/recontagem/plano");
+        if (!p.locais) { toast("Nenhum local a recontar: tudo já tem recontagem distribuída.", "success"); await avisoSemLocal(p.sem_local); return; }
+        const texto = `<b>${inteiro(p.itens)}</b> item(ns) em <b>${inteiro(p.locais)}</b> local(is), no local onde foram contados.`
+            + await equipeHtml("Quem reconta (nunca quem contou o local)");
+        if (!(await dialogo({ titulo: "Distribuir recontagem", botao: "Distribuir", texto }))) return;
+        const r = await api("/api/inventario-geral/locais/recontagem/distribuir", { method: "POST", body: JSON.stringify({ equipe: equipeMarcada() }) });
+        toast(r.message, "success");
+        await avisoSemLocal(r.sem_local);
     }
     async function buscarPassagem() {
         const codigo = $("ig-pas-codigo").value.trim(), local = $("ig-pas-local").value.trim();
@@ -2405,6 +2466,10 @@
                 toast((await api(`/api/inventario-geral/encerrar/${rodada}`, { method: "POST" })).message, "success");
             } else if (id === "ig-btn-loc-primeira" || id === "ig-btn-loc-recontagem") {
                 await encerrarLocais(id === "ig-btn-loc-primeira" ? "primeira" : "recontagem");
+            } else if (id === "ig-btn-loc-distribuir") {
+                await distribuirRecontagem();
+            } else if (id === "ig-btn-loc-liberar") {
+                await liberarSegunda();
             } else if (id === "ig-btn-encerrar-inv") {
                 const inv = estado.inventario, r = estado.resumo || {};
                 const avisos = [];

@@ -343,6 +343,11 @@ def api_encerrar(etapa):
     inv, erro = _inventario_local()
     if erro:
         return erro
+    equipe = (request.get_json(silent=True) or {}).get("equipe") or []
+    if etapa == "primeira" and equipe:
+        erro_equipe = _checar_equipe(equipe)
+        if erro_equipe:
+            return erro_equipe
     try:
         if etapa == "primeira":
             apurados, rotulo = svc.encerrar_primeira(inv, _usuario()), "Primeira contagem encerrada"
@@ -353,7 +358,99 @@ def api_encerrar(etapa):
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     detalhe = " · ".join(f"{st}: {n}" for st, n in apurados.items())
-    return jsonify({"message": f"{rotulo} - {detalhe}.", "apurados": apurados})
+    resposta = {"message": f"{rotulo} - {detalhe}.", "apurados": apurados}
+    if etapa == "primeira" and equipe:
+        try:
+            r = svc.distribuir_recontagem(inv, equipe, _usuario())
+        except ValueError as exc:
+            resposta["message"] += f" Recontagem não distribuída: {exc}"
+        else:
+            resposta["message"] += " " + _texto_distribuicao(r)
+            resposta["recontagem"] = r
+    return jsonify(resposta)
+
+
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/liberar-segunda", methods=["GET", "POST"])
+@permission_required(PERM_GESTAO)
+@exige_trilha("inventario-geral-gestao")
+def api_liberar_segunda():
+    """GET: quantos itens ja' podem ir para a 2a. POST: apura esses e, com
+    equipe, distribui a recontagem."""
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    if request.method == "GET":
+        return jsonify({"itens": len(svc.itens_prontos(inv)[0])})
+    equipe = (request.get_json(silent=True) or {}).get("equipe") or []
+    if equipe:
+        erro_equipe = _checar_equipe(equipe)
+        if erro_equipe:
+            return erro_equipe
+    try:
+        apurados = svc.liberar_segunda(inv, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    resposta = {"message": "2ª contagem liberada - " + " · ".join(f"{st}: {n}" for st, n in apurados.items()) + ".",
+                "apurados": apurados}
+    if equipe:
+        try:
+            r = svc.distribuir_recontagem(inv, equipe, _usuario())
+        except ValueError as exc:
+            resposta["message"] += f" Recontagem não distribuída: {exc}"
+        else:
+            resposta["message"] += " " + _texto_distribuicao(r)
+            resposta["recontagem"] = r
+    return jsonify(resposta)
+
+
+def _checar_equipe(equipe):
+    validos = set(_conferentes(PERM_CONTAGEM))
+    fora = [str(n) for n in equipe if str(n or "").strip() not in validos]
+    if fora:
+        return jsonify({"error": f"Sem acesso à contagem do inventário geral: {', '.join(fora[:5])}."}), 400
+    return None
+
+
+def _texto_distribuicao(r: dict) -> str:
+    if not r["locais"]:
+        texto = "Nenhum local para recontar."
+    else:
+        texto = f"Recontagem: {r['locais']} local(is) - " + ", ".join(f"{n} {q}" for n, q in r["por_conferente"].items()) + "."
+    if r["sem_conferente"]:
+        texto += f" Sem ninguém da equipe que não tenha contado: {', '.join(r['sem_conferente'][:10])}."
+    if r["ocupados"]:
+        texto += f" Já em contagem: {', '.join(r['ocupados'][:10])}."
+    if r["sem_local"]:
+        texto += f" {len(r['sem_local'])} item(ns) sem local para recontar."
+    return texto
+
+
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/recontagem/plano", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_plano_recontagem():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    plano, sem_local = svc.plano_recontagem(inv)
+    return jsonify({"locais": len(plano), "itens": len({c for cs in plano.values() for c in cs}), "sem_local": sem_local})
+
+
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/recontagem/distribuir", methods=["POST"])
+@permission_required(PERM_GESTAO)
+@exige_trilha("inventario-geral-gestao")
+def api_distribuir_recontagem():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    equipe = (request.get_json(silent=True) or {}).get("equipe") or []
+    erro_equipe = _checar_equipe(equipe)
+    if erro_equipe:
+        return erro_equipe
+    try:
+        r = svc.distribuir_recontagem(inv, equipe, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"message": _texto_distribuicao(r), **r})
 
 
 # ── Historico de passagem ──────────────────────────────────────────────

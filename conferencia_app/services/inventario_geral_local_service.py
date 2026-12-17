@@ -650,10 +650,19 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
         locais = sorted({l for f in faltam for l in f["enderecos"]}, key=_ordem)
         raise ValueError(f"{len(locais)} endereço(s) do GRV com saldo ainda não foram contados ({', '.join(locais[:10])}"
                          f"{'…' if len(locais) > 10 else ''}). Distribua e conte antes de encerrar.")
-    total, agora, apurados = vigentes(inv), agora_br(), {}
     locais_item = _locais_do_item(inv)
-    for item in Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE,
-                                  *geral.filtro_escopo(inv)).all():
+    itens = Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE, *geral.filtro_escopo(inv)).all()
+    apurados = _apurar_primeira(inv, itens, locais_item)
+    if not apurados:
+        raise ValueError("Não há item pendente da primeira contagem para encerrar.")
+    db.session.commit()
+    _depois(inv, usuario, 2)
+    return apurados
+
+
+def _apurar_primeira(inv: Inventario, itens: list[Item], locais_item: dict[int, set[str]]) -> dict[str, int]:
+    total, agora, apurados = vigentes(inv), agora_br(), {}
+    for item in itens:
         v = total.get(item.id, {"qtde": 0.0, "por": set()})
         item.contagem2 = round(v["qtde"], 6)
         item.contagem2_por, item.contagem2_em = ", ".join(sorted(v["por"]))[:100] or None, agora
@@ -666,10 +675,33 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
         else:
             item.status = Item.STATUS_AGUARDA_3A
         apurados[item.status] = apurados.get(item.status, 0) + 1
-    if not apurados:
-        raise ValueError("Não há item pendente da primeira contagem para encerrar.")
+    return apurados
+
+
+def itens_prontos(inv: Inventario) -> tuple[list[Item], dict[int, set[str]]]:
+    """Pendentes com TODOS os locais (onde foi lido e endereco do GRV) ja'
+    contados: o total deles nao muda mais com o resto da 1a. Item sem local
+    nenhum espera o encerramento da 1a."""
+    lista = tarefas(inv)
+    # Local com contagem aberta (inclusive recontagem) ainda pode mudar o total.
+    abertos = {t.local for t in lista if t.status in ABERTAS}
+    contados = {l for l in _ultimas_contadas(lista) if l not in abertos}
+    locais_item = _locais_do_item(inv)
+    itens = [i for i in Item.query.filter(Item.inventario_id == inv.id, Item.status == Item.STATUS_PENDENTE,
+                                          *geral.filtro_escopo(inv))
+             if locais_item.get(i.id) and locais_item[i.id] <= contados]
+    return itens, locais_item
+
+
+def liberar_segunda(inv: Inventario, usuario: str) -> dict[str, int]:
+    """Libera a 2a contagem antes de encerrar a 1a (pedido 17/12/2026): apura
+    so' os itens_prontos, como o encerramento faria. O resto segue na 1a."""
+    _exigir_local(inv)
+    itens, locais_item = itens_prontos(inv)
+    if not itens:
+        raise ValueError("Nenhum item com todos os locais contados ainda.")
+    apurados = _apurar_primeira(inv, itens, locais_item)
     db.session.commit()
-    _depois(inv, usuario, 2)
     return apurados
 
 
@@ -731,6 +763,84 @@ def encerrar_recontagem(inv: Inventario, usuario: str) -> dict:
     db.session.commit()
     _depois(inv, usuario, 3)
     return apurados
+
+
+def plano_recontagem(inv: Inventario) -> tuple[dict[str, set[str]], list[dict]]:
+    """({local: codigos}, sem_local) dos itens a recontar que ainda nao tem
+    recontagem depois da ultima apuracao. O local e' onde o item foi contado
+    (leitura que vale, inclusive com 0), nao o endereco do cadastro (pedido
+    17/12/2026); item que ninguem leu vai pro endereco do GRV, e sem nenhum
+    dos dois fica para a gestao decidir. Local de chaparia (CH) nao reconta."""
+    itens = Item.query.filter(Item.inventario_id == inv.id, Item.status.in_(NAO_APURADOS), *geral.filtro_escopo(inv)).all()
+    if not itens:
+        return {}, []
+    lista = tarefas(inv)
+    local_de = {t.id: t.local for t in lista}
+    lidos: dict[int, set[str]] = {}
+    for tarefa_id, linhas in _leituras_que_valem(inv, lista).items():
+        for item_id, _, _ in linhas:
+            lidos.setdefault(item_id, set()).add(local_de[tarefa_id])
+    no_grv: dict[str, set[str]] = {}
+    for local, codigos in esperados_por_local(inv).items():
+        for c in codigos:
+            no_grv.setdefault(c, set()).add(local)
+    so = so_itens(lista)
+    recontagens = [t for t in lista if t.passada > 1 and t.status != Tarefa.CANCELADO]
+    sem_ch = lambda locais: {l for l in locais if not l.startswith(geral.PREFIXO_CHAPARIA)}  # noqa: E731
+    plano: dict[str, set[str]] = {}
+    sem_local: dict[str, dict] = {}
+    for item in itens:
+        codigo = geral._txt(item.codigo_interno).upper()
+        locais = sem_ch(lidos.get(item.id, ())) or sem_ch(no_grv.get(codigo, ()))
+        if not locais:
+            sem_local.setdefault(codigo, {"codigo": item.codigo_interno, "descricao": item.descricao or ""})
+            continue
+        desde = item.contagem3_em if item.status == Item.STATUS_SEM_CORRESPONDENCIA else item.contagem2_em
+        for local in locais:
+            if not any(t.local == local and (not desde or t.criado_em >= desde) and (t.id not in so or codigo in so[t.id])
+                       for t in recontagens):
+                plano.setdefault(local, set()).add(codigo)
+    return plano, sorted(sem_local.values(), key=lambda x: x["codigo"] or "")
+
+
+def distribuir_recontagem(inv: Inventario, equipe, usuario: str) -> dict:
+    """Cria a recontagem de item de cada local do plano_recontagem e divide
+    entre a equipe, sempre para quem nao contou o local (o de menos locais
+    primeiro). Local sem ninguem da equipe que possa recontar fica de fora."""
+    _exigir_local(inv)
+    nomes, vistos = [], set()
+    for n in equipe or []:
+        n = geral._txt(n)[:80]
+        if n and n.upper() not in vistos:
+            vistos.add(n.upper())
+            nomes.append(n)
+    if not nomes:
+        raise ValueError("Marque quem vai recontar.")
+    plano, sem_local = plano_recontagem(inv)
+    lista = tarefas(inv)
+    grupos = _por_local([t for t in lista if t.status != Tarefa.CANCELADO])
+    carga = {n: 0 for n in nomes}
+    sem_conferente, ocupados, agora = [], [], agora_br()
+    for local in sorted(plano, key=_ordem):
+        do_local = grupos.get(local, [])
+        if any(t.status in ABERTAS for t in do_local):
+            ocupados.append(local)
+            continue
+        aptos = [n for n in nomes if not any(_mesmo(t.conferente, n) for t in do_local) and not ja_leu(lista, local, n)]
+        if not aptos:
+            sem_conferente.append(local)
+            continue
+        quem = min(aptos, key=lambda n: (carga[n], nomes.index(n)))
+        carga[quem] += 1
+        tarefa = Tarefa(inventario_id=inv.id, local=local, passada=max([t.passada for t in do_local] or [1]) + 1,
+                        conferente=quem, status=Tarefa.DISTRIBUIDO, criado_por=usuario, criado_em=agora)
+        db.session.add(tarefa)
+        db.session.flush()
+        for c in sorted(plano[local]):
+            db.session.add(TarefaItem(tarefa_id=tarefa.id, codigo=c[:60]))
+    db.session.commit()
+    return {"locais": sum(carga.values()), "por_conferente": {n: q for n, q in carga.items() if q},
+            "sem_conferente": sem_conferente, "ocupados": ocupados, "sem_local": sem_local}
 
 
 # ── Painel da gestao ───────────────────────────────────────────────────
@@ -840,8 +950,9 @@ def desempenho(inv: Inventario) -> dict:
       - recontagem confirmou: nos locais dele que outra pessoa recontou,
         quantos itens o recontador achou na mesma quantidade."""
     lista = [t for t in tarefas(inv) if t.status != Tarefa.CANCELADO]
+    sem = geral.sem_contabilidade(inv)  # fora de todo indicador (ver SemContabil)
     por_tarefa = _leituras_por_tarefa([t.id for t in lista])
-    itens = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id, *geral.filtro_escopo(inv))}
+    itens = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id, *geral.filtro_escopo(inv)) if i.id not in sem}
     so, codigo_de, conferente_de = so_itens(lista), _codigos(inv), {t.id: t.conferente for t in lista}
 
     # Soma que vale de cada item e quem contribuiu.
@@ -849,6 +960,8 @@ def desempenho(inv: Inventario) -> dict:
     donos: dict[int, set[str]] = {}
     for tarefa_id, linhas in _leituras_que_valem(inv, lista).items():
         for item_id, qtde, _ in linhas:
+            if item_id in sem:
+                continue
             atual[item_id] = atual.get(item_id, 0.0) + (qtde or 0)
             donos.setdefault(item_id, set()).add(conferente_de[tarefa_id])
 
@@ -892,6 +1005,8 @@ def desempenho(inv: Inventario) -> dict:
                 d[item_id] = d.get(item_id, 0.0) + (qtde or 0)
             p = pessoa(antes.conferente)
             for item_id in set(a) | set(d):
+                if item_id in sem:
+                    continue
                 # Recontagem de item so' confere os itens dela.
                 c = codigo_de.get(item_id, "")
                 if (antes.id in so and c not in so[antes.id]) or (depois.id in so and c not in so[depois.id]):

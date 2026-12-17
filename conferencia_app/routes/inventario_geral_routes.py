@@ -51,12 +51,13 @@ def _dt(valor):
     return valor.strftime("%d/%m/%Y %H:%M") if valor else None
 
 
-def _item_gestao(i: Item, cadastro: dict | None = None, fora=None, chaparia=None) -> dict:
+def _item_gestao(i: Item, cadastro: dict | None = None, fora=None, chaparia=None, sem_contabil=None) -> dict:
     cad = (cadastro or {}).get((i.codigo_interno or "").upper()) or {}
     return {
         "chaparia": {"locais": chaparia["locais"], "em": _dt(chaparia["em"]), "texto": chaparia["texto"]} if chaparia else None,
         "familia": cad.get("familia") or "", "grupo": cad.get("grupo_nome") or cad.get("grupo") or "",
         "fora": {"por": fora.fora_por, "em": _dt(fora.fora_em)} if fora else None,
+        "sem_contabil": {"por": sem_contabil.marcado_por, "em": _dt(sem_contabil.marcado_em)} if sem_contabil else None,
         "id": i.id, "cod_produto": i.cod_produto, "codigo_interno": i.codigo_interno, "descricao": i.descricao,
         "unidade": i.unidade, "lote": i.lote, "com_lote": svc.com_lote(i.tipo_controle),
         "qtde_sistema": i.qtde_sistema, "adicionado_manual": i.adicionado_manual, "adicionado_por": i.adicionado_por,
@@ -115,8 +116,8 @@ def api_estado():
                 cadastro = erp_estoque.buscar_estoque_grv().get("por_codigo", {})
             except Exception:
                 cadastro = {}
-            fora, chaparia = svc.fora_da_contagem(inv), svc.chaparia(inv)
-            resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id), chaparia.get(i.id))
+            fora, chaparia, sem = svc.fora_da_contagem(inv), svc.chaparia(inv), svc.sem_contabilidade(inv)
+            resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id), chaparia.get(i.id), sem.get(i.id))
                                    for i in svc.itens_com_leituras(inv, com_fora=True)],
                             painel_envio=_painel_envio(inv), envios=envios)
         return jsonify(resposta)
@@ -471,6 +472,24 @@ def api_itens_fora():
         return jsonify({"error": str(exc)}), 400
 
 
+@inventario_geral_bp.route("/api/inventario-geral/itens/contabilidade", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_itens_contabilidade():
+    """considerar=false desconsidera as linhas (e os outros lotes) da contabilidade; true volta."""
+    inv = svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    dados = request.get_json(silent=True) or {}
+    try:
+        if dados.get("considerar"):
+            n = svc.considerar_contabilidade(inv, dados.get("ids"), _usuario())
+            return jsonify({"message": f"{n} linha(s) de volta à contabilidade."})
+        n = svc.desconsiderar_contabilidade(inv, dados.get("ids"), _usuario())
+        return jsonify({"message": f"{n} linha(s) desconsiderada(s) da contabilidade."})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
 @inventario_geral_bp.route("/api/inventario-geral/pausa", methods=["POST"])
 @permission_required(PERM_GESTAO)
 def api_pausa():
@@ -768,6 +787,7 @@ def api_exportar():
                     por_local = locais_contados.setdefault(i.id, {})
                     por_local[l.local] = por_local.get(l.local, 0.0) + (l.quantidade or 0)
     enderecos_grv = svc.enderecos_grv(inv)
+    sem_contabil = svc.sem_contabilidade(inv)
 
     def _locais_txt(por_local: dict) -> str:
         return "; ".join(f"{local} ({round(q, 6):g})" for local, q in
@@ -781,12 +801,14 @@ def api_exportar():
                "2ª contagem", "2ª por", "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença",
                "Adicionado no físico", "Recontagens", "Observação",
                "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
-               "Diferença (R$)"])
+               "Diferença (R$)", "Contabilidade"])
     for i in itens:
         dif = (i.qtde_final - i.qtde_sistema) if i.qtde_final is not None else None
         qtde = contado.get(i.id)
         dif_contado = round(qtde - i.qtde_sistema, 6) if qtde is not None else None
         custo = custos.get((i.codigo_interno or "").upper())
+        # Desconsiderado da contabilidade: sem R$, pra nao entrar em soma.
+        valor = custo if i.id not in sem_contabil else None
         cad = por_codigo.get((i.codigo_interno or "").upper()) or {}
         ws.append([i.codigo_interno, i.descricao, cad.get("familia") or "", cad.get("grupo_nome") or cad.get("grupo") or "",
                    i.unidade, i.lote or "", _locais_txt(locais_contados.get(i.id) or {}),
@@ -795,9 +817,10 @@ def api_exportar():
                    i.contagem2, i.contagem2_por, i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif,
                    "Sim" if i.adicionado_manual else "", i.recontagens,
                    f"{svc.TEXTO_CHAPARIA} - {chaparia[i.id]['locais']}" if i.id in chaparia else "", custo,
-                   round(i.qtde_sistema * custo, 2) if custo is not None else None,
-                   round(qtde * custo, 2) if custo is not None and qtde is not None else None,
-                   round(dif_contado * custo, 2) if custo is not None and dif_contado is not None else None])
+                   round(i.qtde_sistema * valor, 2) if valor is not None else None,
+                   round(qtde * valor, 2) if valor is not None and qtde is not None else None,
+                   round(dif_contado * valor, 2) if valor is not None and dif_contado is not None else None,
+                   "Desconsiderado" if i.id in sem_contabil else ""])
     ws = wb.create_sheet("Leituras por local")
     ws.append(["Código", "Descrição", "Lote", "Contagem", "Local", "Quantidade", "Lido por", "Lido em", "Recontagem"])
     for i in itens:

@@ -46,6 +46,7 @@ from ..models import InventarioGeralCancelamento as Cancelamento
 from ..models import InventarioGeralExclusao as Exclusao
 from ..models import InventarioGeralPausa as Pausa
 from ..models import InventarioGeralItemFora as ItemFora
+from ..models import InventarioGeralItemSemContabil as SemContabil
 from ..models import InventarioGeralRecusa as Recusa
 from ..models import InventarioGeralDistribuicao as Distribuicao
 from ..models import InventarioGeralDistribuicaoItem as DistItem
@@ -222,6 +223,33 @@ def voltar_para_contagem(inv: Inventario, ids, usuario: str) -> int:
     n = ItemFora.query.filter(ItemFora.inventario_id == inv.id, ItemFora.item_id.in_(linhas)).delete(synchronize_session=False)
     if not n:
         raise ValueError("Esses itens não estão fora da contagem.")
+    db.session.commit()
+    return n
+
+
+def sem_contabilidade(inv: Inventario) -> dict[int, SemContabil]:
+    return {m.item_id: m for m in SemContabil.query.filter_by(inventario_id=inv.id)}
+
+
+def desconsiderar_contabilidade(inv: Inventario, ids, usuario: str) -> int:
+    _exigir_aberto(inv)
+    ja = sem_contabilidade(inv)
+    novos = [i for i in _linhas_do_produto(inv, ids) if i.id not in ja]
+    if not novos:
+        raise ValueError("Esses itens já estão desconsiderados da contabilidade.")
+    agora = agora_br()
+    for i in novos:
+        db.session.add(SemContabil(inventario_id=inv.id, item_id=i.id, marcado_em=agora, marcado_por=usuario))
+    db.session.commit()
+    return len(novos)
+
+
+def considerar_contabilidade(inv: Inventario, ids, usuario: str) -> int:
+    _exigir_aberto(inv)
+    linhas = [i.id for i in _linhas_do_produto(inv, ids)]
+    n = SemContabil.query.filter(SemContabil.inventario_id == inv.id, SemContabil.item_id.in_(linhas)).delete(synchronize_session=False)
+    if not n:
+        raise ValueError("Esses itens não estão desconsiderados da contabilidade.")
     db.session.commit()
     return n
 
@@ -801,6 +829,7 @@ def resumo(inv: Inventario) -> dict:
                  .group_by(Leitura.rodada).all())
     contagem["lidas_2a"], contagem["lidas_3a"] = lidas.get(2, 0), lidas.get(3, 0)
     contagem["fora"] = db.session.query(db.func.count(ItemFora.id)).filter(ItemFora.inventario_id == inv.id).scalar() or 0
+    contagem["sem_contabil"] = db.session.query(db.func.count(SemContabil.id)).filter(SemContabil.inventario_id == inv.id).scalar() or 0
     return contagem
 
 
@@ -1065,7 +1094,10 @@ def encerrar(inv: Inventario, usuario: str) -> Resultado:
     if inv.status in FECHADOS:
         raise ValueError(f"Este inventário já está {inv.status.lower()}.")
     estoque = _custos_erp()
-    concluidas = [i for i in _itens_com_leituras(inv, so_escopo=True) if i.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)]
+    # Desconsiderado da contabilidade: ajustado no ERP, mas fora dos indicadores.
+    sem = sem_contabilidade(inv)
+    linhas = [i for i in _itens_com_leituras(inv, so_escopo=True) if i.id not in sem]
+    concluidas = [i for i in linhas if i.status in (Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)]
     custos, inicial, final, dif_abs, sem_custo = {}, 0.0, 0.0, 0.0, 0
     for item in concluidas:
         codigo = (item.codigo_interno or "").upper()
@@ -1082,7 +1114,7 @@ def encerrar(inv: Inventario, usuario: str) -> Resultado:
     resultado = Resultado(
         inventario_id=inv.id, encerrado_em=agora_br(), encerrado_por=usuario,
         enviado_ao_erp=inv.status == Inventario.STATUS_ENVIADO,
-        linhas_total=len(_itens_com_leituras(inv, so_escopo=True)), linhas_contadas=len(concluidas), linhas_conferem=conferem,
+        linhas_total=len(linhas), linhas_contadas=len(concluidas), linhas_conferem=conferem,
         linhas_sem_custo=sem_custo, financeiro_inicial=round(inicial, 2), financeiro_final=round(final, 2),
         diferenca_absoluta=round(dif_abs, 2),
         acuracidade_itens=round(conferem / len(concluidas) * 100, 2) if concluidas else None,

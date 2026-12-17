@@ -5892,6 +5892,22 @@ class InventarioGeralItemFora(db.Model):
     fora_por = db.Column(db.String(100))
 
 
+class InventarioGeralItemSemContabil(db.Model):
+    """Linha desconsiderada da contabilidade (pedido 17/12/2026): segue na
+    contagem e no ajuste do ERP (o saldo e' zerado/acertado), mas sai de todo
+    indicador - acuracidade, financeiro, ranking dos conferentes - e dos R$ do
+    Excel. Marca so' deste inventario (a do Estoque e' outra). Sempre o produto
+    inteiro, como ItemFora. Voltar = apagar a linha."""
+
+    __tablename__ = "inventario_geral_item_sem_contabil"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_item.id"), nullable=False, unique=True)
+    marcado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    marcado_por = db.Column(db.String(100))
+
+
 class InventarioGeralConfig(db.Model):
     """Configuracao do inventario geral (chave/valor). Hoje so' a chave
     "preparacao": ligada, os PROXIMOS inventarios abrem como simulacao."""
