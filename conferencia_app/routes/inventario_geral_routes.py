@@ -117,6 +117,9 @@ def api_estado():
             except Exception:
                 cadastro = {}
             fora, chaparia, sem = svc.fora_da_contagem(inv), svc.chaparia(inv), svc.sem_contabilidade(inv)
+            # Chaparia recontada depois (ver Reapuracao) nao e' mais "sem 2a contagem".
+            for item_id in svc_local.reapuracoes(inv):
+                chaparia.pop(item_id, None)
             resposta.update(itens=[_item_gestao(i, cadastro, fora.get(i.id), chaparia.get(i.id), sem.get(i.id))
                                    for i in svc.itens_com_leituras(inv, com_fora=True)],
                             painel_envio=_painel_envio(inv), envios=envios)
@@ -788,45 +791,59 @@ def api_exportar():
                     por_local[l.local] = por_local.get(l.local, 0.0) + (l.quantidade or 0)
     enderecos_grv = svc.enderecos_grv(inv)
     sem_contabil = svc.sem_contabilidade(inv)
+    # Recontagem em andamento ja' aparece na 2a contagem (antes so' entrava
+    # ao encerrar a rodada) - pedido 17/12/2026.
+    if svc_local.por_local(inv):
+        reapurados = svc_local.reapuracoes(inv)
+        recontando = svc_local.lidos_depois(inv, {i.id: i for i in itens if i.status in svc_local.NAO_APURADOS})
+    else:
+        reapurados = {}
+        recontando = {i.id for i in itens if i.status == Item.STATUS_AGUARDA_3A and i.id in contado}
 
     def _locais_txt(por_local: dict) -> str:
         return "; ".join(f"{local} ({round(q, 6):g})" for local, q in
                          sorted(por_local.items(), key=lambda x: ciclico._ordem_endereco(x[0])))
 
+    def _onde(i: Item) -> dict:
+        # Reapurado: so' os locais da ultima contagem, a que vale.
+        por_local, r = locais_contados.get(i.id) or {}, reapurados.get(i.id)
+        return {l: q for l, q in por_local.items() if l in (r.locais or "").split(", ")} if r else por_local
+
+    def _observacao(i: Item) -> str:
+        partes = []
+        r = reapurados.get(i.id)
+        if r:
+            partes.append(f"Recontado depois de fechado: {round(r.anterior or 0, 6):g} -> {round(r.nova, 6):g} ({r.locais})")
+        elif i.id in chaparia:
+            partes.append(f"{svc.TEXTO_CHAPARIA} - {chaparia[i.id]['locais']}")
+        if i.id in sem_contabil:
+            partes.append("Desconsiderado da contabilidade")
+        if i.adicionado_manual:
+            partes.append("Adicionado no físico")
+        return " | ".join(partes)
+
+    # Enxuto (pedido 17/12/2026): uma linha por item, sem a aba de leituras.
     wb = Workbook()
     ws = wb.active
     ws.title = "Inventario geral"
     ws.append(["Código", "Descrição", "Família", "Grupo", "Unidade", "Lote", "Local contado", "Endereço no GRV",
-               "1ª (sistema)", "Contado", "Diferença contado x sistema",
-               "2ª contagem", "2ª por", "3ª contagem", "3ª por", "Status", "Qtde final", "Diferença",
-               "Adicionado no físico", "Recontagens", "Observação",
-               "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Valor sistema", "Valor contado",
-               "Diferença (R$)", "Contabilidade"])
+               "Sistema", "1ª contagem", "2ª contagem", "Qtde final", "Diferença", "Status",
+               "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Diferença (R$)",
+               "Observação"])
     for i in itens:
-        dif = (i.qtde_final - i.qtde_sistema) if i.qtde_final is not None else None
-        qtde = contado.get(i.id)
-        dif_contado = round(qtde - i.qtde_sistema, 6) if qtde is not None else None
+        base = i.qtde_final if i.qtde_final is not None else contado.get(i.id)
+        dif = round(base - i.qtde_sistema, 6) if base is not None else None
+        segunda = contado.get(i.id) if i.id in recontando else i.contagem3
         custo = custos.get((i.codigo_interno or "").upper())
         # Desconsiderado da contabilidade: sem R$, pra nao entrar em soma.
         valor = custo if i.id not in sem_contabil else None
         cad = por_codigo.get((i.codigo_interno or "").upper()) or {}
         ws.append([i.codigo_interno, i.descricao, cad.get("familia") or "", cad.get("grupo_nome") or cad.get("grupo") or "",
-                   i.unidade, i.lote or "", _locais_txt(locais_contados.get(i.id) or {}),
+                   i.unidade, i.lote or "", _locais_txt(_onde(i)),
                    "; ".join(enderecos_grv.get((i.codigo_interno or "").upper(), [])), i.qtde_sistema,
-                   round(qtde, 6) if qtde is not None else None, dif_contado,
-                   i.contagem2, i.contagem2_por, i.contagem3, i.contagem3_por, i.status, i.qtde_final, dif,
-                   "Sim" if i.adicionado_manual else "", i.recontagens,
-                   f"{svc.TEXTO_CHAPARIA} - {chaparia[i.id]['locais']}" if i.id in chaparia else "", custo,
-                   round(i.qtde_sistema * valor, 2) if valor is not None else None,
-                   round(qtde * valor, 2) if valor is not None and qtde is not None else None,
-                   round(dif_contado * valor, 2) if valor is not None and dif_contado is not None else None,
-                   "Desconsiderado" if i.id in sem_contabil else ""])
-    ws = wb.create_sheet("Leituras por local")
-    ws.append(["Código", "Descrição", "Lote", "Contagem", "Local", "Quantidade", "Lido por", "Lido em", "Recontagem"])
-    for i in itens:
-        for l in i.leituras:
-            ws.append([i.codigo_interno, i.descricao, i.lote or "", f"{l.rodada}ª", l.local, l.quantidade,
-                       l.lido_por, _dt(l.lido_em), l.recontagem])
+                   i.contagem2, round(segunda, 6) if segunda is not None else None, i.qtde_final, dif, i.status,
+                   custo, round(dif * valor, 2) if valor is not None and dif is not None else None,
+                   _observacao(i)])
     buf = BytesIO()
     wb.save(buf)
     buf.seek(0)

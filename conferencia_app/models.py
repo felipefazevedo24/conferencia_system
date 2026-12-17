@@ -5955,6 +5955,24 @@ class InventarioGeralChaparia(db.Model):
     fechado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
 
 
+class InventarioGeralReapuracao(db.Model):
+    """Linha ja' fechada (Confere/Divergencia) que foi contada de novo depois,
+    em local finalizado apos o fechamento: vale a ultima contagem (pedido
+    17/12/2026 - 19-01-00129 fechou com 12.400 em CH-BR-03 e depois contaram
+    12.700 em BR-03, o mesmo lugar com dois nomes). Guarda o antes e o
+    depois para a auditoria. Tabela a parte pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_reapuracao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("inventario_geral_item.id"), nullable=False, index=True)
+    anterior = db.Column(db.Float)
+    nova = db.Column(db.Float, nullable=False)
+    locais = db.Column(db.String(500))
+    feito_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class InventarioGeralModo(db.Model):
     """Modo de contagem escolhido na abertura (08/12/2026). Sem linha = por
     item, o de sempre (lista codigo + endereco). "local": o gestor distribui

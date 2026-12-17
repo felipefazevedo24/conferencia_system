@@ -36,6 +36,7 @@ from ..models import (
     InventarioGeralLocalTarefa as Tarefa,
     InventarioGeralLocalTarefaItem as TarefaItem,
     InventarioGeralModo as Modo,
+    InventarioGeralReapuracao as Reapuracao,
     InventarioGeralRetratoGrv as RetratoGrv,
 )
 from ..tempo import agora_br
@@ -322,6 +323,7 @@ def finalizar(tarefa: Tarefa, usuario: str) -> Tarefa:
         raise ValueError(f"O local {tarefa.local} não está em contagem.")
     tarefa.status, tarefa.finalizado_em = Tarefa.CONTADO, agora_br()
     db.session.commit()
+    reapurar_lidos_depois(tarefa_inventario(tarefa))
     return tarefa
 
 
@@ -888,6 +890,71 @@ def painel(inv: Inventario) -> dict:
         "grv_sem_distribuicao": sem_contagem[:500],
         "recontagem": previa_recontagem(inv),
     }
+
+
+def lidos_depois(inv: Inventario, itens: dict[int, Item]) -> dict[int, dict]:
+    """{item_id: {qtde, por, locais}} do que vale e veio de local finalizado
+    DEPOIS da ultima apuracao do item (contagem3_em, senao contagem2_em)."""
+    lista = tarefas(inv)
+    fim = {t.id: (t.local, t.finalizado_em) for t in lista}
+    valem, _ = _vigencia(lista)
+    codigo_de = _codigos(inv)
+    ids = list(valem)
+    resultado: dict[int, dict] = {}
+    for k in range(0, len(ids), 500):
+        rows = (db.session.query(LeituraTarefa.tarefa_id, Leitura.item_id, Leitura.quantidade, Leitura.lido_por)
+                .join(Leitura, Leitura.id == LeituraTarefa.leitura_id)
+                .filter(LeituraTarefa.tarefa_id.in_(ids[k:k + 500])))
+        for tarefa_id, item_id, qtde, por in rows:
+            item = itens.get(item_id)
+            apurado = item and (item.contagem3_em or item.contagem2_em)
+            local, finalizado = fim[tarefa_id]
+            if not apurado or not finalizado or finalizado <= apurado:
+                continue
+            so, menos = valem[tarefa_id]
+            c = codigo_de.get(item_id, "")
+            if (so is not None and c not in so) or c in menos:
+                continue
+            atual = resultado.setdefault(item_id, {"qtde": 0.0, "por": set(), "locais": set()})
+            atual["qtde"] += qtde or 0
+            atual["por"].add(por)
+            atual["locais"].add(local)
+    return resultado
+
+
+def reapurar_lidos_depois(inv: Inventario) -> int:
+    """Linha ja' fechada e contada de novo depois: vale a ULTIMA contagem, so'
+    o que foi lido depois do fechamento - nao soma com a anterior, porque o
+    caso real era o mesmo lugar com dois nomes (ver Reapuracao). A nova vai
+    na 3a e reapura: = sistema -> Confere; senao Divergencia com ela."""
+    fechados = {i.id: i for i in Item.query.filter(Item.inventario_id == inv.id,
+                                                  Item.status.in_((Item.STATUS_CONFERE, Item.STATUS_DIVERGENCIA)),
+                                                  *geral.filtro_escopo(inv))}
+    if not fechados:
+        return 0
+    agora, n = agora_br(), 0
+    for item_id, v in lidos_depois(inv, fechados).items():
+        item, nova = fechados[item_id], round(v["qtde"], 6)
+        anterior = item.contagem3 if item.contagem3 is not None else item.contagem2
+        if geral._igual(nova, anterior):
+            continue
+        item.contagem3 = nova
+        item.contagem3_por, item.contagem3_em = ", ".join(sorted(v["por"]))[:100] or None, agora
+        if geral._igual(nova, item.qtde_sistema):
+            item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+        else:
+            item.status, item.qtde_final = Item.STATUS_DIVERGENCIA, nova
+        db.session.add(Reapuracao(inventario_id=inv.id, item_id=item_id, anterior=anterior, nova=nova,
+                                  locais=", ".join(sorted(v["locais"], key=_ordem))[:500], feito_em=agora))
+        n += 1
+    if n:
+        db.session.commit()
+    return n
+
+
+def reapuracoes(inv: Inventario) -> dict[int, Reapuracao]:
+    """{item_id: a ultima reapuracao}."""
+    return {r.item_id: r for r in Reapuracao.query.filter_by(inventario_id=inv.id).order_by(Reapuracao.id)}
 
 
 def locais_contados(inv: Inventario) -> dict[int, dict[str, float]]:
