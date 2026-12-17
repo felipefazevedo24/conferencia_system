@@ -828,12 +828,14 @@ def api_exportar():
     ws.title = "Inventario geral"
     ws.append(["Código", "Descrição", "Família", "Grupo", "Unidade", "Lote", "Local contado", "Endereço no GRV",
                "Sistema", "1ª contagem", "2ª contagem", "Qtde final", "Diferença", "Status",
-               "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)", "Diferença (R$)",
-               "Observação"])
+               "Custo médio" if erp_ok or inv.resultado else "Custo médio (ERP não respondeu)",
+               "Valor sistema", "Valor contado", "Diferença (R$)", "Observação"])
     for i in itens:
         base = i.qtde_final if i.qtde_final is not None else contado.get(i.id)
         dif = round(base - i.qtde_sistema, 6) if base is not None else None
         segunda = contado.get(i.id) if i.id in recontando else i.contagem3
+        # Pendente ainda nao apurado: a 1a e' o que ja' foi contado (antes saia em branco).
+        primeira = i.contagem2 if i.contagem2 is not None or i.status != Item.STATUS_PENDENTE else contado.get(i.id)
         custo = custos.get((i.codigo_interno or "").upper())
         # Desconsiderado da contabilidade: sem R$, pra nao entrar em soma.
         valor = custo if i.id not in sem_contabil else None
@@ -841,8 +843,11 @@ def api_exportar():
         ws.append([i.codigo_interno, i.descricao, cad.get("familia") or "", cad.get("grupo_nome") or cad.get("grupo") or "",
                    i.unidade, i.lote or "", _locais_txt(_onde(i)),
                    "; ".join(enderecos_grv.get((i.codigo_interno or "").upper(), [])), i.qtde_sistema,
-                   i.contagem2, round(segunda, 6) if segunda is not None else None, i.qtde_final, dif, i.status,
-                   custo, round(dif * valor, 2) if valor is not None and dif is not None else None,
+                   round(primeira, 6) if primeira is not None else None, round(segunda, 6) if segunda is not None else None,
+                   i.qtde_final, dif, i.status, custo,
+                   round(i.qtde_sistema * valor, 2) if valor is not None else None,
+                   round(base * valor, 2) if valor is not None and base is not None else None,
+                   round(dif * valor, 2) if valor is not None and dif is not None else None,
                    _observacao(i)])
     buf = BytesIO()
     wb.save(buf)
