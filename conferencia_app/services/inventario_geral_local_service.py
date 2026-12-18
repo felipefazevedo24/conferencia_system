@@ -836,9 +836,11 @@ def sem_contagem_1a(inv: Inventario) -> list[dict]:
         for i in itens if geral._txt(i.codigo_interno).upper() in faltam])
 
 
-def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
+def encerrar_primeira(inv: Inventario, usuario: str, sem_enderecos: bool = False) -> dict:
     """Apura os itens pendentes com a soma dos locais contados. Local nao
-    contado nao entra: o que estava nele conta como nao encontrado."""
+    contado nao entra: o que estava nele conta como nao encontrado.
+    sem_enderecos: encerra mesmo com endereco do GRV sem contagem (decisao
+    da gestao 18/12/2026) - o item de la' vai com 0 para a recontagem."""
     _exigir_local(inv)
     abertas = _abertas(inv, primeira=True)
     if abertas:
@@ -847,7 +849,7 @@ def encerrar_primeira(inv: Inventario, usuario: str) -> dict:
                          f"{'…' if len(abertas) > 10 else ''}). Peça para finalizar ou cancele antes de encerrar.")
     if not any(t.status == Tarefa.CONTADO for t in tarefas(inv)):
         raise ValueError("Nenhum local foi contado ainda.")
-    faltam = sem_contagem_1a(inv)
+    faltam = [] if sem_enderecos else sem_contagem_1a(inv)
     if faltam:
         locais = sorted({l for f in faltam for l in f["enderecos"]}, key=_ordem)
         raise ValueError(f"{len(locais)} endereço(s) do GRV com saldo ainda não foram contados ({', '.join(locais[:10])}"
