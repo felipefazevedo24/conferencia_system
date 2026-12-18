@@ -15,6 +15,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Sem DATABASE_URL na frente: usa o do WSGI do site (o mesmo banco da tela).
+WSGI = "/var/www/sync_columbiamachine_com_br_wsgi.py"
+if not os.environ.get("DATABASE_URL") and os.path.exists(WSGI):
+    import re
+    for linha in open(WSGI, encoding="utf-8"):
+        achado = re.search(r"""DATABASE_URL['"]\]?\s*[,=]\s*['"]([^'"]+)['"]""", linha)
+        if achado and not linha.lstrip().startswith("#"):
+            os.environ["DATABASE_URL"] = achado.group(1)
+            break
+
 from conferencia_app import create_app
 from conferencia_app.extensions import db
 from conferencia_app.services import inventario_geral_local_service as svc
