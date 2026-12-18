@@ -1,12 +1,14 @@
 """Encerra a 1a contagem do inventario geral por local mesmo com endereco do
 GRV que ninguem contou (decisao da gestao 18/12/2026). O item que so' estava
-nesses enderecos vai com 0 e cai na recontagem (Aguardando 3a). Local ainda
-aberto continua impedindo: a contagem dele se perderia.
+nesses enderecos vai com 0 e cai na recontagem (Aguardando 3a). Local da 1a
+ainda aberto impede, a menos de --finalizar-abertos: finaliza com o que ja'
+foi lido nele (o que nao foi lido conta como nao encontrado).
 
 Sem --aplicar so' mostra. Uso:
 
     cd ~/conferencia_system && DATABASE_URL='...' python scripts/inventario_geral_encerrar_primeira.py
     cd ~/conferencia_system && DATABASE_URL='...' python scripts/inventario_geral_encerrar_primeira.py --aplicar
+    cd ~/conferencia_system && DATABASE_URL='...' python scripts/inventario_geral_encerrar_primeira.py --aplicar --finalizar-abertos
 """
 import os
 import sys
@@ -17,6 +19,7 @@ from conferencia_app import create_app
 from conferencia_app.extensions import db
 from conferencia_app.services import inventario_geral_local_service as svc
 from conferencia_app.services import inventario_geral_service as geral
+from conferencia_app.tempo import agora_br
 
 USUARIO = "GESTAO (encerrou sem os enderecos nao contados)"
 
@@ -29,15 +32,25 @@ with app.app_context():
         sys.exit("Nenhum inventario geral por local em andamento. Nada foi alterado.")
     faltam = svc.sem_contagem_1a(inv)
     enderecos = sorted({e for f in faltam for e in f["enderecos"]})
-    abertas = [t.local for t in svc.tarefas(inv) if t.status in svc.ABERTAS and t.passada == 1]
+    abertas = [t for t in svc.tarefas(inv) if t.status in svc.ABERTAS and t.passada == 1]
+    lidas = svc._leituras_por_tarefa([t.id for t in abertas])
     print(f"Inventario {geral.numero(inv)}")
     print(f"Enderecos do GRV sem contagem (seguem como nao encontrado): {len(enderecos)} - {', '.join(enderecos)}")
     print(f"Itens so' nesses enderecos: {len(faltam)}")
-    if abertas:
-        print(f"Locais da 1a ainda abertos (impedem): {', '.join(sorted(abertas))}")
+    for t in abertas:
+        print(f"Local da 1a aberto: {t.local} - {t.conferente} ({t.status}), {len(lidas.get(t.id, []))} leitura(s)")
+    finalizar = "--finalizar-abertos" in sys.argv
+    if abertas and not finalizar:
+        print("Locais abertos impedem. Para finalizar com o que ja' foi lido: --finalizar-abertos")
     if "--aplicar" not in sys.argv:
         print("Nada foi alterado. Rode de novo com --aplicar.")
         sys.exit(0)
+    if finalizar:
+        agora = agora_br()
+        for t in abertas:
+            t.status, t.finalizado_em = svc.Tarefa.CONTADO, agora
+            t.iniciado_em = t.iniciado_em or agora
+        db.session.commit()
     try:
         apurados = svc.encerrar_primeira(inv, USUARIO, sem_enderecos=True)
     except ValueError as exc:
