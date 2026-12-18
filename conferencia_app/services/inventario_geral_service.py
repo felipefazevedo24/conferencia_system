@@ -1095,6 +1095,91 @@ def aplicar_envio(inv: Inventario, usuario: str) -> dict:
     return {"aplicacoes": resultados, "concluido": tudo_ok}
 
 
+def _retorno_por_produto(resposta) -> dict[int, list[str]]:
+    """{cod_produto: [textos]} achados no retorno do CPS. O formato do erro
+    nao e' documentado: procura qualquer objeto com cod_produto no JSON."""
+    achados: dict[int, list[str]] = {}
+
+    def andar(no):
+        if isinstance(no, dict):
+            cod = no.get("cod_produto")
+            if cod is not None:
+                try:
+                    chave = int(cod)
+                except (TypeError, ValueError):
+                    chave = None
+                resto = {k: v for k, v in no.items() if k != "cod_produto"}
+                if chave is not None and resto:
+                    achados.setdefault(chave, []).append(json.dumps(resto, ensure_ascii=False)[:2000])
+            for v in no.values():
+                andar(v)
+        elif isinstance(no, list):
+            for v in no:
+                andar(v)
+    andar(resposta)
+    return achados
+
+
+def excel_simulacao(inv: Inventario) -> bytes:
+    """Excel da ultima rodada de envio (pedido 18/12/2026): lotes, produto a
+    produto com o retorno do ERP, o que ficou fora e o retorno bruto."""
+    from io import BytesIO
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    def ler(texto):
+        try:
+            return json.loads(texto) if texto else None
+        except ValueError:
+            return texto
+    lotes = envios_da_rodada(inv)
+    retrato = {p.cod_produto: p for p in Produto.query.filter_by(inventario_id=inv.id)}
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Lotes"
+    ws.append(["Lote", "Produtos", "Simulação", "HTTP", "Aplicação", "Retorno da simulação"])
+    ws2 = wb.create_sheet("Produtos")
+    ws2.append(["Lote", "Simulação do lote", "Cód. produto", "Código", "Descrição", "Un", "Saldo na abertura",
+                "Qtde inventariada", "Diferença", "Versão", "Lotes", "Retorno do ERP para o produto"])
+    ws4 = wb.create_sheet("Retorno bruto")
+    ws4.append(["Lote", "Tipo", "HTTP", "Status", "Retorno"])
+    for referencia, lote in lotes.items():
+        sim = lote["simulacao"]
+        apl = lote["aplicacoes"][-1] if lote["aplicacoes"] else None
+        payload = ler(sim.payload) if sim else {}
+        payload = payload if isinstance(payload, dict) else {}
+        resposta = ler(sim.resposta) if sim else None
+        por_produto = _retorno_por_produto(resposta)
+        texto = resposta if isinstance(resposta, str) else json.dumps(resposta, ensure_ascii=False)
+        ws.append([referencia, len(payload.get("itens") or []), sim.status if sim else "", sim.http_status if sim else None,
+                   apl.status if apl else "", (texto or "")[:1000]])
+        for it in payload.get("itens") or []:
+            p = retrato.get(it.get("cod_produto"))
+            esperado, contado = it.get("estoque_esperado"), it.get("qtde_inventariada")
+            ws2.append([referencia, sim.status if sim else "", it.get("cod_produto"), p.codigo_interno if p else "",
+                        p.descricao if p else "", p.unidade if p else "", esperado, contado,
+                        round(contado - esperado, 6) if contado is not None and esperado is not None else None,
+                        it.get("versao"), "; ".join(f"{l.get('nome')} ({l.get('qtde')})" for l in it.get("lotes") or []),
+                        " | ".join(por_produto.get(it.get("cod_produto"), []))[:32000]])
+        for e in [sim] + lote["aplicacoes"]:
+            if e:
+                bruto = e.resposta or ""
+                # Celula do Excel aceita ~32 mil caracteres: retorno grande vai em pedacos.
+                for k in range(0, max(len(bruto), 1), 30000):
+                    ws4.append([referencia, e.tipo, e.http_status, e.status, bruto[k:k + 30000]])
+    ws3 = wb.create_sheet("Fora do envio")
+    ws3.append(["Cód. produto", "Código", "Descrição", "Motivo"])
+    for r in Recusa.query.filter_by(inventario_id=inv.id).order_by(Recusa.codigo_interno):
+        ws3.append([r.cod_produto, r.codigo_interno, r.descricao, r.motivo])
+    for planilha in wb.worksheets:
+        for c in planilha[1]:
+            c.font = Font(bold=True)
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 # ── Encerramento e indicadores ─────────────────────────────────────────
 def _custos_erp() -> dict:
     try:

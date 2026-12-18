@@ -1357,6 +1357,7 @@
             <div class="ig-toolbar" style="margin:0;">
                 ${inv.status === "Finalizado" ? `<button class="eui-btn eui-btn--primary" id="ig-btn-simular" ${podeSimular ? "" : "disabled"}><i class="fas fa-vial"></i> ${!pe.rodada ? "Simular envio" : parcial ? "Simular de novo (só o que falta gravar)" : "Simular de novo"}</button>
                 <button class="eui-btn eui-btn--danger" id="ig-btn-aplicar" ${podeAplicar && estado.gravacao_configurada && !inv.preparacao ? "" : `disabled title="${inv.preparacao ? "Preparação não grava no ERP" : !estado.gravacao_configurada ? "Chave de gravação não configurada no servidor" : "Simule e confira antes de aplicar"}"`}><i class="fas fa-cloud-arrow-up"></i> ${algumAplicado ? `Aplicar pendentes (${pendentes})` : "Aplicar no ERP"}</button>` : ""}
+                ${pe.rodada ? `<a class="eui-btn eui-btn--ghost" href="/api/inventario-geral/envio/exportar?id=${inv.id}"><i class="fas fa-file-excel"></i> Excel da simulação</a>` : ""}
             </div>
             ${!pe.rodada ? "" : `
             <div class="ig-chips">

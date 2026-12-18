@@ -740,6 +740,19 @@ def api_historico():
     return jsonify({"inventarios": linhas})
 
 
+@inventario_geral_bp.route("/api/inventario-geral/envio/exportar", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_exportar_envio():
+    """Excel da ultima simulacao/aplicacao no ERP (pedido 18/12/2026)."""
+    inv = db.session.get(InventarioGeral, request.args.get("id", type=int)) if request.args.get("id") else svc.inventario_ativo()
+    if not inv:
+        return jsonify({"error": "Nenhum inventário geral em andamento."}), 400
+    if not svc.envios_da_rodada(inv):
+        return jsonify({"error": "Este inventário ainda não foi simulado no ERP."}), 400
+    return send_file(BytesIO(svc.excel_simulacao(inv)), as_attachment=True, download_name=f"simulacao_erp_{svc.numero(inv)}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @inventario_geral_bp.route("/api/inventario-geral/exportar", methods=["GET"])
 @permission_required(PERM_GESTAO)
 def api_exportar():
