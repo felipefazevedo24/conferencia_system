@@ -6011,6 +6011,23 @@ class InventarioGeralLeituraSubstituida(db.Model):
                                   backref=db.backref("substituiu", cascade="all, delete-orphan"))
 
 
+class InventarioGeralLocalAjuste(db.Model):
+    """Local criado fora do GRV so' para acertar a contagem de itens (pedido
+    18/12/2026): a gestao marca. Item lido num local de ajuste vale so' o
+    ajuste (o valor certo) - os outros locais dele saem da soma - e fecha
+    direto, sem 3a. Desmarcar volta ao que era: nenhuma leitura e' apagada.
+    Tabela a parte pra nao precisar de migration."""
+
+    __tablename__ = "inventario_geral_local_ajuste"
+    __table_args__ = (db.UniqueConstraint("inventario_id", "local", name="uq_inventario_geral_local_ajuste"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    inventario_id = db.Column(db.Integer, db.ForeignKey("inventario_geral.id"), nullable=False, index=True)
+    local = db.Column(db.String(80), nullable=False)
+    marcado_por = db.Column(db.String(100))
+    marcado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class InventarioGeralModo(db.Model):
     """Modo de contagem escolhido na abertura (08/12/2026). Sem linha = por
     item, o de sempre (lista codigo + endereco). "local": o gestor distribui

@@ -796,6 +796,22 @@
         </div>
     </div>
 
+    <div class="ig-modal" id="ig-modal-ajustes">
+        <div class="eui-card" style="width:min(1000px, 100%);">
+            <div class="eui-card__head" style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>Locais de ajuste</strong>
+                <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-ig-fechar><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="eui-card__body" style="display:grid;gap:10px;">
+                <p style="margin:0;font-size:12.5px;color:var(--eui-muted);">Locais contados fora do GRV (sem CH-* e BR-*). Item lido em local de ajuste vale só o ajuste e fecha direto.</p>
+                <div class="ig-scroll" style="max-height:60vh;"><table class="ig-table cartoes">
+                    <thead><tr><th style="width:70px;">Ajuste</th><th>Local</th><th>Conferente</th><th>Itens lidos</th></tr></thead>
+                    <tbody id="ig-ajustes-tbody"></tbody>
+                </table></div>
+            </div>
+        </div>
+    </div>
+
     <div class="ig-modal" id="ig-dialogo" style="z-index:11005;">
         <div class="eui-card" style="width:min(480px, 100%);">
             <div class="eui-card__head"><strong id="ig-dialogo-titulo"></strong></div>
@@ -1052,6 +1068,7 @@
                     + item("ig-btn-loc-primeira", "fa-lock", "Encerrar 1ª contagem dos locais");
                 if (r["Aguardando 3ª"] || r["Sem correspondência"]) menu += item("ig-btn-loc-distribuir", "fa-people-arrows", "Distribuir recontagem")
                     + item("ig-btn-loc-recontagem", "fa-lock", "Encerrar recontagem dos locais");
+                menu += item("ig-btn-loc-ajustes", "fa-sliders", "Locais de ajuste");
             } else {
                 if (r["Pendente"]) menu += item("ig-btn-encerrar-2", "fa-lock", "Encerrar 2ª contagem");
                 if (r["Aguardando 3ª"]) menu += item("ig-btn-encerrar-3", "fa-lock", "Encerrar 3ª contagem");
@@ -2025,6 +2042,28 @@
             await carregarLocais(); desenhar();
         } catch (e) { toast(e.message, "error"); }
     }
+    // Local criado fora do GRV so' para acertar item: a gestao marca (pedido 18/12/2026).
+    async function abrirAjustes() {
+        const d = await api("/api/inventario-geral/locais/ajustes");
+        $("ig-ajustes-tbody").innerHTML = d.locais.map((l) => `<tr>
+            <td><input type="checkbox" data-ajuste-local="${esc(l.local)}" ${l.ajuste ? "checked" : ""} aria-label="Ajuste ${esc(l.local)}"></td>
+            <td class="ig-cod">${esc(l.local)}${l.aberto ? ' <span class="ig-hint warn">em contagem</span>' : ""}</td>
+            <td>${esc(l.conferentes.join(", "))}</td>
+            <td style="font-size:12.5px;">${l.itens.map((i) => `${esc(i.codigo)}${i.lote ? ` <span class="ig-lote">${esc(i.lote)}</span>` : ""} <b>${num(i.quantidade)}</b> <span class="ig-hint">(sist. ${num(i.sistema)})</span>`).join("<br>") || '<span class="ig-hint">nada lido</span>'}</td></tr>`).join("")
+            || '<tr><td colspan="4" class="ig-vazio">Nenhum local contado fora do GRV.</td></tr>';
+        $("ig-modal-ajustes").classList.add("open");
+    }
+    $("ig-ajustes-tbody").addEventListener("change", async (e) => {
+        const cb = e.target.closest("[data-ajuste-local]");
+        if (!cb) return;
+        cb.disabled = true;
+        try {
+            const r = await api("/api/inventario-geral/locais/ajustes", { method: "POST", body: JSON.stringify({ local: cb.dataset.ajusteLocal, ajuste: cb.checked }) });
+            toast(r.message, "success");
+            carregar();
+        } catch (err) { cb.checked = !cb.checked; toast(err.message, "error"); }
+        cb.disabled = false;
+    });
     async function verLocal(local) {
         try {
             const d = await api(`/api/inventario-geral/locais/detalhe?local=${encodeURIComponent(local)}`);
@@ -2510,6 +2549,9 @@
                 await distribuirRecontagem();
             } else if (id === "ig-btn-loc-liberar") {
                 await liberarSegunda();
+            } else if (id === "ig-btn-loc-ajustes") {
+                await abrirAjustes();
+                return;
             } else if (id === "ig-btn-encerrar-inv") {
                 const inv = estado.inventario, r = estado.resumo || {};
                 const avisos = [];

@@ -251,6 +251,31 @@ def api_detalhe():
         return jsonify({"error": str(exc)}), 404
 
 
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/ajustes", methods=["GET"])
+@permission_required(PERM_GESTAO)
+def api_ajustes():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    return jsonify({"locais": svc.locais_para_ajuste(inv)})
+
+
+@inventario_geral_local_bp.route("/api/inventario-geral/locais/ajustes", methods=["POST"])
+@permission_required(PERM_GESTAO)
+def api_marcar_ajuste():
+    inv, erro = _inventario_local()
+    if erro:
+        return erro
+    payload = request.get_json(silent=True) or {}
+    ajuste = bool(payload.get("ajuste"))
+    try:
+        n = svc.marcar_ajuste(inv, payload.get("local"), ajuste, _usuario())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    acao = "marcado como ajuste" if ajuste else "desmarcado"
+    return jsonify({"message": f"Local {acao}. {n} item(ns) reapurado(s)." if n else f"Local {acao}."})
+
+
 @inventario_geral_local_bp.route("/api/inventario-geral/locais/previa", methods=["POST"])
 @permission_required(PERM_GESTAO)
 def api_previa():

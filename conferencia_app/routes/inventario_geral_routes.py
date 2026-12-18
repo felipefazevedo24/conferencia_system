@@ -791,6 +791,8 @@ def api_exportar():
                     por_local[l.local] = por_local.get(l.local, 0.0) + (l.quantidade or 0)
     enderecos_grv = svc.enderecos_grv(inv)
     sem_contabil = svc.sem_contabilidade(inv)
+    # Local que substitui outros (ajuste / barra BR-* x CH-BR-*): rastro no Excel.
+    regra = svc_local.regra_locais(inv) if svc_local.por_local(inv) else {}
     # Recontagem em andamento ja' aparece na 2a contagem (antes so' entrava
     # ao encerrar a rodada) - pedido 17/12/2026.
     if svc_local.por_local(inv):
@@ -816,6 +818,13 @@ def api_exportar():
             partes.append(f"Recontado depois de fechado: {round(r.anterior or 0, 6):g} -> {round(r.nova, 6):g} ({r.locais})")
         elif i.id in chaparia:
             partes.append(f"{svc.TEXTO_CHAPARIA} - {chaparia[i.id]['locais']}")
+        rl = regra.get(i.id)
+        if rl:
+            ordem = lambda ls: ", ".join(sorted(ls, key=ciclico._ordem_endereco))  # noqa: E731
+            if rl["motivo"] == "ajuste":
+                partes.append(f"Ajuste em {ordem(rl['vale'])}" + (f": substitui {ordem(rl['sai'])}" if rl["sai"] else ""))
+            else:
+                partes.append(f"Barra recontada em {ordem(rl['vale'])}: {ordem(rl['sai'])} fora da soma")
         if i.id in sem_contabil:
             partes.append("Desconsiderado da contabilidade")
         if i.adicionado_manual:

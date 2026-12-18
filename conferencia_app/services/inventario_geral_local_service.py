@@ -35,6 +35,7 @@ from ..models import (
     InventarioGeralLeituraOutroLocal as OutroLocal,
     InventarioGeralLeituraSubstituida as Substituida,
     InventarioGeralLeituraTarefa as LeituraTarefa,
+    InventarioGeralLocalAjuste as LocalAjuste,
     InventarioGeralLocalTarefa as Tarefa,
     InventarioGeralLocalTarefaItem as TarefaItem,
     InventarioGeralModo as Modo,
@@ -332,6 +333,7 @@ def finalizar(tarefa: Tarefa, usuario: str) -> Tarefa:
     tarefa.status, tarefa.finalizado_em = Tarefa.CONTADO, agora_br()
     db.session.commit()
     reapurar_lidos_depois(tarefa_inventario(tarefa))
+    fechar_ajustados(tarefa_inventario(tarefa))
     return tarefa
 
 
@@ -597,18 +599,164 @@ def _codigos(inv: Inventario) -> dict[int, str]:
     return {i: geral._txt(c).upper() for i, c in db.session.query(Item.id, Item.codigo_interno).filter(Item.inventario_id == inv.id)}
 
 
-def _leituras_que_valem(inv: Inventario, lista: list[Tarefa]) -> dict[int, list[tuple]]:
-    """{tarefa_id: [(item_id, quantidade, lido_por)]} so' do que vale (ver _vigencia)."""
+def _leituras_que_valem(inv: Inventario, lista: list[Tarefa], com_regra: bool = True) -> dict[int, list[tuple]]:
+    """{tarefa_id: [(item_id, quantidade, lido_por)]} so' do que vale (ver
+    _vigencia) e, com_regra, sem os locais que saem da soma (ver regra_locais)."""
     valem, _ = _vigencia(lista)
     por_tarefa = _leituras_por_tarefa(list(valem), sem_substituidas=True)
-    if not any(so is not None or menos for so, menos in valem.values()):
-        return por_tarefa
-    codigo_de = _codigos(inv)
+    if any(so is not None or menos for so, menos in valem.values()):
+        codigo_de = _codigos(inv)
 
-    def vale(regra, item_id):
-        c = codigo_de.get(item_id, "")
-        return (regra[0] is None or c in regra[0]) and c not in regra[1]
-    return {tid: [l for l in linhas if vale(valem[tid], l[0])] for tid, linhas in por_tarefa.items()}
+        def vale(regra, item_id):
+            c = codigo_de.get(item_id, "")
+            return (regra[0] is None or c in regra[0]) and c not in regra[1]
+        por_tarefa = {tid: [l for l in linhas if vale(valem[tid], l[0])] for tid, linhas in por_tarefa.items()}
+    if not com_regra:
+        return por_tarefa
+    local_de = {t.id: t.local for t in lista}
+    regra = _regra_locais(inv, por_tarefa, local_de)
+    if not regra:
+        return por_tarefa
+    return {tid: [l for l in linhas if local_de[tid] not in regra.get(l[0], {}).get("sai", ())]
+            for tid, linhas in por_tarefa.items()}
+
+
+# ── Locais que substituem outros (pedido 18/12/2026) ─────────────────────
+# Barras: a 1a contagem foi em CH-BR-*, o auditor pediu recontar tudo e a
+# recontagem foi nos enderecos BR-* - o mesmo material com outro nome.
+PREFIXO_BARRA, PREFIXO_BARRA_CHAPARIA = "BR-", "CH-BR-"
+# Local de ajuste so' pode ser criado fora do GRV, e chaparia/barra nao e' ajuste.
+PREFIXOS_NAO_AJUSTE = ("CH-", "BR-")
+
+
+def locais_ajuste(inv: Inventario) -> set[str]:
+    return {l for (l,) in db.session.query(LocalAjuste.local).filter(LocalAjuste.inventario_id == inv.id)}
+
+
+def _regra_locais(inv: Inventario, por_tarefa: dict[int, list[tuple]], local_de: dict[int, str]) -> dict[int, dict]:
+    """{item_id: {motivo, vale, sai}} dos itens em que um local substitui os
+    outros. Ajuste: lido em local de ajuste, vale so' o ajuste (o valor certo;
+    dois ajustes somam). Barra: lida em algum BR-*, o CH-BR-* sai da soma -
+    sem BR-* nenhum, o CH-BR-* continua valendo. Calculado, nada se apaga."""
+    ajustes = locais_ajuste(inv)
+    locais: dict[int, set[str]] = {}
+    for tarefa_id, linhas in por_tarefa.items():
+        for item_id, *_ in linhas:
+            locais.setdefault(item_id, set()).add(local_de[tarefa_id])
+    regra = {}
+    for item_id, ls in locais.items():
+        if ls & ajustes:
+            regra[item_id] = {"motivo": "ajuste", "vale": ls & ajustes, "sai": ls - ajustes}
+        elif any(l.startswith(PREFIXO_BARRA) for l in ls):
+            sai = {l for l in ls if l.startswith(PREFIXO_BARRA_CHAPARIA)}
+            if sai:
+                regra[item_id] = {"motivo": "barra", "vale": ls - sai, "sai": sai}
+    return regra
+
+
+def regra_locais(inv: Inventario) -> dict[int, dict]:
+    lista = tarefas(inv)
+    return _regra_locais(inv, _leituras_que_valem(inv, lista, com_regra=False), {t.id: t.local for t in lista})
+
+
+def locais_para_ajuste(inv: Inventario) -> list[dict]:
+    """Locais contados fora do GRV (menos CH-* e BR-*), com o que cada um
+    leu, para a gestao marcar quais foram criados so' para ajustar."""
+    lista = [t for t in tarefas(inv) if t.status != Tarefa.CANCELADO]
+    grv, marcados = set(locais_do_grv(inv)), locais_ajuste(inv)
+    candidatos = {t.local for t in lista if t.local not in grv and not t.local.startswith(PREFIXOS_NAO_AJUSTE)} | marcados
+    local_de = {t.id: t.local for t in lista}
+    lidos: dict[str, dict[int, float]] = {}
+    for tarefa_id, linhas in _leituras_que_valem(inv, lista, com_regra=False).items():
+        if local_de.get(tarefa_id) in candidatos:
+            por_item = lidos.setdefault(local_de[tarefa_id], {})
+            for item_id, qtde, _ in linhas:
+                por_item[item_id] = por_item.get(item_id, 0.0) + (qtde or 0)
+    ids = {i for por_item in lidos.values() for i in por_item}
+    itens = {i.id: i for i in Item.query.filter(Item.id.in_(list(ids) or [0]))}
+    resultado = []
+    for local in sorted(candidatos, key=_ordem):
+        do_local = [t for t in lista if t.local == local]
+        resultado.append({
+            "local": local, "ajuste": local in marcados,
+            "conferentes": sorted({t.conferente for t in do_local}),
+            "aberto": any(t.status in ABERTAS for t in do_local),
+            "itens": sorted(({"codigo": itens[i].codigo_interno, "descricao": itens[i].descricao, "lote": itens[i].lote,
+                              "unidade": itens[i].unidade, "quantidade": round(q, 6), "sistema": itens[i].qtde_sistema}
+                             for i, q in lidos.get(local, {}).items()), key=lambda x: (x["codigo"] or "", x["lote"] or "")),
+        })
+    return resultado
+
+
+def marcar_ajuste(inv: Inventario, local, ajuste: bool, usuario: str) -> int:
+    """Marca/desmarca o local como de ajuste e reapura os itens dele.
+    Devolve quantos itens mudaram."""
+    geral._exigir_aberto(inv)
+    local = _local(local)
+    candidatos = {l["local"] for l in locais_para_ajuste(inv)}
+    if local not in candidatos:
+        raise ValueError(f"O local {local} não pode ser de ajuste: só local contado fora do GRV (menos CH-* e BR-*).")
+    marca = LocalAjuste.query.filter_by(inventario_id=inv.id, local=local).first()
+    antes = {i for i, r in regra_locais(inv).items() if r["motivo"] == "ajuste" and local in r["vale"]}
+    if ajuste and not marca:
+        db.session.add(LocalAjuste(inventario_id=inv.id, local=local, marcado_por=usuario[:100], marcado_em=agora_br()))
+    elif not ajuste and marca:
+        db.session.delete(marca)
+    db.session.flush()
+    n = fechar_ajustados(inv, commit=False)
+    if not ajuste:
+        n += _reabrir_sem_ajuste(inv, antes)
+    db.session.commit()
+    return n
+
+
+def fechar_ajustados(inv: Inventario, commit: bool = True) -> int:
+    """Item com ajuste fecha direto, sem 3a: = sistema -> Confere; senao
+    Divergencia com o ajuste. Vale tambem para o que ja' estava fechado com a
+    soma antiga."""
+    if not locais_ajuste(inv):
+        return 0
+    ids = [i for i, r in regra_locais(inv).items() if r["motivo"] == "ajuste"]
+    if not ids:
+        return 0
+    total, agora, n = vigentes(inv), agora_br(), 0
+    for k in range(0, len(ids), 500):
+        for item in Item.query.filter(Item.id.in_(ids[k:k + 500]), *geral.filtro_escopo(inv)):
+            v = total.get(item.id, {"qtde": 0.0, "por": set()})
+            nova = round(v["qtde"], 6)
+            if geral._igual(nova, item.qtde_sistema):
+                status, final = Item.STATUS_CONFERE, item.qtde_sistema
+            else:
+                status, final = Item.STATUS_DIVERGENCIA, nova
+            if item.status == status and geral._igual(item.qtde_final, final):
+                continue
+            por = ", ".join(sorted(v["por"]))[:100] or None
+            if item.contagem2 is None:
+                item.contagem2, item.contagem2_por, item.contagem2_em = nova, por, agora
+            else:
+                item.contagem3, item.contagem3_por, item.contagem3_em = nova, por, agora
+            item.status, item.qtde_final = status, final
+            n += 1
+    if n and commit:
+        db.session.commit()
+    return n
+
+
+def _reabrir_sem_ajuste(inv: Inventario, ids: set[int]) -> int:
+    """Local desmarcado: o item que fechou pelo ajuste e nao tem mais ajuste
+    volta para a soma dos locais - bateu, Confere; senao Aguardando 3a."""
+    if not ids:
+        return 0
+    ainda = {i for i, r in regra_locais(inv).items() if r["motivo"] == "ajuste"}
+    total, n = vigentes(inv), 0
+    for item in Item.query.filter(Item.id.in_([i for i in ids if i not in ainda] or [0])):
+        nova = round(total.get(item.id, {}).get("qtde", 0.0), 6)
+        if geral._igual(nova, item.qtde_sistema):
+            item.status, item.qtde_final = Item.STATUS_CONFERE, item.qtde_sistema
+        else:
+            item.status, item.qtde_final = Item.STATUS_AGUARDA_3A, None
+        n += 1
+    return n
 
 
 def _leituras_por_tarefa(ids: list[int], sem_substituidas: bool = False) -> dict[int, list[tuple]]:
@@ -991,7 +1139,11 @@ def reapurar_lidos_depois(inv: Inventario) -> int:
     if not fechados:
         return 0
     agora, n, total = agora_br(), 0, None
+    # Item com ajuste: vale o ajuste, nao a ultima contagem (ver fechar_ajustados).
+    ajustados = {i for i, r in regra_locais(inv).items() if r["motivo"] == "ajuste"}
     for item_id, v in lidos_depois(inv, fechados).items():
+        if item_id in ajustados:
+            continue
         item, nova = fechados[item_id], round(v["qtde"], 6)
         if v["somar"]:
             # O operador disse que era material a mais: soma com o que ja' valia.
