@@ -789,6 +789,16 @@ def api_exportar():
                 if l.rodada == rodada:
                     por_local = locais_contados.setdefault(i.id, {})
                     por_local[l.local] = por_local.get(l.local, 0.0) + (l.quantidade or 0)
+    # Pendente lido em local ainda nao finalizado ja' sai como contado (pode
+    # mudar ate' fechar o local) - pedido 17/12/2026.
+    em_aberto = {}
+    if svc_local.por_local(inv):
+        pendentes = {i.id for i in itens if i.status == Item.STATUS_PENDENTE and i.qtde_final is None}
+        for item_id, por_local in svc_local.em_contagem(inv).items():
+            if item_id in pendentes:
+                em_aberto[item_id] = set(por_local)
+                contado[item_id] = contado.get(item_id, 0.0) + sum(por_local.values())
+                locais_contados[item_id] = {**locais_contados.get(item_id, {}), **por_local}
     enderecos_grv = svc.enderecos_grv(inv)
     sem_contabil = svc.sem_contabilidade(inv)
     # Local que substitui outros (ajuste / barra BR-* x CH-BR-*): rastro no Excel.
@@ -802,8 +812,8 @@ def api_exportar():
         reapurados = {}
         recontando = {i.id for i in itens if i.status == Item.STATUS_AGUARDA_3A and i.id in contado}
 
-    def _locais_txt(por_local: dict) -> str:
-        return "; ".join(f"{local} ({round(q, 6):g})" for local, q in
+    def _locais_txt(por_local: dict, abertos=()) -> str:
+        return "; ".join(f"{local} ({round(q, 6):g}{', em contagem' if local in abertos else ''})" for local, q in
                          sorted(por_local.items(), key=lambda x: ciclico._ordem_endereco(x[0])))
 
     def _onde(i: Item) -> dict:
@@ -850,7 +860,7 @@ def api_exportar():
         valor = custo if i.id not in sem_contabil else None
         cad = por_codigo.get((i.codigo_interno or "").upper()) or {}
         ws.append([i.codigo_interno, i.descricao, cad.get("familia") or "", cad.get("grupo_nome") or cad.get("grupo") or "",
-                   i.unidade, i.lote or "", _locais_txt(_onde(i)),
+                   i.unidade, i.lote or "", _locais_txt(_onde(i), em_aberto.get(i.id, ())),
                    "; ".join(enderecos_grv.get((i.codigo_interno or "").upper(), [])), i.qtde_sistema,
                    round(primeira, 6) if primeira is not None else None, round(segunda, 6) if segunda is not None else None,
                    i.qtde_final, dif, i.status, custo,
