@@ -1859,90 +1859,6 @@ class WMSUnidadeLogistica(db.Model):
     fechado_em = db.Column(db.DateTime)
 
 
-class WMSIntegracaoEvento(db.Model):
-    """Fila de integração WMS para eventos vindos do ERP/fiscal."""
-    id = db.Column(db.Integer, primary_key=True)
-    idempotency_key = db.Column(db.String(120), unique=True, nullable=False, index=True)
-    tipo_evento = db.Column(db.String(40), nullable=False, index=True)  # NotaLancada|Reconciliacao
-    referencia = db.Column(db.String(80), nullable=False, index=True)  # numero_nota ou chave externa
-    origem = db.Column(db.String(30), nullable=False, default="ERP")
-    payload_json = db.Column(db.Text)
-    status = db.Column(db.String(20), nullable=False, default="Pendente", index=True)  # Pendente|Processando|Sucesso|Falha|DeadLetter
-    tentativas = db.Column(db.Integer, nullable=False, default=0)
-    proxima_tentativa_em = db.Column(db.DateTime)
-    ultima_erro = db.Column(db.String(500))
-    processado_em = db.Column(db.DateTime)
-    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
-
-
-class WMSInventreeVinculo(db.Model):
-    """Mapa entre entidades locais do WMS e registros remotos do InvenTree."""
-    id = db.Column(db.Integer, primary_key=True)
-    entidade_tipo = db.Column(db.String(40), nullable=False, index=True)  # sku|item_wms|localizacao|deposito
-    entidade_chave = db.Column(db.String(120), nullable=False, index=True)
-    inventree_tipo = db.Column(db.String(40), nullable=False, index=True)  # part|stock_item|location
-    inventree_id = db.Column(db.Integer, nullable=False, index=True)
-    inventree_codigo = db.Column(db.String(120), index=True)
-    inventree_path = db.Column(db.String(300))
-    metadata_json = db.Column(db.Text)
-    sincronizado_em = db.Column(db.DateTime, default=agora_br, nullable=False, onupdate=agora_br)
-    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
-    __table_args__ = (db.UniqueConstraint("entidade_tipo", "entidade_chave", name="_wms_inventree_vinculo_uc"),)
-
-
-class WMSSkuMestre(db.Model):
-    """Cadastro mestre para governança de SKU entre ERP e WMS."""
-    id = db.Column(db.Integer, primary_key=True)
-    codigo_item = db.Column(db.String(50), nullable=False, unique=True, index=True)
-    codigo_erp = db.Column(db.String(50), index=True)
-    unidade = db.Column(db.String(20), default="UN")
-    fator_conversao = db.Column(db.Float, nullable=False, default=1.0)
-    curva_abc = db.Column(db.String(1), default="C")  # A|B|C
-    politica_validade = db.Column(db.String(10), default="FIFO")  # FIFO|FEFO
-    estoque_minimo = db.Column(db.Float, default=0.0)
-    estoque_maximo = db.Column(db.Float, default=0.0)
-    endereco_preferencial = db.Column(db.String(80))
-    ativo = db.Column(db.Boolean, nullable=False, default=True)
-    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False, onupdate=agora_br)
-
-
-class WMSParametroOperacional(db.Model):
-    """Parâmetros operacionais para políticas logísticas do WMS."""
-    id = db.Column(db.Integer, primary_key=True)
-    chave = db.Column(db.String(80), unique=True, nullable=False, index=True)
-    valor = db.Column(db.String(200), nullable=False)
-    descricao = db.Column(db.String(300))
-    atualizado_por = db.Column(db.String(100))
-    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False, onupdate=agora_br)
-
-
-class WMSReconciliacaoDivergencia(db.Model):
-    """Divergências entre fonte ERP (fiscal) e WMS por NF/SKU."""
-    id = db.Column(db.Integer, primary_key=True)
-    numero_nota = db.Column(db.String(20), nullable=False, index=True)
-    codigo_item = db.Column(db.String(50), nullable=False, index=True)
-    qtd_erp = db.Column(db.Float, nullable=False, default=0.0)
-    qtd_wms = db.Column(db.Float, nullable=False, default=0.0)
-    diferenca = db.Column(db.Float, nullable=False, default=0.0)
-    status = db.Column(db.String(20), nullable=False, default="Aberta", index=True)  # Aberta|Tratando|Resolvida
-    origem = db.Column(db.String(30), nullable=False, default="Recon")
-    observacao = db.Column(db.String(400))
-    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
-    resolvido_em = db.Column(db.DateTime)
-
-
-class WMSAlertaOperacional(db.Model):
-    """Alertas operacionais para gestão diária do armazém."""
-    id = db.Column(db.Integer, primary_key=True)
-    tipo = db.Column(db.String(40), nullable=False, index=True)  # PendenciaAntiga|Ruptura|Capacidade
-    severidade = db.Column(db.String(10), nullable=False, default="MEDIA")  # BAIXA|MEDIA|ALTA
-    referencia = db.Column(db.String(100), index=True)
-    descricao = db.Column(db.String(400), nullable=False)
-    status = db.Column(db.String(20), nullable=False, default="Aberto", index=True)  # Aberto|Resolvido
-    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
-    resolvido_em = db.Column(db.DateTime)
-
-
 class WMSTarefaOperacional(db.Model):
     """Tarefa guiada para coletor WMS (enderecamento, movimentacao, inventario, separacao)."""
     __tablename__ = "wms_tarefa_operacional"
@@ -2984,26 +2900,6 @@ class IntralogPickingSeparacao(db.Model):
 
     criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
     atualizado_em = db.Column(db.DateTime, default=agora_br, onupdate=agora_br)
-
-
-class WMSPedidoSeparacao(db.Model):
-    """Pedido/tarefa simples de separacao para expedir ou abastecer processo."""
-    __tablename__ = "wms_pedido_separacao"
-
-    id = db.Column(db.Integer, primary_key=True)
-    referencia = db.Column(db.String(80), nullable=False, index=True)
-    status = db.Column(db.String(20), nullable=False, default="Aberto", index=True)  # Aberto|Separando|Separado|Cancelado
-    codigo_item = db.Column(db.String(50), nullable=False, index=True)
-    qtd_solicitada = db.Column(db.Float, nullable=False, default=0.0)
-    qtd_separada = db.Column(db.Float, nullable=False, default=0.0)
-    localizacao_id = db.Column(db.Integer, db.ForeignKey("localizacao_armazem.id"), index=True)
-    tarefa_id = db.Column(db.Integer, db.ForeignKey("wms_tarefa_operacional.id"), index=True)
-    criado_por = db.Column(db.String(100))
-    separado_por = db.Column(db.String(100))
-    observacao = db.Column(db.String(400))
-    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
-    separado_em = db.Column(db.DateTime)
-
 
 
 class ConsertoEstoque(db.Model):

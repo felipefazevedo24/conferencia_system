@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "config_base.html" %}
+{% set cfg_secao = 'avisos' %}
 {% block title %}Avisos de Atualizações - Columbia Sync{% endblock %}
 {% block shell_title %}Avisos de atualizações{% endblock %}
 {% block shell_subtitle %}Comunicados exibidos no login dos usuários.{% endblock %}
 
-{% block extra_head %}
+{% block config_head %}
 <style>
 .updates-admin{max-width:1240px;margin:0 auto;padding:24px}
 .updates-admin-header{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:22px}
@@ -35,7 +36,7 @@
 </style>
 {% endblock %}
 
-{% block content %}
+{% block config_content %}
 <div class="updates-admin">
     <div class="updates-admin-header">
         <div class="updates-admin-title">

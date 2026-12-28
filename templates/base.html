@@ -277,7 +277,7 @@
                 {# Uniao de TODAS as permissoes dos subgrupos abaixo - esquecer uma esconde o grupo inteiro de quem so tem ela. #}
                 {% if can_access('PAGE_CONFERENCIA') or can_access('PAGE_FISCAL_LIBERADAS') or can_access('PAGE_QUALIDADE')
                     or can_access('PAGE_EXPEDICAO_CONFERENCIA') or can_access('PAGE_EXPEDICAO_CONF_CEGA') or can_access('PAGE_EXPEDICAO_ROMANEIO')
-                    or can_access('PAGE_WMS') or can_access('PAGE_ADMIN_WMS_ENDERECOS') or can_access('PAGE_ADMIN_WMS_GOVERNANCA') or can_access('PAGE_RECEBIMENTO_ENDERECAMENTO')
+                    or can_access('PAGE_RECEBIMENTO_ENDERECAMENTO')
                     or can_access('PAGE_LOGISTICA_AGENDAMENTO') or can_access('PAGE_LOGISTICA_SOLICITACAO') or can_access('PAGE_LOGISTICA_MOTORISTA')
                     or can_access('PAGE_LOGISTICA_VIAGEM')
                     or can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_INVENTARIO_VALIDACAO')
@@ -311,21 +311,6 @@
                                 {% if can_access('PAGE_EXPEDICAO_CONF_CEGA') %}<a href="/expedicao/conferencia-cega" class="list-group-item list-group-item-action"><i class="fas fa-boxes-packing"></i> Conferência de expedição</a>{% endif %}
                                 {% if can_access('PAGE_EXPEDICAO_CONFERENCIA') %}<a href="/expedicao/conferencia" class="list-group-item list-group-item-action"><i class="fas fa-truck-ramp-box"></i> Registro de expedição</a>{% endif %}
                                 {% if can_access('PAGE_EXPEDICAO_ROMANEIO') %}<a href="/expedicao/romaneio" class="list-group-item list-group-item-action"><i class="fas fa-receipt"></i> Romaneios</a>{% endif %}
-                            </div>
-                        </div>
-                        {% endif %}
-
-                        {% if can_access('PAGE_WMS') or can_access('PAGE_ADMIN_WMS_ENDERECOS') or can_access('PAGE_ADMIN_WMS_GOVERNANCA') %}
-                        <div class="submenu-subgroup" data-subgroup="wms">
-                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-warehouse submenu-icon"></i> WMS <i class="fas fa-chevron-down submenu-chevron"></i></button>
-                            <div class="submenu-items">
-                                {% if can_access('PAGE_WMS') %}
-                                <a href="/wms" class="list-group-item list-group-item-action"><i class="fas fa-warehouse"></i> Central WMS</a>
-                                <a href="/wms/enderecamento" class="list-group-item list-group-item-action"><i class="fas fa-location-dot"></i> Endereçamento</a>
-                                <a href="/wms/estoque" class="list-group-item list-group-item-action"><i class="fas fa-cubes"></i> Estoque Tempo Real</a>
-                                {% endif %}
-                                {% if can_access('PAGE_ADMIN_WMS_ENDERECOS') %}<a href="/admin/wms-enderecos" class="list-group-item list-group-item-action"><i class="fas fa-map-signs"></i> Cadastro de endereços</a>{% endif %}
-                                {% if can_access('PAGE_ADMIN_WMS_GOVERNANCA') %}<a href="/admin/wms-governanca" class="list-group-item list-group-item-action"><i class="fas fa-sliders-h"></i> Governança WMS</a>{% endif %}
                             </div>
                         </div>
                         {% endif %}
@@ -468,20 +453,18 @@
                 </div>
                 {% endif %}
 
-                {% if can_access('PAGE_ADMIN_CONFIGURACAO') or can_access('PAGE_ADMIN_ATUALIZACOES') or can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') or can_access('PAGE_ADMIN_USUARIOS') or can_access('PAGE_ADMIN_EMAILS_NFE') or can_access('PAGE_PLANEJAMENTO_TAREFAS') or pode_gerir_treinamentos %}
+                {% set pode_configuracao = can_access('PAGE_ADMIN_CONFIGURACAO') or can_access('PAGE_ADMIN_ATUALIZACOES') or can_access('PAGE_ADMIN_USUARIOS') or can_access('PAGE_ADMIN_EMAILS_NFE') or can_access('MANAGE_LOGISTICA_VIAGEM_CADASTROS') %}
+                {% if pode_configuracao or can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') or can_access('PAGE_PLANEJAMENTO_TAREFAS') or pode_gerir_treinamentos %}
                 <div class="menu-item">
                     <button class="list-group-item list-group-item-action menu-toggle" type="button" data-shell-target="menu-administracao" aria-expanded="false">
                         <span class="nav-group-title"><i class="fas fa-user-shield"></i><span>Administração</span></span>
                         <i class="fas fa-chevron-right nav-chevron"></i>
                     </button>
                     <div class="submenu-panel" id="menu-administracao">
-                        {% if can_access('PAGE_ADMIN_ATUALIZACOES') %}<a href="/admin/atualizacoes" class="list-group-item list-group-item-action"><i class="fas fa-bullhorn"></i> Avisos de atualizações</a>{% endif %}
                         {% if can_access('PAGE_ADMIN_ATUALIZACOES_CADASTRAIS') %}<a href="/admin/atualizacoes-cadastrais" class="list-group-item list-group-item-action"><i class="fas fa-address-card"></i> Atualizações cadastrais</a>{% endif %}
-                        {% if can_access('PAGE_ADMIN_USUARIOS') %}<a href="/admin/usuarios" class="list-group-item list-group-item-action"><i class="fas fa-users-cog"></i> Gestão de acessos</a>{% endif %}
                         {% if pode_gerir_treinamentos %}<a href="/bia/treinamentos" class="list-group-item list-group-item-action"><i class="fas fa-graduation-cap"></i> Treinamentos (trilhas da Bia)</a>{% endif %}
                         {% if can_access('PAGE_PLANEJAMENTO_TAREFAS') %}<a href="/planejamento" class="list-group-item list-group-item-action"><i class="fas fa-table-columns"></i> Planejamento de tarefas</a>{% endif %}
-                        {% if can_access('PAGE_ADMIN_EMAILS_NFE') %}<a href="/faturamento/emails-nfe" class="list-group-item list-group-item-action"><i class="fas fa-envelope-open-text"></i> E-mails de NF-e</a>{% endif %}
-                        {% if can_access('PAGE_ADMIN_CONFIGURACAO') %}<a href="/admin/configuracao" class="list-group-item list-group-item-action"><i class="fas fa-sliders"></i> Configuração</a>{% endif %}
+                        {% if pode_configuracao %}<a href="/admin/configuracao" class="list-group-item list-group-item-action" data-ativo-em="/admin/configuracao /admin/usuarios /admin/atualizacoes /faturamento/emails-nfe"><i class="fas fa-sliders"></i> Configuração</a>{% endif %}
                     </div>
                 </div>
                 {% endif %}
@@ -1064,7 +1047,11 @@ document.addEventListener("DOMContentLoaded", function () {
         const normalizedHref = href ? href.split("#")[0] : "";
         if (!href) return;
 
-        const isCurrent = href === currentPath || normalizedHref === currentPath;
+        // data-ativo-em: o item da Configuração fica marcado também nas
+        // telas que vivem dentro dela (usuários, e-mails de NF-e, avisos...).
+        const ativoEm = (link.dataset.ativoEm || "").split(" ").filter(Boolean);
+        const isCurrent = href === currentPath || normalizedHref === currentPath
+            || ativoEm.some((p) => currentPath === p || currentPath.startsWith(p + "/"));
         if (!isCurrent) return;
 
         link.classList.add("active");

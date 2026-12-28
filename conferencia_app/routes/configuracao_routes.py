@@ -1,21 +1,85 @@
-"""Administração > Configuração: cadastros que alimentam vários módulos
-(hoje, os departamentos). Regra em services/departamento_service.py."""
+"""Administração > Configuração: o lugar único dos parâmetros e cadastros
+que valem para vários usuários, fora das telas de operação.
+
+Cada seção usa a API e a permissão do próprio módulo; aqui ficam só a lista
+de seções (que monta o menu lateral de todas elas, inclusive das telas que
+moram em outros blueprints, como usuários e e-mails de NF-e), as páginas das
+seções pequenas e os departamentos (regra em services/departamento_service.py)."""
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, abort, jsonify, render_template, request, session
 
-from ..auth import permission_required
+from ..auth import has_permission, is_admin_session, permission_required, permission_required_any
 from ..services import departamento_service as dep_svc
 
 configuracao_bp = Blueprint("configuracao", __name__)
 
 PERM = "PAGE_ADMIN_CONFIGURACAO"
+PERM_FROTA = "MANAGE_LOGISTICA_VIAGEM_CADASTROS"
+
+# (grupo, chave, url, ícone, título, descrição, quem vê)
+_SECOES = [
+    ("Geral", "usuarios", "/admin/usuarios", "fa-user-lock", "Usuários e acessos",
+     "Quem entra no Sync e o que cada um pode fazer.", lambda: has_permission("PAGE_ADMIN_USUARIOS")),
+    ("Geral", "departamentos", "/admin/configuracao/departamentos", "fa-building", "Departamentos",
+     "Usados nas viagens e no rateio do combustível.", lambda: has_permission(PERM)),
+    ("Geral", "avisos", "/admin/atualizacoes", "fa-bullhorn", "Avisos de atualização",
+     "Comunicado que aparece no login.", lambda: has_permission("PAGE_ADMIN_ATUALIZACOES")),
+    ("Logística", "frota", "/admin/configuracao/frota", "fa-truck", "Veículos e motoristas",
+     "Frota, motoristas e o app do motorista.", lambda: has_permission(PERM_FROTA)),
+    # A rota PUT dos parâmetros só aceita Admin: quem não pode salvar nem vê.
+    ("Logística", "estoque", "/admin/configuracao/estoque", "fa-boxes-stacked", "Planejamento do estoque",
+     "Mínimo, lote e nível de serviço de todos os itens.", lambda: has_permission(PERM) and is_admin_session()),
+    ("Faturamento", "emails_nfe", "/faturamento/emails-nfe", "fa-envelope-open-text", "E-mails de NF-e",
+     "Envio da nota ao cliente, automático e manual.", lambda: has_permission("PAGE_ADMIN_EMAILS_NFE")),
+]
+_PERMS_ALGUMA_SECAO = (PERM, PERM_FROTA, "PAGE_ADMIN_USUARIOS", "PAGE_ADMIN_ATUALIZACOES", "PAGE_ADMIN_EMAILS_NFE")
+
+
+def secoes_visiveis() -> list[dict]:
+    if "username" not in session:
+        return []
+    return [
+        {"grupo": g, "chave": k, "url": u, "icone": i, "titulo": t, "descricao": d}
+        for g, k, u, i, t, d, pode in _SECOES
+        if pode()
+    ]
+
+
+@configuracao_bp.app_context_processor
+def _injetar_secoes():
+    # Função, não lista: só é avaliada nas páginas que estendem config_base.
+    return {"config_secoes": secoes_visiveis}
+
+
+def _pagina(template: str, secao: str):
+    return render_template(template, user=session["username"], cfg_secao=secao)
 
 
 @configuracao_bp.route("/admin/configuracao")
-@permission_required(PERM)
+@permission_required_any(*_PERMS_ALGUMA_SECAO)
 def configuracao_page():
-    return render_template("admin_configuracao.html", user=session["username"])
+    return _pagina("config_inicio.html", "inicio")
+
+
+@configuracao_bp.route("/admin/configuracao/departamentos")
+@permission_required(PERM)
+def configuracao_departamentos():
+    return _pagina("config_departamentos.html", "departamentos")
+
+
+@configuracao_bp.route("/admin/configuracao/estoque")
+@permission_required(PERM)
+def configuracao_estoque():
+    if not is_admin_session():
+        abort(403)
+    return _pagina("config_estoque.html", "estoque")
+
+
+@configuracao_bp.route("/admin/configuracao/frota")
+@permission_required(PERM_FROTA)
+def configuracao_frota():
+    return _pagina("config_frota.html", "frota")
 
 
 @configuracao_bp.route("/api/admin/departamentos")

@@ -13,15 +13,46 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/ui_erp.css?v=20260407-ux1">
-    <link rel="stylesheet" href="/static/css/auth_ux.css?v=20260626-11">
+    <link rel="stylesheet" href="/static/css/login.css?v=20261228-1">
 </head>
-<body class="auth-page">
+<body class="lg-page">
     <a class="skip-link" href="#login-card">Ir para o login</a>
 
-    <main class="auth-page-shell">
-        <div class="auth-shell">
-            <section class="login-panel" aria-label="Acesso ao sistema">
+    <div class="lg-bg" aria-hidden="true">
+        <span class="lg-orb o1"></span>
+        <span class="lg-orb o2"></span>
+        <span class="lg-orb o3"></span>
+        <svg class="lg-flow" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+            <defs>
+                <linearGradient id="lgPulse" x1="0" x2="1">
+                    <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+                    <stop offset="0.6" stop-color="#7dd3fc"/>
+                    <stop offset="1" stop-color="#c4b5fd"/>
+                </linearGradient>
+            </defs>
+            <path class="rail" d="M-40 700 C 260 560, 420 820, 720 640 S 1180 420, 1500 520"/>
+            <path class="rail" d="M-40 520 C 220 420, 480 600, 760 460 S 1200 220, 1500 300"/>
+            <path class="rail" d="M-40 260 C 300 160, 520 360, 820 240 S 1220 80, 1500 140"/>
+            <path class="rail" d="M-40 860 C 340 760, 600 900, 900 780 S 1260 640, 1500 700"/>
+            <path class="pulse" d="M-40 700 C 260 560, 420 820, 720 640 S 1180 420, 1500 520"/>
+            <path class="pulse p2" d="M-40 520 C 220 420, 480 600, 760 460 S 1200 220, 1500 300"/>
+            <path class="pulse p3" d="M-40 260 C 300 160, 520 360, 820 240 S 1220 80, 1500 140"/>
+            <path class="pulse p4" d="M-40 860 C 340 760, 600 900, 900 780 S 1260 640, 1500 700"/>
+        </svg>
+    </div>
+
+    <main class="lg-shell">
+        <section class="lg-hero" aria-label="Columbia Sync">
+            <p class="lg-kicker">Columbia Machine Brasil</p>
+            <h2 class="lg-title">Sincronizamos seus processos e <em>elevamos seus resultados.</em></h2>
+            <p class="lg-sub">Recebimento, expedição, estoque, produção e compras num só lugar.</p>
+            <div class="lg-live" aria-live="polite">
+                <span class="lg-live-dot" aria-hidden="true"></span>
+                <span id="brand-pill-text" class="brand-pill-text">Operação 100% integrada</span>
+            </div>
+        </section>
+
+        <section class="lg-card-wrap" aria-label="Acesso ao sistema">
                 <div id="login-card" class="login-card">
                     <a href="/" class="login-brand" aria-label="Columbia Sync">
                         <img class="brand-logo-img" src="/static/columbia_sync_logo_v2.png?v=20260626-1" alt="Columbia Sync">
@@ -47,9 +78,9 @@
                         <div class="field">
                             <label for="user">
                                 <span>Usuário</span>
-                                <span class="field-note">Seu login interno</span>
                             </label>
                             <div class="input-shell">
+                                <i class="fas fa-user" aria-hidden="true"></i>
                                 <input type="text" id="user" name="user" autocomplete="username" placeholder="Digite seu usuário" style="text-transform:uppercase">
                             </div>
                             <div class="field-meta" id="user-meta"></div>
@@ -58,9 +89,9 @@
                         <div class="field">
                             <label for="pass">
                                 <span>Senha</span>
-                                <span class="field-note">Insira sua senha</span>
                             </label>
                             <div class="input-shell has-action">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
                                 <input type="password" id="pass" name="pass" autocomplete="current-password" placeholder="Digite sua senha">
                                 <button type="button" class="field-action" id="toggle-pass" aria-label="Mostrar senha">
                                     <span id="toggle-pass-icon">VER</span>
@@ -81,6 +112,7 @@
                             <span class="button-content">
                                 <span class="spinner" aria-hidden="true"></span>
                                 <span class="button-text">Entrar</span>
+                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
                             </span>
                         </button>
                     </form>
@@ -94,6 +126,7 @@
                                 <span class="field-note">Mínimo 8 caracteres, com maiúscula, minúscula, número e símbolo</span>
                             </label>
                             <div class="input-shell has-action">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
                                 <input type="password" id="reg-pass" name="new-password" autocomplete="new-password" placeholder="Escolha uma senha segura">
                                 <button type="button" class="field-action" id="toggle-reg-pass" aria-label="Mostrar senha">
                                     <span id="toggle-reg-pass-icon">VER</span>
@@ -108,6 +141,7 @@
                                 <span class="field-note">Repita a senha escolhida</span>
                             </label>
                             <div class="input-shell">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
                                 <input type="password" id="reg-pass-confirm" name="confirm-password" autocomplete="new-password" placeholder="Confirme a senha">
                             </div>
                             <div class="field-meta" id="reg-confirm-meta"></div>
@@ -126,40 +160,24 @@
                     </form>
 
                     <div class="footnote">
-                        <strong>Segurança:</strong> se você esqueceu sua senha, fale com um administrador do sistema.
+                        Esqueceu a senha? Fale com um administrador do sistema.
                     </div>
                 </div>
-            </section>
+        </section>
 
-            <section class="brand-panel" aria-label="Contexto visual do sistema">
-                <div class="brand-overlay">
-                    <div class="brand-message">
-                        <h2 class="brand-title">Sincronizamos seus processos e elevamos seus resultados.</h2>
-                        <div class="brand-pill" aria-live="polite">
-                            <i class="fas fa-check"></i>
-                            <span id="brand-pill-text" class="brand-pill-text">Operação 100% integrada</span>
-                        </div>
-                    </div>
-
-                    <a
-                        class="portfolio-card"
-                        href="https://dossie.columbiamachine.com.br/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Conhecer portfolio de produtos Columbia"
-                    >
-                        <div class="portfolio-card-logo-wrap" aria-hidden="true">
-                            <img src="/static/columbia_logo.png?v=20260626-1" alt="">
-                        </div>
-                        <div class="portfolio-card-copy">
-                            <span class="portfolio-card-kicker">Portfolio Columbia Machine</span>
-                            <strong>Conheça as linhas de equipamentos, automação e soluções para produção industrial.</strong>
-                        </div>
-                        <span class="portfolio-card-cta">Conhecer produtos <i class="fas fa-arrow-right"></i></span>
-                    </a>
-                </div>
-            </section>
-        </div>
+        <footer class="lg-foot">
+            <a
+                class="lg-portfolio"
+                href="https://dossie.columbiamachine.com.br/"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                <img src="/static/columbia_logo.png?v=20260626-1" alt="Columbia">
+                Conheça nossos produtos
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            <span>© 2027 Columbia Machine Brasil</span>
+        </footer>
     </main>
 
     <script>

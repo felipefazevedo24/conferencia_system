@@ -1,0 +1,26 @@
+{% extends "config_base.html" %}
+{% block title %}Configuração - Columbia Sync{% endblock %}
+
+{% block config_content %}
+<header class="cfg-cab">
+    <div>
+        <h1>Configuração</h1>
+        <p>Tudo o que vale para vários usuários fica aqui, fora das telas do dia a dia.</p>
+    </div>
+</header>
+
+{% set ns = namespace(grupo=None) %}
+{% for s in config_secoes() %}
+    {% if s.grupo != ns.grupo %}
+        {% if ns.grupo is not none %}</div>{% endif %}
+        {% set ns.grupo = s.grupo %}
+        <h2 class="cfg-cards-grupo">{{ s.grupo }}</h2>
+        <div class="cfg-cards">
+    {% endif %}
+    <a class="cfg-card" href="{{ s.url }}">
+        <span class="cfg-ico"><i class="fas {{ s.icone }}" aria-hidden="true"></i></span>
+        <span><strong>{{ s.titulo }}</strong><span class="cfg-card__desc">{{ s.descricao }}</span></span>
+    </a>
+    {% if loop.last %}</div>{% endif %}
+{% endfor %}
+{% endblock %}

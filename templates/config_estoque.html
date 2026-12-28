@@ -1,0 +1,117 @@
+{% extends "config_base.html" %}
+{% block title %}Planejamento do estoque - Configuração - Columbia Sync{% endblock %}
+
+{% block config_content %}
+<header class="cfg-cab">
+    <div>
+        <h1>Planejamento do estoque</h1>
+        <p>Valem para a sugestão de compra, o mínimo e o lote de todos os itens.</p>
+    </div>
+</header>
+
+<form class="cfg-painel" id="estForm" novalidate>
+    <div class="cfg-painel__corpo">
+        <div class="cfg-bloco">
+            <h2>Análise</h2>
+            <div class="cfg-grid">
+                <label class="cfg-campo">Janela de análise (meses fechados)<input class="eui-input" name="janela_meses" type="number" step="1" min="3" max="36"></label>
+                <label class="cfg-campo">Crescimento de vendas previsto (%)<input class="eui-input" name="crescimento_vendas_pct" type="number" step="1" min="-90" max="300"><small>Aumenta o consumo de todos os itens na mesma proporção.</small></label>
+                <label class="cfg-campo">Cobertura máxima do lote (meses)<input class="eui-input" name="cobertura_lote_meses" type="number" step="0.5" min="0.5" max="24"></label>
+                <label class="cfg-campo">Slow mover acima de (meses)<input class="eui-input" name="slow_mover_meses" type="number" step="0.5" min="1" max="60"><small>Inclui o parado (sem saída na janela).</small></label>
+            </div>
+        </div>
+
+        <div class="cfg-bloco">
+            <h2>Mínimo e lote</h2>
+            <div class="cfg-grid cfg-grid--3">
+                <label class="cfg-campo">Custo de emitir um pedido (R$)<input class="eui-input" name="custo_pedido" type="number" step="0.01" min="0.01"></label>
+                <label class="cfg-campo">Custo de manter estoque (% a.a.)<input class="eui-input" name="taxa_manutencao_pct" type="number" step="0.1" min="1" max="100"></label>
+                <label class="cfg-campo">Lead time padrão (dias)<input class="eui-input" name="lead_time_padrao_dias" type="number" step="1" min="1" max="365"><small>Só para item sem entrega na janela, nem do próprio item nem do último fornecedor.</small></label>
+                <label class="cfg-campo">Nível de serviço curva A (%)<input class="eui-input" name="nivel_servico_a_pct" type="number" step="0.1" min="50" max="99.9"></label>
+                <label class="cfg-campo">Nível de serviço curva B (%)<input class="eui-input" name="nivel_servico_b_pct" type="number" step="0.1" min="50" max="99.9"></label>
+                <label class="cfg-campo">Nível de serviço curva C (%)<input class="eui-input" name="nivel_servico_c_pct" type="number" step="0.1" min="50" max="99.9"></label>
+            </div>
+            <p class="cfg-nota">Máximo = mínimo + lote; acima do máximo é excedente. O lote é o econômico, limitado à cobertura máxima.</p>
+        </div>
+
+        <div class="cfg-bloco">
+            <h2>Ajustes por item</h2>
+            <div id="estAjustes" class="cfg-nota">Carregando…</div>
+        </div>
+        <p class="cfg-erro" id="estErro" role="alert"></p>
+    </div>
+    <div class="cfg-painel__rodape">
+        <span class="cfg-meta" id="estMeta"></span>
+        <button type="submit" class="eui-btn eui-btn--primary" id="estSalvar"><i class="fas fa-check" aria-hidden="true"></i> Salvar</button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    // API do próprio módulo de estoque; a rota PUT confere de novo que é Admin.
+    const URL_API = '/api/logistica/estoque/planejamento/parametros';
+    const form = document.getElementById('estForm');
+    const erro = document.getElementById('estErro');
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = (v, casas = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas });
+    const toast = window.cfgToast;
+    const campos = () => [...form.elements].filter((el) => el.name);
+
+    async function req(opts) {
+        const r = await fetch(URL_API, opts);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || d.msg || 'Não foi possível salvar.');
+        return d;
+    }
+
+    function meta(pr) {
+        document.getElementById('estMeta').textContent = pr.atualizado_por
+            ? `Alterado por ${pr.atualizado_por} em ${new Date(pr.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`
+            : 'Valores padrão, ainda não alterados. O custo do pedido é provisório.';
+    }
+
+    function ajustes(lista) {
+        const box = document.getElementById('estAjustes');
+        if (!(lista || []).length) { box.textContent = 'Nenhum. O ajuste de um item é feito no próprio item, na tela de Estoque.'; return; }
+        const sim = (v) => (v ? 'Sim' : '—');
+        box.innerHTML = `<p class="cfg-nota" style="margin-bottom:8px">Para mudar, abra o item na tela de Estoque.</p>
+            <div class="cfg-tabela-wrap"><table class="cfg-tabela"><thead><tr><th>Item</th><th class="num">Cobertura do lote</th><th class="num">Múltiplo</th><th>Não comprar</th><th>Fora da análise</th><th>Fora da contab.</th><th>Observação</th></tr></thead><tbody>
+            ${lista.map((a) => `<tr>
+                <td><b>${esc(a.codigo)}</b></td>
+                <td class="num">${a.cobertura_lote_meses != null ? `${num(a.cobertura_lote_meses)} meses` : 'geral'}</td>
+                <td class="num">${a.multiplo_compra != null ? num(a.multiplo_compra, 3) : '—'}</td>
+                <td>${sim(a.nao_comprar)}</td><td>${sim(a.fora_analise)}</td><td>${sim(a.desconsiderar_contabilidade)}</td>
+                <td>${esc(a.observacao || '')}</td></tr>`).join('')}
+            </tbody></table></div>`;
+    }
+
+    req()
+        .then((d) => {
+            const pr = d.parametros || {};
+            campos().forEach((el) => { el.value = pr[el.name] ?? ''; });
+            meta(pr);
+            ajustes(d.ajustes);
+        })
+        .catch((err) => { erro.textContent = err.message; });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const corpo = Object.fromEntries(campos().map((el) => [el.name, el.value]));
+        const btn = document.getElementById('estSalvar');
+        btn.disabled = true;
+        erro.textContent = '';
+        try {
+            const d = await req({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+            meta(d.parametros || {});
+            toast('Parâmetros salvos.', 'success');
+        } catch (err) {
+            erro.textContent = err.message;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+{% endblock %}

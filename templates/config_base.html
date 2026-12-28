@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{# Casco da Configuração: menu lateral das seções + conteúdo. Toda tela que
+   mora dentro da Configuração estende este arquivo, usa config_head no lugar
+   de extra_head e config_content no lugar de content, e define cfg_secao
+   (a chave da seção em routes/configuracao_routes.py) para marcar o menu. #}
+{% block shell_title %}Configuração{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/configuracao.css?v=20261228-1">
+{% block config_head %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+{% set secoes = config_secoes() %}
+<div class="cfg eui-scope">
+    <aside class="cfg-side" aria-label="Seções da configuração">
+        <a class="cfg-side__topo" href="/admin/configuracao">
+            <span class="cfg-ico"><i class="fas fa-sliders" aria-hidden="true"></i></span>
+            <span><strong>Configuração</strong><small>Parâmetros e cadastros do Sync</small></span>
+        </a>
+        {% if secoes|length > 5 %}
+        <label class="cfg-busca">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="cfg-busca" placeholder="Buscar configuração…" autocomplete="off" aria-label="Buscar configuração">
+        </label>
+        {% endif %}
+        <nav class="cfg-nav" id="cfg-nav">
+            {% set ns = namespace(grupo=None) %}
+            {% for s in secoes %}
+                {% if s.grupo != ns.grupo %}{% set ns.grupo = s.grupo %}<div class="cfg-nav__grupo">{{ s.grupo }}</div>{% endif %}
+                <a href="{{ s.url }}" data-busca="{{ (s.titulo ~ ' ' ~ s.descricao ~ ' ' ~ s.grupo)|lower }}"
+                   class="{{ 'is-ativo' if cfg_secao == s.chave else '' }}"{% if cfg_secao == s.chave %} aria-current="page"{% endif %}>
+                    <span class="cfg-ico"><i class="fas {{ s.icone }}" aria-hidden="true"></i></span>{{ s.titulo }}
+                </a>
+            {% endfor %}
+            <div class="cfg-nav__vazio" id="cfg-nav-vazio" hidden>Nada encontrado.</div>
+        </nav>
+    </aside>
+
+    <main class="cfg-main">
+        {% block config_content %}{% endblock %}
+    </main>
+</div>
+
+<script>
+// Aviso rápido das seções da Configuração (o base.html não tem um global).
+window.cfgToast = (msg, tipo = 'success') => {
+    const el = document.createElement('div');
+    el.className = `eui-toast eui-toast--${tipo === 'error' ? 'error' : 'success'}`;
+    el.setAttribute('role', 'status');
+    el.textContent = msg;
+    el.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:3000';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-show'));
+    setTimeout(() => { el.classList.remove('is-show'); setTimeout(() => el.remove(), 300); }, 3500);
+};
+
+(() => {
+    // Filtro do menu: esconde os itens que não batem e o título de grupo que ficou vazio.
+    const busca = document.getElementById('cfg-busca');
+    if (!busca) return;
+    const nav = document.getElementById('cfg-nav');
+    busca.addEventListener('input', () => {
+        const termo = busca.value.trim().toLowerCase();
+        let algum = false, grupo = null, grupoTem = false;
+        const fecharGrupo = () => { if (grupo) grupo.hidden = !grupoTem; };
+        [...nav.children].forEach((el) => {
+            if (el.classList.contains('cfg-nav__grupo')) { fecharGrupo(); grupo = el; grupoTem = false; return; }
+            if (el.tagName !== 'A') return;
+            const ok = !termo || el.dataset.busca.includes(termo);
+            el.hidden = !ok;
+            if (ok) { algum = true; grupoTem = true; }
+        });
+        fecharGrupo();
+        document.getElementById('cfg-nav-vazio').hidden = algum;
+    });
+})();
+</script>
+{% endblock %}

@@ -283,7 +283,7 @@ HOME_MODULES = [
         "id": "configuracao",
         "title": "Configuração",
         "subtitle": "Administração",
-        "description": "Cadastre os departamentos usados nas viagens e no rateio do combustível.",
+        "description": "Parâmetros e cadastros do sistema, num lugar só.",
         "href": "/admin/configuracao",
         "icon": "fa-sliders",
         "permission": "PAGE_ADMIN_CONFIGURACAO",

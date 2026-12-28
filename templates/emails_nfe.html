@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "config_base.html" %}
+{% set cfg_secao = 'emails_nfe' %}
 
 {% block title %}Faturamento - E-mails de NF-e{% endblock %}
 {% block shell_title %}Faturamento — E-mails de NF-e{% endblock %}
 
-{% block extra_head %}
+{% block config_head %}
 <style>
   .em-wrap { display: grid; gap: 18px; }
   .em-ambiente { font-size: 12px; padding: 6px 12px; }
@@ -104,7 +105,7 @@
 </style>
 {% endblock %}
 
-{% block content %}
+{% block config_content %}
 <div class="em-wrap eui-scope">
   <header class="eui-page-header">
     <div>

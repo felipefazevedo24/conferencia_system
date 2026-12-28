@@ -1,0 +1,575 @@
+/* Layout comum da Configuração (templates/config_base.html). As telas que
+   moram dentro dela continuam com o CSS delas; aqui só o casco e as seções
+   pequenas (departamentos, estoque, frota). */
+
+.cfg {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 2.4vw, 32px) 40px;
+}
+
+/* ---------- Menu lateral ---------- */
+
+.cfg-side {
+    position: sticky;
+    top: 16px;
+    display: grid;
+    gap: 14px;
+}
+
+.cfg-side__topo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 6px 2px;
+    color: var(--eui-text);
+    text-decoration: none;
+}
+
+.cfg-side__topo .cfg-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    font-size: 16px;
+    background: var(--eui-primary);
+    color: #fff;
+}
+
+.cfg-side__topo strong {
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.cfg-side__topo small {
+    display: block;
+    font-size: 12px;
+    color: var(--eui-muted);
+}
+
+.cfg-busca {
+    position: relative;
+}
+
+.cfg-busca i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--eui-muted);
+    pointer-events: none;
+}
+
+.eui-scope .cfg-busca input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px 0 34px;
+    border: 1px solid var(--eui-border);
+    border-radius: 10px;
+    background: var(--eui-surface);
+    color: var(--eui-text);
+    font-size: 13px;
+}
+
+.cfg-nav {
+    display: grid;
+    gap: 2px;
+    padding: 8px;
+    border: 1px solid var(--eui-border);
+    border-radius: 14px;
+    background: var(--eui-surface);
+    box-shadow: var(--eui-shadow-xs);
+}
+
+.cfg-nav__grupo {
+    margin: 12px 10px 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--eui-muted);
+}
+
+.cfg-nav__grupo:first-child {
+    margin-top: 4px;
+}
+
+.cfg-nav a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--eui-text-soft);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cfg-nav a:hover {
+    background: var(--eui-surface-3);
+    color: var(--eui-text);
+}
+
+.cfg-nav a.is-ativo {
+    background: var(--eui-primary-soft);
+    color: var(--eui-primary);
+}
+
+.cfg-nav a:focus-visible,
+.cfg-card:focus-visible {
+    outline: 2px solid var(--eui-primary);
+    outline-offset: 2px;
+}
+
+.cfg-nav__vazio {
+    padding: 10px;
+    font-size: 12.5px;
+    color: var(--eui-muted);
+}
+
+/* quadradinho do ícone, usado no menu, no topo e nos cards */
+.cfg-ico {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--eui-surface-3);
+    color: var(--eui-muted);
+    font-size: 13px;
+}
+
+.cfg-nav a.is-ativo .cfg-ico {
+    background: var(--eui-primary);
+    color: #fff;
+}
+
+.cfg-main {
+    min-width: 0;
+}
+
+/* As telas que vieram de fora (usuários, e-mails...) trazem padding e
+   largura máxima próprios; dentro do casco eles sobram. */
+.cfg-main > .eui-scope,
+.cfg-main > .em-wrap,
+.cfg-main > .updates-admin {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* ---------- Cabeçalho de seção ---------- */
+
+.cfg-cab {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.cfg-cab h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--eui-text);
+}
+
+.cfg-cab p {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--eui-muted);
+}
+
+/* ---------- Início: cards das seções ---------- */
+
+.cfg-cards-grupo {
+    margin: 26px 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--eui-text-soft);
+}
+
+.cfg-cards-grupo:first-of-type {
+    margin-top: 0;
+}
+
+.cfg-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+}
+
+.cfg-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--eui-border);
+    border-radius: 14px;
+    background: var(--eui-surface);
+    color: var(--eui-text);
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.cfg-card:hover {
+    border-color: var(--eui-primary);
+    box-shadow: 0 8px 20px -12px rgba(15, 98, 201, 0.45);
+    transform: translateY(-1px);
+    color: var(--eui-text);
+}
+
+.cfg-card .cfg-ico {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 16px;
+    background: var(--eui-primary-soft);
+    color: var(--eui-primary);
+}
+
+.cfg-card strong {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.cfg-card__desc {
+    display: block;
+    margin-top: 3px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--eui-muted);
+}
+
+/* ---------- Painel das seções pequenas ---------- */
+
+.cfg-painel {
+    border: 1px solid var(--eui-border);
+    border-radius: 14px;
+    background: var(--eui-surface);
+    box-shadow: var(--eui-shadow-xs);
+}
+
+.cfg-painel__corpo {
+    padding: 20px 22px;
+}
+
+.cfg-painel__rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--eui-border);
+    background: var(--eui-surface-2);
+    border-radius: 0 0 14px 14px;
+}
+
+.cfg-bloco {
+    display: grid;
+    gap: 12px;
+    padding: 20px 0;
+    border-top: 1px solid var(--eui-border);
+}
+
+.cfg-bloco:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.cfg-bloco:last-child {
+    padding-bottom: 0;
+}
+
+.cfg-bloco h2 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--eui-text);
+}
+
+.cfg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+.cfg-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* o label envolve o campo; sem align-content o grid estica o input até a
+   altura do vizinho que tem dica */
+.eui-scope .cfg-campo {
+    display: grid;
+    gap: 5px;
+    align-content: start;
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--eui-text-soft);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.cfg-campo small {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--eui-muted);
+}
+
+.cfg-nota {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--eui-muted);
+}
+
+.cfg-meta {
+    font-size: 12px;
+    color: var(--eui-muted);
+}
+
+.cfg-erro {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #b42318;
+}
+
+.cfg-erro:empty {
+    display: none;
+}
+
+/* ---------- Listas (departamentos, frota) ---------- */
+
+.cfg-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.cfg-add {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    min-width: 260px;
+}
+
+.cfg-add .eui-input {
+    flex: 1;
+}
+
+.cfg-lista {
+    display: grid;
+    gap: 8px;
+}
+
+.cfg-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border: 1px solid var(--eui-border);
+    border-radius: 11px;
+    background: var(--eui-surface);
+}
+
+.cfg-item.is-inativo {
+    background: var(--eui-surface-2);
+}
+
+.cfg-item.is-inativo .cfg-item__nome {
+    color: var(--eui-muted);
+}
+
+.cfg-item__info {
+    flex: 1;
+    min-width: 0;
+}
+
+.cfg-item__nome {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--eui-text);
+}
+
+.cfg-item__sub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--eui-muted);
+    overflow-wrap: anywhere;
+}
+
+.cfg-item__acoes {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.cfg-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--eui-surface-3);
+    color: var(--eui-muted);
+    font-size: 11px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+/* o ui_erp.css põe label em maiúsculas dentro do eui-scope */
+.eui-scope .cfg-switch,
+.eui-scope .cfg-main label.eui-btn {
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.cfg-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--eui-text-soft);
+    cursor: pointer;
+}
+
+.cfg-switch input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--eui-primary);
+    cursor: pointer;
+}
+
+.cfg-abas {
+    display: inline-flex;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid var(--eui-border);
+    border-radius: 11px;
+    background: var(--eui-surface-2);
+}
+
+.cfg-aba {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--eui-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cfg-aba.is-ativo {
+    background: var(--eui-surface);
+    color: var(--eui-primary);
+    box-shadow: var(--eui-shadow-xs);
+}
+
+.cfg-form {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 16px;
+    border: 1px solid var(--eui-primary);
+    border-radius: 12px;
+    background: var(--eui-surface-2);
+}
+
+.cfg-form__acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.cfg-tabela-wrap {
+    overflow: auto;
+    border: 1px solid var(--eui-border);
+    border-radius: 10px;
+}
+
+.cfg-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.cfg-tabela th {
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--eui-muted);
+    background: var(--eui-surface-2);
+    border-bottom: 1px solid var(--eui-border);
+    white-space: nowrap;
+}
+
+.cfg-tabela td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--eui-surface-3);
+}
+
+.cfg-tabela tr:last-child td {
+    border-bottom: 0;
+}
+
+.cfg-tabela .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ---------- Responsivo ---------- */
+
+@media (max-width: 960px) {
+    .cfg {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .cfg-side {
+        position: static;
+    }
+
+    .cfg-busca {
+        display: none;
+    }
+
+    .cfg-nav {
+        grid-auto-flow: column;
+        grid-auto-columns: max-content;
+        overflow-x: auto;
+    }
+
+    .cfg-nav__grupo {
+        display: none;
+    }
+
+    .cfg-grid,
+    .cfg-grid--3 {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,280 @@
+{% extends "config_base.html" %}
+{% block title %}Veículos e motoristas - Configuração - Columbia Sync{% endblock %}
+
+{% block config_head %}
+<style>
+.fr-cor { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px var(--eui-surface-3); }
+.fr-link { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 14px; padding: 16px; border: 1px solid var(--eui-border); border-radius: 12px; background: var(--eui-surface-2); }
+.fr-link img { width: 148px; height: 148px; border: 1px solid var(--eui-border); border-radius: 10px; background: #fff; }
+.fr-link__acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.fr-app { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fr-app strong { font-size: 14px; color: var(--eui-text); }
+@media (max-width: 640px) { .fr-link { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block config_content %}
+<header class="cfg-cab">
+    <div>
+        <h1>Veículos e motoristas</h1>
+        <p>A frota que aparece para alocar nas viagens e quem dirige.</p>
+    </div>
+</header>
+
+<section class="cfg-painel">
+    <div class="cfg-painel__corpo">
+        <div class="cfg-barra">
+            <div class="cfg-abas" role="tablist">
+                <button type="button" class="cfg-aba is-ativo" role="tab" aria-selected="true" data-aba="motoristas"><i class="fas fa-user" aria-hidden="true"></i> Motoristas</button>
+                <button type="button" class="cfg-aba" role="tab" aria-selected="false" data-aba="veiculos"><i class="fas fa-truck" aria-hidden="true"></i> Veículos</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:14px;">
+                <label class="cfg-switch"><input type="checkbox" id="fr-inativos"> Mostrar inativos</label>
+                <button type="button" class="eui-btn eui-btn--primary" id="fr-novo"><i class="fas fa-plus" aria-hidden="true"></i> Novo motorista</button>
+            </div>
+        </div>
+        <div id="fr-form"></div>
+        <div id="fr-link"></div>
+        <div class="cfg-lista" id="fr-lista" aria-live="polite"><div class="cfg-nota">Carregando…</div></div>
+    </div>
+    <div class="cfg-painel__rodape" id="fr-app" hidden></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    // Mesmas APIs que a Central de Viagens usava (permissão MANAGE_LOGISTICA_VIAGEM_CADASTROS;
+    // o servidor confere de novo).
+    const st = { aba: 'motoristas', veiculos: [], motoristas: [], cores: [] };
+    const COR = { blue: '#2563eb', gold: '#ca8a04', green: '#16a34a', red: '#dc2626', purple: '#7c3aed', orange: '#ea580c', teal: '#0d9488', gray: '#64748b' };
+    const COR_NOME = { blue: 'Azul', gold: 'Amarelo', green: 'Verde', red: 'Vermelho', purple: 'Roxo', orange: 'Laranja', teal: 'Turquesa', gray: 'Cinza' };
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const toast = window.cfgToast;
+    const $ = (id) => document.getElementById(id);
+    const dataHora = (v) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+
+    async function getJson(url, opts = {}) {
+        const r = await fetch(url, { credentials: 'same-origin', ...opts });
+        const d = await r.json().catch(() => ({}));
+        return { ok: r.ok, d };
+    }
+
+    // ---------- lista ----------
+    async function carregar() {
+        const { ok, d } = await getJson('/api/viagem/cadastros');
+        if (!ok) { $('fr-lista').innerHTML = `<div class="cfg-nota">${esc(d.msg || d.error || 'Falha ao carregar os cadastros.')}</div>`; return; }
+        st.veiculos = d.veiculos || [];
+        st.motoristas = d.motoristas || [];
+        st.cores = d.cores || [];
+        render();
+    }
+
+    function render() {
+        const inativos = $('fr-inativos').checked;
+        const acoesBase = (x) => `
+            <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-acao="editar" data-id="${x.id}"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>
+            <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-acao="ativo" data-id="${x.id}">${x.ativo ? 'Desativar' : 'Reativar'}</button>`;
+        const tag = (x) => (x.ativo ? '' : '<span class="cfg-tag">Inativo</span>');
+        let html;
+        if (st.aba === 'motoristas') {
+            const rows = st.motoristas.filter((m) => inativos || m.ativo);
+            html = rows.map((m) => `
+                <div class="cfg-item ${m.ativo ? '' : 'is-inativo'}">
+                    <span class="cfg-ico"><i class="fas fa-user" aria-hidden="true"></i></span>
+                    <div class="cfg-item__info">
+                        <div class="cfg-item__nome">${esc(m.nome)}${tag(m)}</div>
+                        <div class="cfg-item__sub">${esc(m.telefone || 'sem celular')}${m.cnh ? ' · CNH ' + esc(m.cnh) : ''}${m.usuario ? ' · usuário do Sync: ' + esc(m.usuario) : ''}</div>
+                    </div>
+                    <div class="cfg-item__acoes">
+                        ${m.ativo ? `<button type="button" class="eui-btn eui-btn--primary eui-btn--sm" data-acao="link" data-id="${m.id}"><i class="fas fa-mobile-screen" aria-hidden="true"></i> Link do app</button>` : ''}
+                        ${acoesBase(m)}
+                    </div>
+                </div>`).join('') || '<div class="cfg-nota">Nenhum motorista.</div>';
+        } else {
+            const rows = st.veiculos.filter((v) => inativos || v.ativo);
+            html = rows.map((v) => `
+                <div class="cfg-item ${v.ativo ? '' : 'is-inativo'}">
+                    <span class="fr-cor" style="background:${COR[v.cor] || '#94a3b8'}" title="${esc(COR_NOME[v.cor] || v.cor)}"></span>
+                    <div class="cfg-item__info">
+                        <div class="cfg-item__nome">${esc(v.nome)}${tag(v)}</div>
+                        <div class="cfg-item__sub">${v.placa ? 'Placa ' + esc(v.placa) : 'sem placa'} · viagem padrão de ${esc(v.duracao_padrao_min)} min</div>
+                    </div>
+                    <div class="cfg-item__acoes">${acoesBase(v)}</div>
+                </div>`).join('') || '<div class="cfg-nota">Nenhum veículo.</div>';
+        }
+        $('fr-lista').innerHTML = html;
+    }
+
+    function trocarAba(aba) {
+        st.aba = aba;
+        document.querySelectorAll('.cfg-aba').forEach((b) => {
+            const ativo = b.dataset.aba === aba;
+            b.classList.toggle('is-ativo', ativo);
+            b.setAttribute('aria-selected', ativo ? 'true' : 'false');
+        });
+        $('fr-novo').innerHTML = `<i class="fas fa-plus" aria-hidden="true"></i> ${aba === 'motoristas' ? 'Novo motorista' : 'Novo veículo'}`;
+        $('fr-form').innerHTML = '';
+        $('fr-link').innerHTML = '';
+        render();
+    }
+
+    // ---------- formulário ----------
+    function editar(id) {
+        $('fr-link').innerHTML = '';
+        const botoes = `<div class="cfg-form__acoes">
+            <button type="button" class="eui-btn eui-btn--ghost" data-acao="cancelar">Cancelar</button>
+            <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i> Salvar</button></div>`;
+        if (st.aba === 'motoristas') {
+            const m = st.motoristas.find((x) => x.id === id) || { ativo: true };
+            $('fr-form').innerHTML = `<form class="cfg-form" data-id="${id || ''}">
+                <strong>${id ? 'Editar motorista' : 'Novo motorista'}</strong>
+                <div class="cfg-grid">
+                    <label class="cfg-campo">Nome *<input name="nome" class="eui-input" maxlength="160" required value="${esc(m.nome)}"></label>
+                    <label class="cfg-campo">Celular (WhatsApp)<input name="telefone" class="eui-input" maxlength="40" inputmode="tel" placeholder="(11) 91234-5678" value="${esc(m.telefone)}"></label>
+                    <label class="cfg-campo">CNH<input name="cnh" class="eui-input" maxlength="40" value="${esc(m.cnh)}"></label>
+                    <label class="cfg-campo">Observações<input name="observacoes" class="eui-input" maxlength="500" value="${esc(m.observacoes)}"></label>
+                </div>
+                <p class="cfg-nota">Com o celular preenchido, o link do app já sai pronto para enviar no WhatsApp.</p>
+                ${botoes}</form>`;
+        } else {
+            const v = st.veiculos.find((x) => x.id === id) || { ativo: true, cor: 'blue', duracao_padrao_min: 120, janela_conflito_min: 30, ordem: 100 };
+            const cores = (st.cores.length ? st.cores : Object.keys(COR))
+                .map((c) => `<option value="${c}" ${c === v.cor ? 'selected' : ''}>${COR_NOME[c] || c}</option>`).join('');
+            $('fr-form').innerHTML = `<form class="cfg-form" data-id="${id || ''}">
+                <strong>${id ? 'Editar veículo' : 'Novo veículo'}</strong>
+                <div class="cfg-grid cfg-grid--3">
+                    <label class="cfg-campo">Nome *<input name="nome" class="eui-input" maxlength="60" required placeholder="Ex.: FIORINO" value="${esc(v.nome)}"></label>
+                    <label class="cfg-campo">Placa<input name="placa" class="eui-input" maxlength="8" placeholder="ABC1D23" value="${esc(v.placa)}"></label>
+                    <label class="cfg-campo">Cor no quadro<select name="cor" class="eui-select">${cores}</select></label>
+                    <label class="cfg-campo">Duração padrão da viagem (min)<input name="duracao_padrao_min" class="eui-input" type="number" min="15" value="${esc(v.duracao_padrao_min)}"></label>
+                    <label class="cfg-campo">Intervalo entre viagens (min)<input name="janela_conflito_min" class="eui-input" type="number" min="0" value="${esc(v.janela_conflito_min)}"><small>Mínimo entre duas viagens do mesmo veículo.</small></label>
+                    <label class="cfg-campo">Ordem na lista<input name="ordem" class="eui-input" type="number" min="0" value="${esc(v.ordem)}"></label>
+                </div>
+                ${botoes}</form>`;
+        }
+        $('fr-form').querySelector('input[name="nome"]').focus();
+    }
+
+    async function enviar(payload) {
+        const url = st.aba === 'motoristas' ? '/api/viagem/cadastros/motoristas' : '/api/viagem/cadastros/veiculos';
+        const { ok, d } = await getJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!ok || !d.sucesso) { toast(d.msg || d.error || 'Não foi possível salvar.', 'error'); return null; }
+        return d;
+    }
+
+    async function salvar(form) {
+        const id = form.dataset.id ? Number(form.dataset.id) : null;
+        const lista = st.aba === 'motoristas' ? st.motoristas : st.veiculos;
+        const atual = lista.find((x) => x.id === id);
+        const dados = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
+        if (!dados.nome) { form.querySelector('input[name="nome"]').focus(); toast('Informe o nome.', 'error'); return; }
+        const d = await enviar({ id, ...dados, ativo: atual ? atual.ativo : true });
+        if (!d) return;
+        toast(st.aba === 'motoristas' ? 'Motorista salvo.' : 'Veículo salvo.');
+        $('fr-form').innerHTML = '';
+        await carregar();
+        // Motorista novo: o próximo passo é mandar o link do app.
+        if (st.aba === 'motoristas' && !id && d.motorista) mostrarLink(d.motorista.id);
+    }
+
+    async function alternarAtivo(id) {
+        const lista = st.aba === 'motoristas' ? st.motoristas : st.veiculos;
+        const item = lista.find((x) => x.id === id);
+        if (!item) return;
+        const payload = st.aba === 'motoristas'
+            ? { id, nome: item.nome, telefone: item.telefone, cnh: item.cnh, observacoes: item.observacoes, ativo: !item.ativo }
+            : { id, nome: item.nome, placa: item.placa, cor: item.cor, duracao_padrao_min: item.duracao_padrao_min,
+                janela_conflito_min: item.janela_conflito_min, ordem: item.ordem, ativo: !item.ativo };
+        if (!(await enviar(payload))) return;
+        toast(item.ativo ? 'Desativado: não aparece mais para alocar. O histórico continua.' : 'Reativado.');
+        await carregar();
+    }
+
+    // ---------- link do app ----------
+    async function mostrarLink(id) {
+        $('fr-form').innerHTML = '';
+        const wrap = $('fr-link');
+        wrap.innerHTML = '<div class="cfg-nota" style="margin-bottom:14px">Gerando link…</div>';
+        const { ok, d } = await getJson(`/api/viagem/motorista/${Number(id)}/painel-link`);
+        if (!ok || !d.sucesso) { wrap.innerHTML = ''; toast(d.msg || 'Falha ao gerar o link do motorista.', 'error'); return; }
+        const whats = d.whatsapp
+            ? `<a class="eui-btn eui-btn--success eui-btn--sm" href="${esc(d.whatsapp)}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> Enviar no WhatsApp</a>`
+            : '<span class="cfg-nota">Cadastre o celular do motorista para enviar direto no WhatsApp.</span>';
+        wrap.innerHTML = `<div class="fr-link">
+            <img src="${esc(d.qr)}" alt="QR code do link do app" width="148" height="148">
+            <div style="display:grid; gap:8px; min-width:0;">
+                <strong>App do motorista: ${esc(d.motorista && d.motorista.nome)}</strong>
+                <p class="cfg-nota">O motorista abre o link no celular e toca em ⋮ → “Adicionar à tela inicial”, ou aponta a câmera para o QR code. O link é fixo: pode reenviar quando precisar.</p>
+                <input id="fr-link-url" class="eui-input" readonly value="${esc(d.url)}" aria-label="Link do app do motorista">
+                <div class="fr-link__acoes">
+                    <button type="button" class="eui-btn eui-btn--primary eui-btn--sm" data-acao="copiar"><i class="fas fa-copy" aria-hidden="true"></i> Copiar link</button>
+                    ${whats}
+                    <a class="eui-btn eui-btn--ghost eui-btn--sm" href="${esc(d.url)}" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir</a>
+                    <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-acao="fechar-link">Fechar</button>
+                </div>
+            </div></div>`;
+    }
+
+    async function copiarLink() {
+        const input = $('fr-link-url');
+        try { await navigator.clipboard.writeText(input.value); }
+        catch (_) { input.select(); document.execCommand('copy'); }
+        toast('Link copiado.');
+    }
+
+    // ---------- app do motorista (APK) ----------
+    async function carregarApp() {
+        const wrap = $('fr-app');
+        const { ok, d } = await getJson('/api/viagem/motorista-app');
+        if (!ok) { wrap.hidden = true; return; }
+        const v = d.versao;
+        const atual = v
+            ? `Versão publicada: <b>${esc(v.versao_nome)}</b> (build ${Number(v.versao_codigo)}) · ${(Number(v.tamanho) / 1048576).toFixed(1)} MB · ${esc(v.publicado_por || '-')} em ${dataHora(v.publicado_em)}`
+            : 'Nenhuma versão publicada ainda.';
+        wrap.hidden = false;
+        wrap.innerHTML = `<div class="fr-app" style="width:100%">
+            <div><strong><i class="fas fa-mobile-screen" aria-hidden="true"></i> App do motorista</strong><div class="cfg-meta" id="fr-app-estado">${atual}</div></div>
+            ${d.pode_publicar ? '<label class="eui-btn eui-btn--ghost" style="cursor:pointer;"><i class="fas fa-upload" aria-hidden="true"></i> Publicar APK novo<input type="file" accept=".apk" hidden id="fr-apk"></label>' : ''}
+        </div>`;
+        const apk = $('fr-apk');
+        if (apk) apk.addEventListener('change', () => publicarApp(apk));
+    }
+
+    async function publicarApp(input) {
+        const arquivo = input.files && input.files[0];
+        input.value = '';
+        if (!arquivo) return;
+        $('fr-app-estado').textContent = `Enviando ${(arquivo.size / 1048576).toFixed(1)} MB…`;
+        const fd = new FormData();
+        fd.append('apk', arquivo);
+        const { ok, d } = await getJson('/api/viagem/motorista-app', { method: 'POST', body: fd });
+        if (!ok || !d.sucesso) { toast(d.msg || 'Não foi possível publicar o APK.', 'error'); carregarApp(); return; }
+        toast(`Versão ${d.versao.versao_nome} publicada. Os celulares atualizam ao abrir o app.`);
+        carregarApp();
+    }
+
+    // ---------- eventos ----------
+    document.querySelectorAll('.cfg-aba').forEach((b) => b.addEventListener('click', () => trocarAba(b.dataset.aba)));
+    $('fr-inativos').addEventListener('change', render);
+    $('fr-novo').addEventListener('click', () => editar(null));
+    $('fr-form').addEventListener('submit', (e) => { e.preventDefault(); salvar(e.target); });
+    document.querySelector('.cfg-main').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-acao]');
+        if (!b) return;
+        const id = b.dataset.id ? Number(b.dataset.id) : null;
+        ({
+            editar: () => editar(id),
+            ativo: () => alternarAtivo(id),
+            link: () => mostrarLink(id),
+            cancelar: () => { $('fr-form').innerHTML = ''; },
+            copiar: copiarLink,
+            'fechar-link': () => { $('fr-link').innerHTML = ''; },
+        }[b.dataset.acao] || (() => {}))();
+    });
+
+    carregar();
+    carregarApp();
+})();
+</script>
+{% endblock %}

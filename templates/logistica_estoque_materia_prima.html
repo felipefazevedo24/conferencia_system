@@ -299,7 +299,6 @@
             <h1 class="eui-page-header__title"><i class="fas fa-boxes-stacked"></i> Estoque</h1>
             <p class="eui-page-header__sub" id="mp-metodo">Saldos do depósito 1 no GRV.</p>
         </div>
-        <button class="eui-btn eui-btn--ghost" id="mp-param-open" type="button" style="display:none;"><i class="fas fa-sliders"></i> Parâmetros do planejamento</button>
     </header>
 
     <nav class="mp-tabs" aria-label="Visão do estoque">
@@ -540,36 +539,6 @@
                 </table>
             </div>
         </div>
-    </form>
-</dialog>
-
-<dialog id="mp-param-dialog" class="mp-dialog mp-dialog--largo" aria-labelledby="mp-param-title">
-    <form method="dialog" id="mp-param-form">
-        <div class="mp-dialog__head"><span id="mp-param-title"><i class="fas fa-sliders"></i> Parâmetros do planejamento</span><button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" id="mp-param-close" aria-label="Fechar">&times;</button></div>
-        <div class="mp-dialog__body">
-            <p class="mp-dialog__secao">Análise</p>
-            <div class="mp-dialog__grid">
-                <div><label for="mp-p-janela">Janela de análise (meses fechados)</label><input class="eui-input" id="mp-p-janela" name="janela_meses" type="number" step="1" min="3" max="36"></div>
-                <div><label for="mp-p-cresc">Crescimento de vendas previsto (%)</label><input class="eui-input" id="mp-p-cresc" name="crescimento_vendas_pct" type="number" step="1" min="-90" max="300"></div>
-                <div><label for="mp-p-cob">Cobertura máxima do lote (meses)</label><input class="eui-input" id="mp-p-cob" name="cobertura_lote_meses" type="number" step="0.5" min="0.5" max="24"></div>
-                <div><label for="mp-p-slow">Slow mover acima de (meses)</label><input class="eui-input" id="mp-p-slow" name="slow_mover_meses" type="number" step="0.5" min="1" max="60"></div>
-            </div>
-            <p class="mp-dialog__secao">Mínimo e lote</p>
-            <div class="mp-dialog__grid">
-                <div><label for="mp-p-custo">Custo de emitir um pedido (R$)</label><input class="eui-input" id="mp-p-custo" name="custo_pedido" type="number" step="0.01" min="0.01"></div>
-                <div><label for="mp-p-taxa">Custo de manter estoque (% a.a.)</label><input class="eui-input" id="mp-p-taxa" name="taxa_manutencao_pct" type="number" step="0.1" min="1" max="100"></div>
-                <div><label for="mp-p-a">Nível de serviço curva A (%)</label><input class="eui-input" id="mp-p-a" name="nivel_servico_a_pct" type="number" step="0.1" min="50" max="99.9"></div>
-                <div><label for="mp-p-b">Nível de serviço curva B (%)</label><input class="eui-input" id="mp-p-b" name="nivel_servico_b_pct" type="number" step="0.1" min="50" max="99.9"></div>
-                <div><label for="mp-p-c">Nível de serviço curva C (%)</label><input class="eui-input" id="mp-p-c" name="nivel_servico_c_pct" type="number" step="0.1" min="50" max="99.9"></div>
-                <div><label for="mp-p-lt">Lead time padrão (dias)</label><input class="eui-input" id="mp-p-lt" name="lead_time_padrao_dias" type="number" step="1" min="1" max="365"></div>
-            </div>
-            <p class="mp-muted" style="margin:0;">Máximo = mínimo + lote. Acima do máximo é excedente. O lote é o econômico, limitado à cobertura máxima. Slow mover inclui o parado (sem saída na janela). O crescimento aumenta o consumo de todos os itens na mesma proporção. O lead time padrão só vale para item sem entrega na janela, nem do próprio item nem do último fornecedor.</p>
-            <p class="mp-dialog__secao">Ajustes por item</p>
-            <div id="mp-param-ajustes" class="mp-muted"></div>
-            <p class="mp-muted" id="mp-param-meta" style="margin:0;"></p>
-            <p class="mp-erro" id="mp-param-erro" role="alert" style="margin:0;"></p>
-        </div>
-        <div class="mp-dialog__foot"><button type="button" class="eui-btn eui-btn--ghost" id="mp-param-cancel">Cancelar</button><button type="submit" class="eui-btn eui-btn--primary" id="mp-param-save"><i class="fas fa-check"></i> Salvar</button></div>
     </form>
 </dialog>
 
@@ -1063,7 +1032,6 @@
         planejamentoAtivo = !!data.planejamento_ativo;
         parametros = data.parametros_planejamento || parametros;
         podeEditar = !!data.pode_editar_parametros;
-        $('mp-param-open').style.display = podeEditar ? '' : 'none';
         $('mp-plan-aviso').style.display = data.planejamento_indisponivel ? '' : 'none';
         const pr = parametros || {};
         const crescimento = Number(pr.crescimento_vendas_pct || 0);
@@ -1891,67 +1859,6 @@
     }
     document.querySelectorAll('.mp-view-btn[data-visao]').forEach((btn) => {
         btn.addEventListener('click', () => abrirVisao(btn.dataset.visao || 'painel'));
-    });
-
-    // Parâmetros do planejamento: o botão só aparece pra Admin e a rota confere de novo.
-    const CAMPOS_PARAM = {
-        'mp-p-custo': 'custo_pedido', 'mp-p-taxa': 'taxa_manutencao_pct', 'mp-p-a': 'nivel_servico_a_pct', 'mp-p-b': 'nivel_servico_b_pct',
-        'mp-p-c': 'nivel_servico_c_pct', 'mp-p-lt': 'lead_time_padrao_dias', 'mp-p-janela': 'janela_meses', 'mp-p-cresc': 'crescimento_vendas_pct',
-        'mp-p-cob': 'cobertura_lote_meses', 'mp-p-slow': 'slow_mover_meses',
-    };
-    function renderAjustesItens(ajustes) {
-        $('mp-param-ajustes').innerHTML = (ajustes || []).length
-            ? `<table class="mp-tab"><thead><tr><th>Item</th><th class="num">Cobertura do lote</th><th class="num">Múltiplo</th><th>Não comprar</th><th>Fora da análise</th><th>Desconsiderar da contab.</th><th>Observação</th></tr></thead><tbody>${ajustes.map((a) => `<tr>
-                <td><b>${esc(a.codigo)}</b></td>
-                <td class="num">${a.cobertura_lote_meses != null ? `${fmt(a.cobertura_lote_meses, 1)} meses` : 'geral'}</td>
-                <td class="num">${a.multiplo_compra != null ? fmt(a.multiplo_compra) : '—'}</td>
-                <td>${a.nao_comprar ? 'Sim' : '—'}</td>
-                <td>${a.fora_analise ? 'Sim' : '—'}</td>
-                <td>${a.desconsiderar_contabilidade ? 'Sim' : '—'}</td>
-                <td>${esc(a.observacao || '')}</td></tr>`).join('')}</tbody></table>`
-            : 'Nenhum. Para ajustar um item, abra o item na lista.';
-    }
-    async function abrirParametros() {
-        $('mp-param-erro').textContent = '';
-        try {
-            const resp = await fetch('/api/logistica/estoque/planejamento/parametros');
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || 'Falha ao carregar os parâmetros.');
-            parametros = data.parametros;
-            renderAjustesItens(data.ajustes);
-        } catch (err) {
-            $('mp-param-erro').textContent = err.message;
-        }
-        const pr = parametros || {};
-        Object.entries(CAMPOS_PARAM).forEach(([id, campo]) => { $(id).value = pr[campo] ?? ''; });
-        $('mp-param-meta').textContent = pr.atualizado_por
-            ? `Alterado por ${pr.atualizado_por} em ${new Date(pr.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`
-            : 'Valores padrão (ainda não alterados). O custo do pedido é provisório.';
-        $('mp-param-dialog').showModal();
-    }
-    $('mp-param-open').addEventListener('click', abrirParametros);
-    $('mp-param-close').addEventListener('click', () => $('mp-param-dialog').close());
-    $('mp-param-cancel').addEventListener('click', () => $('mp-param-dialog').close());
-    $('mp-param-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const corpo = {};
-        Object.entries(CAMPOS_PARAM).forEach(([id, campo]) => { corpo[campo] = $(id).value; });
-        $('mp-param-save').disabled = true;
-        $('mp-param-erro').textContent = '';
-        try {
-            const resp = await fetch('/api/logistica/estoque/planejamento/parametros', {
-                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) throw new Error(data.error || 'Não foi possível salvar.');
-            parametros = data.parametros;
-            $('mp-param-dialog').close();
-            if (visaoAtual === 'painel') carregarPainel(); else carregar();
-        } catch (err) {
-            $('mp-param-erro').textContent = err.message;
-        } finally {
-            $('mp-param-save').disabled = false;
-        }
     });
 
     // ------------------------------------------- valor em estoque informado

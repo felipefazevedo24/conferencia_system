@@ -1,8 +1,26 @@
 {% extends "base.html" %}
+{# Página de erro de tela. Sem `erro`, é o 403 de sempre (as rotas chamam
+   assim); o error_handlers.py passa 400/404/500 para não mostrar
+   "acesso não autorizado" quando o problema é outro. #}
+{% set codigo = erro|default(403) %}
+{% set textos = {
+    400: {"icone": "fa-circle-exclamation", "kicker": "requisição inválida", "titulo": "Não deu para abrir isso.",
+          "texto": "O pedido chegou incompleto ou com dados que o sistema não entende. Volte e tente de novo.",
+          "meta": "Erro: HTTP 400 - Bad Request", "aba": "Requisição inválida"},
+    403: {"icone": "fa-user-shield", "kicker": "permissão insuficiente", "titulo": "Acesso não autorizado.",
+          "texto": "", "meta": "Erro: HTTP 403 - Forbidden / Security Policy Restriction", "aba": "Acesso restrito"},
+    404: {"icone": "fa-compass", "kicker": "página não encontrada", "titulo": "Esta página não existe.",
+          "texto": "O endereço pode ter mudado ou estar digitado errado. Use o menu para chegar onde precisa.",
+          "meta": "Erro: HTTP 404 - Not Found", "aba": "Página não encontrada"},
+    500: {"icone": "fa-triangle-exclamation", "kicker": "erro no sistema", "titulo": "Algo deu errado.",
+          "texto": "Não foi possível abrir esta página agora. Tente de novo em instantes; se continuar, avise um administrador.",
+          "meta": "Erro: HTTP 500 - Internal Server Error", "aba": "Erro no sistema"},
+} %}
+{% set t = textos.get(codigo, textos[403]) %}
 
-{% block title %}Acesso Restrito | Columbia Sync{% endblock %}
-{% block shell_title %}Acesso restrito{% endblock %}
-{% block shell_subtitle %}Seu perfil não possui permissão para concluir esta ação neste momento.{% endblock %}
+{% block title %}{{ t.aba }} | Columbia Sync{% endblock %}
+{% block shell_title %}{{ t.aba }}{% endblock %}
+{% block shell_subtitle %}{% if codigo == 403 %}Seu perfil não possui permissão para concluir esta ação neste momento.{% endif %}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/auth_ux.css?v=20260407-1">
@@ -12,6 +30,11 @@
         max-width: 1120px;
         margin: 0 auto;
     }
+    /* 404 não é erro de quem está usando: ícone neutro em vez do vermelho */
+    .error-icon--neutro {
+        background: linear-gradient(135deg, rgba(15, 98, 201, 0.14), rgba(15, 98, 201, 0.06));
+        color: #0f62c9;
+    }
 </style>
 {% endblock %}
 
@@ -19,17 +42,21 @@
 <div class="access-denied-wrap">
     <section class="error-shell" data-page-hero>
         <div class="error-card">
-            <div class="error-icon">
-                <i class="fas fa-user-shield"></i>
+            <div class="error-icon{% if codigo == 404 %} error-icon--neutro{% endif %}">
+                <i class="fas {{ t.icone }}"></i>
             </div>
 
-            <span class="auth-kicker"><i class="fas fa-lock"></i> permissão insuficiente</span>
-            <h1 class="card-title">Acesso não autorizado.</h1>
+            <span class="auth-kicker"><i class="fas {{ 'fa-lock' if codigo == 403 else 'fa-circle-info' }}"></i> {{ t.kicker }}</span>
+            <h1 class="card-title">{{ t.titulo }}</h1>
             <p class="card-copy">
+                {% if codigo == 403 %}
                 Seu perfil atual <span class="error-code">{{ session.role }}</span> não possui privilégios para abrir este módulo.
                 Se você acredita que isso está incorreto, fale com um administrador.
+                {% else %}
+                {{ t.texto }}
+                {% endif %}
             </p>
-            <div class="error-meta">Erro: HTTP 403 - Forbidden / Security Policy Restriction</div>
+            <div class="error-meta">{{ t.meta }}</div>
 
             <div class="error-actions">
                 <a href="javascript:history.back()" class="error-button secondary">

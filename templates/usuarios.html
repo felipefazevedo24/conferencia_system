@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "config_base.html" %}
+{% set cfg_secao = 'usuarios' %}
 
 {% block title %}Gestão de Acessos | Columbia Sync{% endblock %}
 {% block shell_title %}Gestão de Acessos{% endblock %}
 
-{% block extra_head %}
+{% block config_head %}
 <style>
     .ua-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--eui-radius); background: var(--eui-surface-2); border: 1px solid var(--eui-border); margin-bottom: var(--eui-space-5); }
     .ua-tab { border: none; background: transparent; color: var(--eui-muted); font-weight: 700; font-size: 13px; padding: 9px 18px; border-radius: calc(var(--eui-radius) - 3px); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all .15s ease; }
@@ -128,12 +129,12 @@
 </style>
 {% endblock %}
 
-{% block content %}
+{% block config_content %}
 <div class="eui-scope">
     <header class="eui-page-header">
         <div>
-            <div class="eui-page-header__eyebrow">Administração</div>
-            <h1 class="eui-page-header__title"><i class="fas fa-user-lock"></i> Gestão de Acessos</h1>
+            <div class="eui-page-header__eyebrow">Configuração</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-user-lock"></i> Usuários e acessos</h1>
             <p class="eui-page-header__sub">Cadastro de usuários e permissões granulares por cargo ou por pessoa.</p>
         </div>
     </header>

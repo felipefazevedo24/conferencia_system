@@ -11,7 +11,7 @@ def register_error_handlers(app):
     def handle_bad_request(err):
         if request.path.startswith("/api") or request.path == "/validar":
             return jsonify({"error": "Requisição inválida"}), 400
-        return render_template("acesso_negado.html", user=""), 400
+        return render_template("acesso_negado.html", user="", erro=400), 400
 
     @app.errorhandler(401)
     def handle_unauthorized(err):
@@ -33,7 +33,7 @@ def register_error_handlers(app):
         # erro generico de "JSON invalido" em vez do 404 real.
         if request.path.startswith("/api") or request.path == "/validar":
             return jsonify({"error": "Recurso nao encontrado"}), 404
-        return render_template("acesso_negado.html", user=""), 404
+        return render_template("acesso_negado.html", user="", erro=404), 404
 
     @app.errorhandler(500)
     def handle_internal_error(err):
@@ -41,4 +41,4 @@ def register_error_handlers(app):
         traceback.print_exc()
         if request.path.startswith("/api") or request.path == "/validar":
             return jsonify({"error": "Erro interno do servidor", "details": str(err)}), 500
-        return render_template("acesso_negado.html", user=""), 500
+        return render_template("acesso_negado.html", user="", erro=500), 500
