@@ -1091,6 +1091,10 @@ if ("serviceWorker" in navigator) {
 </script>
 {% block extra_js %}{% endblock %}
 <script src="{{ url_for('static', filename='js/bia_trilha.js') }}"></script>
+{% if bia_alertas_ativo() or request.path == '/admin/configuracao/alertas' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/bia_alerta.css') }}?v=1">
+<script src="{{ url_for('static', filename='js/bia_alerta.js') }}?v=1" defer></script>
+{% endif %}
 
 <!-- ===== Bia — assistente virtual (disponível em todas as páginas) ===== -->
 <button id="bia-toggle" class="bia-launcher" type="button" title="Falar com a Bia" aria-label="Assistente Bia" aria-expanded="false">

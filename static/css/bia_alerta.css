@@ -1,0 +1,204 @@
+/* Alerta de tela cheia da Bia (static/js/bia_alerta.js). Proposital: tem que
+   ser impossível de não ver - só some no "Ciente". */
+
+.bia-al {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(120, 12, 12, 0.72);
+    backdrop-filter: blur(4px);
+    animation: biaAlFundo 1.6s ease-in-out infinite alternate;
+}
+
+.bia-al[hidden] {
+    display: none;
+}
+
+.bia-al__card {
+    width: min(640px, 100%);
+    max-height: calc(100dvh - 40px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.18), 0 40px 90px rgba(0, 0, 0, 0.5);
+    animation: biaAlEntra 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+
+.bia-al__topo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 26px;
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    color: #fff;
+}
+
+.bia-al__sino {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 24px;
+    animation: biaAlSino 1.2s ease-in-out infinite;
+    transform-origin: 50% 20%;
+}
+
+.bia-al__topo small {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.9;
+}
+
+.bia-al__topo h2 {
+    margin: 2px 0 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+}
+
+.bia-al__corpo {
+    overflow: auto;
+    padding: 18px 26px;
+    display: grid;
+    gap: 16px;
+}
+
+.bia-al__nf h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.bia-al__nf p {
+    margin: 2px 0 8px;
+    font-size: 13.5px;
+    color: #475569;
+}
+
+.bia-al__itens {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.bia-al__itens td {
+    padding: 7px 8px;
+    border-top: 1px solid #eef2f7;
+}
+
+.bia-al__itens td:first-child {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.bia-al__itens td:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.bia-al__rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 16px 26px;
+    border-top: 1px solid #eef2f7;
+    background: #f8fafc;
+}
+
+.bia-al__acoes {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.bia-al button,
+.bia-al a.bia-al__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.bia-al__ciente {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.bia-al__ir {
+    background: #dc2626;
+    color: #fff;
+}
+
+.bia-al__ir:hover {
+    background: #b91c1c;
+    color: #fff;
+}
+
+.bia-al button.bia-al__notif {
+    min-height: 36px;
+    padding: 0 12px;
+    background: transparent;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.bia-al button:focus-visible,
+.bia-al a:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+@keyframes biaAlFundo {
+    from { background: rgba(120, 12, 12, 0.62); }
+    to   { background: rgba(185, 28, 28, 0.78); }
+}
+
+@keyframes biaAlEntra {
+    from { opacity: 0; transform: scale(0.9); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes biaAlSino {
+    0%, 60%, 100% { transform: rotate(0); }
+    10%, 30%      { transform: rotate(16deg); }
+    20%, 40%      { transform: rotate(-16deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bia-al,
+    .bia-al__card,
+    .bia-al__sino {
+        animation: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .bia-al__topo h2 { font-size: 20px; }
+    .bia-al__acoes { width: 100%; }
+    .bia-al__acoes > * { flex: 1; justify-content: center; }
+}

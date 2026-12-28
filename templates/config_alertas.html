@@ -1,0 +1,86 @@
+{% extends "config_base.html" %}
+{% block title %}Alertas da Bia - Configuração - Columbia Sync{% endblock %}
+
+{% block config_head %}
+<style>
+.al-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.al-pessoa { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--eui-border); border-radius: 10px; cursor: pointer; }
+.al-pessoa:has(input:checked) { border-color: var(--eui-primary); background: var(--eui-primary-soft); }
+.al-pessoa input { width: 18px; height: 18px; margin: 0; accent-color: var(--eui-primary); flex: none; }
+.al-pessoa b { display: block; font-size: 13.5px; color: var(--eui-text); }
+.al-pessoa small { display: block; font-size: 11.5px; color: var(--eui-muted); }
+.eui-scope .al-pessoa { text-transform: none; letter-spacing: 0; font-weight: 400; }
+</style>
+{% endblock %}
+
+{% block config_content %}
+<header class="cfg-cab">
+    <div>
+        <h1>Alertas da Bia</h1>
+        <p>Cobrem a tela, tocam um som e mandam notificação até a pessoa clicar em “Ciente”.</p>
+    </div>
+    <button type="button" class="eui-btn eui-btn--ghost" id="al-teste"><i class="fas fa-bell" aria-hidden="true"></i> Ver como fica</button>
+</header>
+<div id="al-tipos" aria-live="polite"><div class="cfg-nota">Carregando…</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const box = document.getElementById('al-tipos');
+
+    function render(tipos) {
+        box.innerHTML = tipos.map((t) => `
+            <form class="cfg-painel" data-tipo="${esc(t.tipo)}" style="margin-bottom:16px">
+                <div class="cfg-painel__corpo">
+                    <div class="cfg-bloco">
+                        <h2>${esc(t.titulo)}</h2>
+                        <p class="cfg-nota">${esc(t.descricao)} Só aparecem aqui as pessoas com acesso ao módulo.</p>
+                        ${t.pessoas.length ? `<div class="al-pessoas">${t.pessoas.map((p) => `
+                            <label class="al-pessoa">
+                                <input type="checkbox" name="u" value="${esc(p.username)}" ${p.marcado ? 'checked' : ''}>
+                                <span><b>${esc(p.nome)}</b><small>${esc(p.username)}${p.cargo ? ' · ' + esc(p.cargo) : ''}</small></span>
+                            </label>`).join('')}</div>`
+                        : '<p class="cfg-nota">Ninguém tem acesso a esse módulo ainda.</p>'}
+                    </div>
+                </div>
+                <div class="cfg-painel__rodape">
+                    <span class="cfg-meta" data-contagem></span>
+                    <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-check" aria-hidden="true"></i> Salvar</button>
+                </div>
+            </form>`).join('');
+        box.querySelectorAll('form').forEach(contar);
+    }
+
+    function contar(form) {
+        const n = form.querySelectorAll('input[name="u"]:checked').length;
+        form.querySelector('[data-contagem]').textContent = n ? `${n} ${n === 1 ? 'pessoa recebe' : 'pessoas recebem'}` : 'Ninguém recebe ainda.';
+    }
+
+    box.addEventListener('change', (e) => { const f = e.target.closest('form'); if (f) contar(f); });
+    box.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const usernames = [...form.querySelectorAll('input[name="u"]:checked')].map((i) => i.value);
+        const r = await fetch(`/api/admin/bia-alertas/${encodeURIComponent(form.dataset.tipo)}`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { window.cfgToast(d.msg || 'Não foi possível salvar.', 'error'); return; }
+        window.cfgToast('Salvo. Quem foi marcado passa a receber na próxima tela que abrir.');
+    });
+
+    document.getElementById('al-teste').addEventListener('click', async () => {
+        const r = await fetch('/api/admin/bia-alertas/teste', { method: 'POST' });
+        if (!r.ok) { window.cfgToast('Não foi possível criar o teste.', 'error'); return; }
+        // O alerta de teste vai só para você; o carregador abre na hora se já estiver ativo.
+        if (window.biaAlertas) window.biaAlertas.checar();
+        else window.cfgToast('Teste criado. Ele aparece quando você estiver marcado em algum alerta.');
+    });
+
+    fetch('/api/admin/bia-alertas').then((r) => r.json()).then((d) => render(d.tipos || []))
+        .catch(() => { box.innerHTML = '<div class="cfg-nota">Não foi possível carregar.</div>'; });
+})();
+</script>
+{% endblock %}

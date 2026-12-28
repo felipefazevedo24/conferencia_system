@@ -25,6 +25,8 @@ _SECOES = [
      "Usados nas viagens e no rateio do combustível.", lambda: has_permission(PERM)),
     ("Geral", "avisos", "/admin/atualizacoes", "fa-bullhorn", "Avisos de atualização",
      "Comunicado que aparece no login.", lambda: has_permission("PAGE_ADMIN_ATUALIZACOES")),
+    ("Geral", "alertas", "/admin/configuracao/alertas", "fa-bell", "Alertas da Bia",
+     "Quem recebe os alertas de tela cheia.", lambda: has_permission(PERM)),
     ("Logística", "frota", "/admin/configuracao/frota", "fa-truck", "Veículos e motoristas",
      "Frota, motoristas e o app do motorista.", lambda: has_permission(PERM_FROTA)),
     # A rota PUT dos parâmetros só aceita Admin: quem não pode salvar nem vê.
@@ -66,6 +68,12 @@ def configuracao_page():
 @permission_required(PERM)
 def configuracao_departamentos():
     return _pagina("config_departamentos.html", "departamentos")
+
+
+@configuracao_bp.route("/admin/configuracao/alertas")
+@permission_required(PERM)
+def configuracao_alertas():
+    return _pagina("config_alertas.html", "alertas")
 
 
 @configuracao_bp.route("/admin/configuracao/estoque")

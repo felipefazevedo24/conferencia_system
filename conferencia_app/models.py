@@ -3635,6 +3635,59 @@ class BiaMensagemLeitura(db.Model):
     )
 
 
+class BiaAlertaAssinatura(db.Model):
+    """Quem recebe cada tipo de alerta "escandaloso" da Bia (tela cheia + som +
+    notificação). Escolhido em Configuração > Alertas da Bia; quem não está
+    aqui não recebe, mesmo tendo a permissão do módulo."""
+
+    __tablename__ = "bia_alerta_assinatura"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(40), nullable=False, index=True)
+    username = db.Column(db.String(100), nullable=False, index=True)
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+    criado_por = db.Column(db.String(100))
+
+    __table_args__ = (
+        db.UniqueConstraint("tipo", "username", name="ux_bia_alerta_assinatura"),
+    )
+
+
+class BiaAlerta(db.Model):
+    """Um alerta da Bia (ex.: NF lançada com material liberado para endereçar).
+
+    `chave` evita gerar o mesmo alerta duas vezes (ex.: uma por NF). Quem
+    recebe é decidido na geração, pelas assinaturas daquele momento, e fica
+    em BiaAlertaEntrega - assim "Ciente" é por pessoa."""
+
+    __tablename__ = "bia_alerta"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(40), nullable=False, index=True)
+    chave = db.Column(db.String(200), nullable=False, unique=True)
+    titulo = db.Column(db.String(200), nullable=False)
+    texto = db.Column(db.Text, nullable=False, default="")
+    itens = db.Column(db.JSON)
+    link = db.Column(db.String(300))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
+
+
+class BiaAlertaEntrega(db.Model):
+    """Um alerta para uma pessoa. Fica aparecendo (tela cheia) até `ciente_em`."""
+
+    __tablename__ = "bia_alerta_entrega"
+
+    id = db.Column(db.Integer, primary_key=True)
+    alerta_id = db.Column(db.Integer, db.ForeignKey("bia_alerta.id"), nullable=False, index=True)
+    username = db.Column(db.String(100), nullable=False, index=True)
+    ciente_em = db.Column(db.DateTime, index=True)
+    alerta = db.relationship("BiaAlerta")
+
+    __table_args__ = (
+        db.UniqueConstraint("alerta_id", "username", name="ux_bia_alerta_entrega"),
+    )
+
+
 class ExpedicaoRomaneioFotoCarregamento(db.Model):
     """Fotos do carregamento do romaneio (multiplas, tiradas durante o
     carregamento do caminhao). Complementa as colunas legadas
