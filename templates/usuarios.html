@@ -105,7 +105,7 @@
     .ua-drawer.open { right: 0; }
     .ua-drawer-head { padding: 16px; border-bottom: 1px solid var(--eui-border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .ua-drawer-title { margin: 0; font-size: 16px; color: var(--eui-text); font-weight: 800; }
-    .ua-drawer-body { overflow: auto; padding: 14px 16px 24px; display: grid; gap: 12px; }
+    .ua-drawer-body { overflow: auto; padding: 14px 16px 24px; display: grid; gap: 12px; align-content: start; }
     .ua-drawer-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .ua-drawer-tab { border: 1px solid var(--eui-border); background: var(--eui-surface-2); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .ua-drawer-tab.active { border-color: var(--eui-primary); color: var(--eui-primary); background: #eff6ff; }
@@ -114,6 +114,18 @@
     .ua-kv { display: grid; grid-template-columns: 180px 1fr; gap: 8px 10px; font-size: 12px; }
     .ua-kv div:nth-child(odd) { color: var(--eui-muted); font-weight: 700; }
     .ua-kv div:nth-child(even) { color: var(--eui-text); font-weight: 600; }
+    .ua-acesso { display: grid; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid var(--eui-border); border-radius: 12px; background: var(--eui-surface-2); }
+    .ua-acesso > .eui-btn { justify-self: end; }
+    .ua-acesso__total { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--eui-border); border-radius: 10px; background: var(--eui-surface); cursor: pointer; }
+    .ua-acesso__total:has(input:checked) { border-color: var(--eui-primary); background: var(--eui-primary-soft); }
+    .ua-acesso__total input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--eui-primary); }
+    .ua-acesso__total b { display: block; font-size: 13px; color: var(--eui-text); }
+    .ua-acesso__total small { display: block; font-size: 11.5px; color: var(--eui-muted); font-weight: 400; }
+    .eui-scope .ua-acesso__total { text-transform: none; letter-spacing: 0; }
+    .ua-acesso select:disabled { opacity: .55; }
+    .ua-perfil { display: grid; gap: 3px; }
+    .ua-perfil small { color: var(--eui-muted); font-size: 11px; }
+    .ua-perfil__tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .ua-list { display: grid; gap: 8px; }
     .ua-list-item { border: 1px solid var(--eui-border); border-radius: 10px; background: var(--eui-surface-2); padding: 10px; }
     .ua-list-item strong { display: block; font-size: 12px; color: var(--eui-text); }
@@ -327,14 +339,22 @@
 
         <div class="ua-drawer-pane active" data-pane="resumo">
             <div class="ua-kv" id="ua-detail-resumo"></div>
-            <div class="ua-perm-toolbar" style="margin-top:16px;">
-                <div class="eui-field" style="margin-bottom:0; min-width:220px;">
-                    <label class="eui-field__label">Mudar cargo</label>
+            <div class="ua-acesso">
+                <div class="eui-field" style="margin-bottom:0;">
+                    <label class="eui-field__label" for="ua-detail-funcao">Função</label>
+                    <select id="ua-detail-funcao" class="eui-select"></select>
+                </div>
+                <label class="ua-acesso__total">
+                    <input type="checkbox" id="ua-detail-total">
+                    <span><b>Acesso total</b><small>Vê tudo, de qualquer departamento.</small></span>
+                </label>
+                <div class="eui-field" style="margin-bottom:0;">
+                    <label class="eui-field__label" for="ua-detail-cargo">Cargo antigo (até a troca terminar)</label>
                     <select id="ua-detail-cargo" class="eui-select"></select>
                 </div>
-                <button class="eui-btn eui-btn--ghost" onclick="alterarCargoUsuario()"><i class="fas fa-user-tag"></i> Alterar cargo</button>
+                <button class="eui-btn eui-btn--primary" onclick="salvarAcessoUsuario()"><i class="fas fa-check"></i> Salvar acesso</button>
             </div>
-            <div class="eui-field__hint">Ao mudar o cargo, as sessões abertas do usuário são encerradas e ele precisa entrar de novo.</div>
+            <div class="eui-field__hint">Com função, o acesso vem dela. O cargo antigo ainda abre algumas telas que não foram trocadas. Mudar o acesso total ou o cargo antigo encerra as sessões da pessoa.</div>
         </div>
         <div class="ua-drawer-pane" data-pane="permissoes"><div class="ua-list" id="ua-detail-permissoes"></div></div>
         <div class="ua-drawer-pane" data-pane="sessoes"><div class="ua-list" id="ua-detail-sessoes"></div></div>
@@ -369,7 +389,11 @@
 
                     <div class="ua-wizard-pane" data-pane="2">
                         <div class="eui-field" style="margin-bottom: var(--eui-space-4);">
-                            <label class="eui-field__label">Perfil de acesso</label>
+                            <label class="eui-field__label" for="reg-funcao">Função</label>
+                            <select id="reg-funcao" class="eui-select"></select>
+                        </div>
+                        <div class="eui-field" style="margin-bottom: var(--eui-space-4);">
+                            <label class="eui-field__label">Cargo antigo (até a troca terminar)</label>
                             <select id="reg-role" class="eui-select">
                                 <option value="Logistica">LOGÍSTICA</option>
                                 <option value="Comex">COMEX</option>
@@ -381,7 +405,6 @@
                                 <option value="Motorista">MOTORISTA</option>
                                 <option value="Solicitante">SOLICITANTE</option>
                                 <option value="Qualidade">QUALIDADE</option>
-                                <option value="Admin">ADMINISTRADOR</option>
                             </select>
                         </div>
                         <div class="eui-field" style="margin-bottom: var(--eui-space-3);">
@@ -508,7 +531,8 @@
             summary.innerHTML = `
                 <div><strong>Usuário:</strong> ${escapeHtml(document.getElementById('reg-user').value.trim().toUpperCase() || '—')}</div>
                 <div><strong>E-mail:</strong> ${escapeHtml(document.getElementById('reg-email').value.trim().toLowerCase() || '—')}</div>
-                <div><strong>Perfil:</strong> ${escapeHtml(document.getElementById('reg-role').value || '—')}</div>
+                <div><strong>Função:</strong> ${escapeHtml(nomeFuncao(document.getElementById('reg-funcao').value) || '—')}</div>
+                <div><strong>Cargo antigo:</strong> ${escapeHtml(document.getElementById('reg-role').value || '—')}</div>
                 <div><strong>Status inicial:</strong> ${document.getElementById('reg-ativo').value === 'true' ? 'Ativo' : 'Inativo'}</div>
                 <div><strong>Convite:</strong> envio automático por e-mail (validade 24h).</div>
             `;
@@ -530,6 +554,7 @@
         const u = document.getElementById('reg-user').value.trim().toUpperCase();
         const e = document.getElementById('reg-email').value.trim().toLowerCase();
         const r = document.getElementById('reg-role').value;
+        const funcaoId = document.getElementById('reg-funcao').value;
         const ativo = document.getElementById('reg-ativo').value === 'true';
 
         if(!u || !e) {
@@ -542,6 +567,9 @@
                 method: 'POST',
                 body: JSON.stringify({username: u, email: e, role: r, ativo})
             });
+            if (funcaoId) {
+                await api(`/api/admin/usuario/${encodeURIComponent(u)}/funcao`, { method: 'PUT', body: JSON.stringify({ funcao_id: funcaoId }) });
+            }
 
             if (!ativo) {
                 await api('/api/admin/usuarios/acoes_lote', {
@@ -554,6 +582,7 @@
             document.getElementById('reg-user').value = '';
             document.getElementById('reg-email').value = '';
             document.getElementById('reg-role').value = 'Logistica';
+            document.getElementById('reg-funcao').value = '';
             document.getElementById('reg-ativo').value = 'true';
             wizardStep = 1;
             updateWizardUI();
@@ -617,9 +646,35 @@
         });
     }
 
+    // Função de cada pessoa (Departamento > Cargo > Função) e exceções próprias.
+    let funcoesOpcoes = [];
+    let acessoPorUsuario = {};
+
+    function nomeFuncao(id) {
+        const f = funcoesOpcoes.find((x) => String(x.id) === String(id));
+        return f ? f.nome : '';
+    }
+
+    function preencherSelectFuncao(select, atual) {
+        const grupos = {};
+        funcoesOpcoes.forEach((f) => { (grupos[f.departamento] ||= []).push(f); });
+        select.innerHTML = '<option value="">Sem função (usa o cargo antigo)</option>' + Object.keys(grupos).map((dep) => `
+            <optgroup label="${escapeHtml(dep)}">${grupos[dep].map((f) => `<option value="${f.id}">${escapeHtml(f.nome)} · ${escapeHtml(f.cargo)}</option>`).join('')}</optgroup>`).join('');
+        select.value = atual ? String(atual) : '';
+    }
+
     async function carregarUsuarios() {
-        const data = await api('/api/listar_usuarios');
-        usuariosCache = data.usuarios || [];
+        const [data, acesso] = await Promise.all([
+            api('/api/listar_usuarios'),
+            api('/api/admin/funcoes/opcoes').catch(() => ({ funcoes: [], usuarios: {} })),
+        ]);
+        funcoesOpcoes = acesso.funcoes || [];
+        acessoPorUsuario = acesso.usuarios || {};
+        preencherSelectFuncao(document.getElementById('reg-funcao'), document.getElementById('reg-funcao').value);
+        usuariosCache = (data.usuarios || []).map((u) => {
+            const a = acessoPorUsuario[u.username] || {};
+            return { ...u, funcao_id: a.funcao_id || null, funcao: a.funcao || '', departamento: a.departamento || '', excecoes: a.excecoes || 0 };
+        });
         atualizarSelectUsuarios();
         atualizarFiltroPerfil();
         atualizarMetricasUsuarios(data.kpis || {});
@@ -693,6 +748,18 @@
         return dt.toLocaleString('pt-BR');
     }
 
+    function celulaPerfil(u, badgeCls) {
+        const total = (u.role || '').toLowerCase() === 'admin';
+        const tags = [];
+        if (total) tags.push('<span class="eui-badge eui-badge--primary">Acesso total</span>');
+        if (u.excecoes) tags.push(`<span class="eui-badge eui-badge--warning" title="Tem acesso diferente da função/cargo dele">${u.excecoes} ${u.excecoes === 1 ? 'exceção' : 'exceções'}</span>`);
+        if (u.funcao) {
+            return `<div class="ua-perfil"><span>${escapeHtml(u.funcao)}</span><small>${escapeHtml(u.departamento)}</small>${tags.length ? `<div class="ua-perfil__tags">${tags.join('')}</div>` : ''}</div>`;
+        }
+        if (!total) tags.unshift(`<span class="eui-badge ${badgeCls}" title="Cargo antigo: ainda sem função">${escapeHtml(u.role)}</span>`);
+        return `<div class="ua-perfil"><div class="ua-perfil__tags">${tags.join('')}</div>${total ? '' : '<small>sem função</small>'}</div>`;
+    }
+
     function renderUsuariosLinha(u) {
         const badgeCls = ROLE_BADGE[u.role.toLowerCase()] || 'eui-badge--neutral';
         return `
@@ -700,7 +767,7 @@
                 <td><input type="checkbox" class="ua-check-user" value="${escapeHtml(u.username)}"></td>
                 <td><button type="button" class="ua-user-link" onclick="openUserDrawer('${escapeHtml(u.username)}')">${escapeHtml(u.username)}</button></td>
                 <td>${u.email ? escapeHtml(u.email) : '<span style="color:var(--eui-muted-2);">—</span>'}</td>
-                <td><span class="eui-badge ${badgeCls}">${escapeHtml(u.role)}</span></td>
+                <td>${celulaPerfil(u, badgeCls)}</td>
                 <td>${userStatusBadge(u)}</td>
                 <td>${userSenhaStatus(u)}</td>
                 <td>${celulaUltimoAcesso(u)}</td>
@@ -715,7 +782,7 @@
     const CHAVE_ORDEM = {
         username: (u) => u.username.toLowerCase(),
         email: (u) => (u.email || '').toLowerCase(),
-        role: (u) => (u.role || '').toLowerCase(),
+        role: (u) => (u.funcao || u.role || '').toLowerCase(),
         ativo: (u) => (u.ativo ? 0 : 1),
         // Nunca acessou = o mais antigo de todos.
         acesso: (u) => (u.ultimo_acesso_em ? new Date(u.ultimo_acesso_em).getTime() : -Infinity),
@@ -745,7 +812,8 @@
             && (!termo
                 || u.username.toLowerCase().includes(termo)
                 || (u.email || '').toLowerCase().includes(termo)
-                || u.role.toLowerCase().includes(termo))
+                || u.role.toLowerCase().includes(termo)
+                || `${u.funcao} ${u.departamento}`.toLowerCase().includes(termo))
         );
         const chave = CHAVE_ORDEM[ordemUsuarios.col];
         lista = lista.slice().sort((a, b) => {
@@ -1001,7 +1069,8 @@
             });
         };
         // Financeiro e Conferente sao cargos legados: nao se cria usuario novo neles.
-        completar(document.getElementById('reg-role'), ['Financeiro', 'Conferente']);
+        // Admin não é mais cargo: é o "Acesso total" da pessoa.
+        completar(document.getElementById('reg-role'), ['Financeiro', 'Conferente', 'Admin']);
         completar(document.getElementById('perm-role'));
         atualizarBotaoExcluirCargo();
     }
@@ -1060,18 +1129,49 @@
         }
     }
 
-    async function alterarCargoUsuario() {
+    // Função, acesso total e cargo antigo num botão só. Ordem: função primeiro
+    // (não mexe em sessão); acesso total e cargo antigo derrubam as sessões.
+    async function salvarAcessoUsuario() {
         const user = (drawerDetalhes && drawerDetalhes.usuario) || {};
-        const role = document.getElementById('ua-detail-cargo').value;
-        if (!user.username || !role || role === user.role) return;
+        if (!user.username) return;
+        const nome = encodeURIComponent(user.username);
+        const atual = acessoPorUsuario[user.username] || {};
+        const funcaoId = document.getElementById('ua-detail-funcao').value;
+        const total = document.getElementById('ua-detail-total').checked;
+        const eraTotal = (user.role || '').toLowerCase() === 'admin';
+        const cargo = document.getElementById('ua-detail-cargo').value;
+        const mudou = [];
         try {
-            await api(`/api/admin/usuario/${encodeURIComponent(user.username)}/cargo`, { method: 'POST', body: JSON.stringify({ role }) });
-            notify(`Cargo de ${user.username} alterado para ${role}.`, 'success');
-            await carregarUsuarios();
-            await openUserDrawer(user.username);
+            if (String(funcaoId || '') !== String(atual.funcao_id || '')) {
+                await api(`/api/admin/usuario/${nome}/funcao`, { method: 'PUT', body: JSON.stringify({ funcao_id: funcaoId || null }) });
+                mudou.push('função');
+            }
+            if (total && !eraTotal) {
+                await api(`/api/admin/usuario/${nome}/acesso-total`, { method: 'PUT', body: JSON.stringify({ ligar: true }) });
+                mudou.push('acesso total');
+            } else if (!total && eraTotal) {
+                // Escolheu o cargo antigo na mão: ele mesmo tira o acesso total.
+                if (cargo && cargo.toLowerCase() !== 'admin') {
+                    await api(`/api/admin/usuario/${nome}/cargo`, { method: 'POST', body: JSON.stringify({ role: cargo }) });
+                } else {
+                    await api(`/api/admin/usuario/${nome}/acesso-total`, { method: 'PUT', body: JSON.stringify({ ligar: false }) });
+                }
+                mudou.push('acesso total');
+            } else if (!total && cargo && cargo !== user.role) {
+                await api(`/api/admin/usuario/${nome}/cargo`, { method: 'POST', body: JSON.stringify({ role: cargo }) });
+                mudou.push('cargo antigo');
+            }
         } catch (err) {
-            notify(err.message || 'Falha ao alterar cargo.', 'error');
+            notify(err.message || 'Falha ao salvar o acesso.', 'error');
         }
+        if (mudou.length) notify(`${user.username}: ${mudou.join(', ')} salvo.`, 'success');
+        await carregarUsuarios();
+        await openUserDrawer(user.username);
+    }
+
+    function sincronizarAcessoTotal() {
+        const total = document.getElementById('ua-detail-total').checked;
+        document.getElementById('ua-detail-cargo').disabled = total;
     }
 
     function renderPermissoesGrid(efetivo, base = {}, overrides = {}) {
@@ -1258,11 +1358,19 @@
             <div>Último acesso</div><div>${formatDatePt(user.ultimo_acesso_em)}</div>
         `;
 
+        const eraTotal = (user.role || '').toLowerCase() === 'admin';
         const seletorCargo = document.getElementById('ua-detail-cargo');
         seletorCargo.innerHTML = '';
-        cargosDisponiveis.forEach((cargo) => seletorCargo.add(new Option(cargo, cargo)));
-        if (user.role && !cargosDisponiveis.includes(user.role)) seletorCargo.add(new Option(user.role, user.role));
-        seletorCargo.value = user.role || '';
+        if (eraTotal) seletorCargo.add(new Option('— voltar ao cargo de antes —', ''));
+        cargosDisponiveis.filter((c) => c.toLowerCase() !== 'admin').forEach((cargo) => seletorCargo.add(new Option(cargo, cargo)));
+        if (user.role && !eraTotal && !cargosDisponiveis.includes(user.role)) seletorCargo.add(new Option(user.role, user.role));
+        seletorCargo.value = eraTotal ? '' : (user.role || '');
+        preencherSelectFuncao(document.getElementById('ua-detail-funcao'), (acessoPorUsuario[user.username] || {}).funcao_id);
+        const caixaTotal = document.getElementById('ua-detail-total');
+        caixaTotal.checked = eraTotal;
+        caixaTotal.onchange = sincronizarAcessoTotal;
+        sincronizarAcessoTotal();
+        // Desmarcar o acesso total libera o cargo antigo para escolher.
 
         const permissoes = Object.entries((payload.permissoes || {}).efetivo || {})
             .filter(([, v]) => !!v)

@@ -76,10 +76,65 @@ class Departamento(db.Model):
     criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
 
 
+class DepartamentoCargo(db.Model):
+    """Cargo dentro de um departamento (Gerente, Analista...). Só organiza a
+    árvore Departamento > Cargo > Função: a permissão fica na Função."""
+    __tablename__ = "departamento_cargo"
+
+    id = db.Column(db.Integer, primary_key=True)
+    departamento_id = db.Column(db.Integer, db.ForeignKey("departamento.id"), nullable=False, index=True)
+    nome = db.Column(db.String(60), nullable=False)
+    criado_por = db.Column(db.String(100))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    departamento = db.relationship("Departamento")
+
+    __table_args__ = (db.UniqueConstraint("departamento_id", "nome", name="uq_departamento_cargo"),)
+
+
+class Funcao(db.Model):
+    """Função da pessoa (ex.: Analista de Compras), dentro de um cargo.
+
+    É ela que carrega as permissões: PermissaoAcesso com scope_type="FUNCAO"
+    e scope_id=str(id), só as liberadas. Mesma função = mesmo acesso; o que
+    for diferente para uma pessoa é exceção (scope USER), marcada na lista.
+    Substitui aos poucos o cargo antigo (usuario.role), que segue valendo
+    para quem ainda não tem função (pedido de 28/12/2026)."""
+    __tablename__ = "funcao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    cargo_id = db.Column(db.Integer, db.ForeignKey("departamento_cargo.id"), nullable=False, index=True)
+    nome = db.Column(db.String(120), nullable=False, unique=True)
+    criado_por = db.Column(db.String(100))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    cargo = db.relationship("DepartamentoCargo")
+
+
+class UsuarioFuncao(db.Model):
+    """Função de cada pessoa. Tabela à parte pelo mesmo motivo de
+    UsuarioFuncionario: coluna nova em `usuario` derrubaria o boot até a
+    migração rodar.
+
+    perfil_anterior: o cargo antigo de quem ganhou "Acesso total" - por
+    enquanto acesso total ainda é usuario.role = "Admin" (o código checa esse
+    nome em centenas de pontos); ao tirar, a pessoa volta para ele."""
+    __tablename__ = "usuario_funcao"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    funcao_id = db.Column(db.Integer, db.ForeignKey("funcao.id"), nullable=True, index=True)
+    perfil_anterior = db.Column(db.String(60))
+    atualizado_por = db.Column(db.String(100))
+    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    funcao = db.relationship("Funcao")
+
+
 class PermissaoAcesso(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    scope_type = db.Column(db.String(10), nullable=False, index=True)  # ROLE|USER
-    scope_id = db.Column(db.String(80), nullable=False, index=True)  # role name or username
+    scope_type = db.Column(db.String(10), nullable=False, index=True)  # ROLE|USER|FUNCAO
+    scope_id = db.Column(db.String(80), nullable=False, index=True)  # role name, username or funcao.id
     permission_key = db.Column(db.String(80), nullable=False, index=True)
     allow = db.Column(db.Boolean, nullable=False, default=True)
     updated_by = db.Column(db.String(100))

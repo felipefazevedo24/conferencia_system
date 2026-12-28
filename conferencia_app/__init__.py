@@ -102,6 +102,7 @@ from .routes.divergencia_aprovacao_routes import divergencia_aprovacao_bp
 from .routes.comunicado_routes import comunicado_bp
 from .routes.configuracao_routes import configuracao_bp
 from .routes.bia_alerta_routes import bia_alerta_bp
+from .routes.funcao_routes import funcao_bp
 
 
 def create_app(test_config=None) -> Flask:
@@ -180,6 +181,7 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(comunicado_bp)
     app.register_blueprint(configuracao_bp)
     app.register_blueprint(bia_alerta_bp)
+    app.register_blueprint(funcao_bp)
 
     register_error_handlers(app)
 

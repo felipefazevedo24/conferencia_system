@@ -23,6 +23,7 @@ from werkzeug.utils import secure_filename
 
 from ..auth import (
     get_base_role_permissions,
+    get_base_user_permissions,
     get_effective_permissions,
     get_permission_catalog,
     has_permission,
@@ -1997,7 +1998,7 @@ def admin_usuario_detalhes(username):
     if not user:
         return jsonify({"sucesso": False, "msg": "Usuário não encontrado."}), 404
 
-    base = get_base_role_permissions(user.role)
+    base = get_base_user_permissions(username, user.role)
     overrides = {
         row.permission_key: bool(row.allow)
         for row in PermissaoAcesso.query.filter_by(scope_type="USER", scope_id=username).all()
@@ -2870,7 +2871,7 @@ def obter_permissoes_usuario(username):
     if not user:
         return jsonify({"sucesso": False, "msg": "Usuário não encontrado"}), 404
 
-    base = get_base_role_permissions(user.role)
+    base = get_base_user_permissions(username, user.role)
     overrides = {
         row.permission_key: bool(row.allow)
         for row in PermissaoAcesso.query.filter_by(scope_type="USER", scope_id=username).all()
@@ -2897,11 +2898,19 @@ def salvar_permissoes_usuario(username):
     data = request.get_json() or {}
     permissoes = data.get("permissoes") or {}
     catalogo = set(get_permission_catalog().keys())
+    # Só vira exceção o que difere da função/cargo da pessoa. A tela manda o
+    # mapa inteiro; gravar tudo congelava a pessoa (mudança na função ou no
+    # cargo deixava de chegar nela) e escondia quem é diferente de quem.
+    base = get_base_user_permissions(username, user.role)
 
     for key, allow in permissoes.items():
         if key not in catalogo:
             return jsonify({"sucesso": False, "msg": f"Permissão inválida: {key}"}), 400
         row = PermissaoAcesso.query.filter_by(scope_type="USER", scope_id=username, permission_key=key).first()
+        if bool(allow) == bool(base.get(key)):
+            if row is not None:
+                db.session.delete(row)
+            continue
         if row is None:
             row = PermissaoAcesso(scope_type="USER", scope_id=username, permission_key=key)
             db.session.add(row)

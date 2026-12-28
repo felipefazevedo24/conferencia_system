@@ -1,25 +1,110 @@
 {% extends "config_base.html" %}
-{% block title %}Departamentos - Configuração - Columbia Sync{% endblock %}
+{% block title %}Departamentos e funções - Configuração - Columbia Sync{% endblock %}
+
+{% block config_head %}
+<style>
+.fn-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+.fn-arvore { display: grid; gap: 12px; }
+.fn-dep { border: 1px solid var(--eui-border); border-radius: 14px; background: var(--eui-surface); overflow: hidden; }
+.fn-dep.is-inativo { background: var(--eui-surface-2); }
+.fn-dep__topo { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.fn-dep__nome { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 800; color: var(--eui-text); }
+.fn-dep.is-inativo .fn-dep__nome { color: var(--eui-muted); }
+.fn-dep__corpo { padding: 0 14px 12px; display: grid; gap: 10px; }
+.fn-vazio { font-size: 12.5px; color: var(--eui-muted); padding: 2px 0 4px; }
+.fn-cargo { border-left: 2px solid var(--eui-border); padding-left: 12px; }
+.fn-cargo__topo { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.fn-cargo__nome { flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--eui-muted); }
+.fn-funcoes { display: grid; gap: 6px; margin-top: 4px; }
+.fn-funcao { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--eui-border); border-radius: 10px; background: var(--eui-surface); color: var(--eui-text); font: inherit; text-align: left; cursor: pointer; }
+.fn-funcao:hover { border-color: var(--eui-primary); }
+.fn-funcao[aria-current="true"] { border-color: var(--eui-primary); background: var(--eui-primary-soft); }
+.fn-funcao b { flex: 1; min-width: 0; font-size: 13.5px; }
+.fn-funcao small { font-size: 11.5px; color: var(--eui-muted); white-space: nowrap; }
+.fn-mais { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--eui-muted); cursor: pointer; }
+.fn-mais:hover, .fn-mais[aria-expanded="true"] { background: var(--eui-surface-3); color: var(--eui-text); }
+.fn-menu { position: fixed; z-index: 60; min-width: 190px; padding: 6px; border: 1px solid var(--eui-border); border-radius: 12px; background: var(--eui-surface); box-shadow: 0 14px 36px rgba(15, 23, 42, .18); }
+.fn-menu[hidden] { display: none; }
+.fn-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: none; color: var(--eui-text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.fn-menu button:hover, .fn-menu button:focus-visible { background: var(--eui-surface-2); outline: none; }
+.fn-menu button.is-perigo { color: var(--eui-danger, #dc2626); }
+.fn-menu i { width: 16px; text-align: center; color: var(--eui-muted); }
+.fn-painel { position: sticky; top: 16px; }
+.fn-painel__vazio { display: grid; place-items: center; gap: 8px; min-height: 260px; padding: 24px; text-align: center; color: var(--eui-muted); font-size: 13.5px; }
+.fn-painel__vazio i { font-size: 26px; opacity: .5; }
+.fn-cab { padding: 18px 20px 14px; border-bottom: 1px solid var(--eui-border); }
+.fn-cab small { display: block; font-size: 12px; color: var(--eui-muted); }
+.fn-cab h2 { margin: 2px 0 10px; font-size: 18px; font-weight: 800; color: var(--eui-text); }
+.fn-pessoas { display: flex; flex-wrap: wrap; gap: 6px; }
+.fn-pessoa { padding: 3px 10px; border-radius: 999px; background: var(--eui-surface-3); font-size: 12px; font-weight: 700; color: var(--eui-text-soft); }
+.fn-perms { max-height: calc(100dvh - 440px); min-height: 200px; overflow: auto; padding: 12px 20px; }
+.fn-perms input[type="search"] { margin-bottom: 10px; }
+.fn-secao { border-bottom: 1px solid var(--eui-border); }
+.fn-secao summary { display: flex; align-items: center; gap: 10px; padding: 11px 2px; cursor: pointer; list-style: none; font-size: 13.5px; font-weight: 800; color: var(--eui-text); }
+.fn-secao summary::-webkit-details-marker { display: none; }
+.fn-secao summary::before { content: "\f054"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 10px; color: var(--eui-muted); transition: transform .15s; }
+.fn-secao[open] summary::before { transform: rotate(90deg); }
+.fn-secao summary span { flex: 1; }
+.fn-secao summary em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--eui-muted); }
+.fn-secao summary em.is-algum { color: var(--eui-primary); }
+.fn-todas { border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--eui-primary); cursor: pointer; }
+.fn-sub { margin: 6px 0 2px 18px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--eui-muted); }
+.fn-perm { display: flex; align-items: flex-start; gap: 10px; margin-left: 18px; padding: 7px 4px; border-radius: 8px; font-size: 13px; color: var(--eui-text); cursor: pointer; }
+.fn-perm:hover { background: var(--eui-surface-2); }
+.fn-perm input { margin-top: 2px; width: 16px; height: 16px; flex: none; accent-color: var(--eui-primary); }
+.eui-scope .fn-perm, .eui-scope .fn-sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.eui-scope .fn-sub { text-transform: uppercase; letter-spacing: .04em; font-weight: 800; }
+.fn-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--eui-border); background: var(--eui-surface-2); border-radius: 0 0 14px 14px; }
+.fn-rodape .cfg-meta.is-sujo { color: var(--eui-warning, #b45309); font-weight: 700; }
+.fn-dialog { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--eui-border); border-radius: 16px; background: var(--eui-surface); color: var(--eui-text); box-shadow: 0 30px 70px rgba(15, 23, 42, .3); }
+.fn-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.fn-dialog form { display: grid; gap: 14px; padding: 20px; }
+.fn-dialog h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.fn-dialog p { margin: 0; font-size: 13px; color: var(--eui-muted); }
+.fn-dialog label { display: grid; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--eui-text-soft); }
+.eui-scope .fn-dialog label { text-transform: none; letter-spacing: 0; }
+.fn-dialog__acoes { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 1100px) { .fn-layout { grid-template-columns: 1fr; } .fn-painel { position: static; } .fn-perms { max-height: none; } }
+</style>
+{% endblock %}
 
 {% block config_content %}
 <header class="cfg-cab">
     <div>
-        <h1>Departamentos</h1>
-        <p>Usados na solicitação de veículo, nas viagens e no rateio do combustível.</p>
+        <h1>Departamentos e funções</h1>
+        <p>Departamento › cargo › função. O acesso fica na função: quem tem a mesma função vê as mesmas telas.</p>
     </div>
+    <form class="cfg-add" id="depAddForm">
+        <input class="eui-input" id="depNome" maxlength="50" placeholder="Novo departamento" autocomplete="off" aria-label="Nome do novo departamento">
+        <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-plus" aria-hidden="true"></i> Adicionar</button>
+    </form>
 </header>
 
-<section class="cfg-painel">
-    <div class="cfg-painel__corpo">
-        <form class="cfg-barra" id="depAddForm">
-            <div class="cfg-add">
-                <input class="eui-input" id="depNome" maxlength="50" placeholder="Novo departamento" autocomplete="off" aria-label="Nome do novo departamento">
-                <button type="submit" class="eui-btn eui-btn--primary"><i class="fas fa-plus" aria-hidden="true"></i> Adicionar</button>
-            </div>
-        </form>
-        <div class="cfg-lista" id="depLista" aria-live="polite"><div class="cfg-nota">Carregando…</div></div>
-    </div>
-</section>
+<div class="fn-layout">
+    <div class="fn-arvore" id="fnArvore" aria-live="polite"><div class="cfg-nota">Carregando…</div></div>
+    <section class="cfg-painel fn-painel" id="fnPainel" aria-label="Acesso da função">
+        <div class="fn-painel__vazio"><i class="fas fa-id-badge" aria-hidden="true"></i>Escolha uma função para ver quem está nela e o que ela acessa.</div>
+    </section>
+</div>
+
+<div class="fn-menu" id="fnMenu" role="menu" hidden></div>
+
+<dialog class="fn-dialog" id="fnDialog" aria-labelledby="fnDialogTitulo">
+    <form method="dialog" id="fnDialogForm">
+        <h3 id="fnDialogTitulo"></h3>
+        <p id="fnDialogTexto"></p>
+        <label id="fnDialogNomeWrap">Nome
+            <input class="eui-input" id="fnDialogNome" autocomplete="off" required>
+        </label>
+        <label id="fnDialogCopiarWrap">Começar com o acesso de
+            <select class="eui-select" id="fnDialogCopiar"></select>
+        </label>
+        <div class="fn-dialog__acoes">
+            <button type="button" class="eui-btn eui-btn--ghost" value="cancelar" id="fnDialogCancelar">Cancelar</button>
+            <button type="submit" class="eui-btn eui-btn--primary" value="ok" id="fnDialogOk">Criar</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}
@@ -27,60 +112,321 @@
 (() => {
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const toast = window.cfgToast;
-    const box = document.getElementById('depLista');
+    const arvoreEl = document.getElementById('fnArvore');
+    const painel = document.getElementById('fnPainel');
+    const menu = document.getElementById('fnMenu');
 
-    async function req(url, opts) {
+    let deps = [];
+    let catalogo = [];
+    let cargosAntigos = [];
+    let completo = true;          // false: sem acesso às funções (só departamentos)
+    let atual = null;             // função aberta no painel
+    let marcadas = {};
+    let sujo = false;
+    const abertas = new Set();
+
+    async function req(url, opts = {}) {
+        if (opts.body && typeof opts.body !== 'string') {
+            opts = { ...opts, body: JSON.stringify(opts.body), headers: { 'Content-Type': 'application/json' } };
+        }
         const r = await fetch(url, opts);
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.msg || 'Não foi possível salvar.');
+        if (!r.ok || d.sucesso === false) { const e = new Error(d.msg || 'Não foi possível salvar.'); e.status = r.status; throw e; }
         return d;
     }
 
-    function render(lista) {
-        if (!lista.length) { box.innerHTML = '<div class="cfg-nota">Nenhum departamento.</div>'; return; }
-        box.innerHTML = lista.map((d) => `
-            <div class="cfg-item ${d.ativo ? '' : 'is-inativo'}">
-                <span class="cfg-ico"><i class="fas fa-building" aria-hidden="true"></i></span>
-                <div class="cfg-item__info"><div class="cfg-item__nome">${esc(d.nome)}${d.ativo ? '' : '<span class="cfg-tag">Inativo</span>'}</div></div>
-                <label class="cfg-switch"><input type="checkbox" data-id="${d.id}" ${d.ativo ? 'checked' : ''}> Ativo</label>
-            </div>`).join('');
+    // ---------------------------------------------------------- diálogo
+    const dlg = document.getElementById('fnDialog');
+    function perguntar({ titulo, texto = '', nome = null, copiar = false, botao = 'Criar', perigo = false }) {
+        document.getElementById('fnDialogTitulo').textContent = titulo;
+        document.getElementById('fnDialogTexto').textContent = texto;
+        document.getElementById('fnDialogTexto').hidden = !texto;
+        const nomeInput = document.getElementById('fnDialogNome');
+        document.getElementById('fnDialogNomeWrap').hidden = nome === null;
+        nomeInput.required = nome !== null;
+        nomeInput.value = nome || '';
+        const sel = document.getElementById('fnDialogCopiar');
+        document.getElementById('fnDialogCopiarWrap').hidden = !copiar;
+        sel.innerHTML = '<option value="">Nada (marco depois)</option>' + cargosAntigos.map((c) => `<option value="${esc(c)}">Cargo antigo: ${esc(c)}</option>`).join('');
+        const ok = document.getElementById('fnDialogOk');
+        ok.textContent = botao;
+        ok.className = `eui-btn ${perigo ? 'eui-btn--danger' : 'eui-btn--primary'}`;
+        return new Promise((resolve) => {
+            const fim = () => {
+                dlg.removeEventListener('close', fim);
+                resolve(dlg.returnValue === 'ok' ? { nome: nomeInput.value.trim(), copiar: sel.value } : null);
+            };
+            dlg.returnValue = '';
+            dlg.addEventListener('close', fim);
+            dlg.showModal();
+            (nome !== null ? nomeInput : ok).focus();
+        });
+    }
+    document.getElementById('fnDialogCancelar').addEventListener('click', () => dlg.close('cancelar'));
+
+    // ------------------------------------------------------------- menu ⋮
+    let menuBotao = null;
+    function fecharMenu() {
+        menu.hidden = true;
+        if (menuBotao) menuBotao.setAttribute('aria-expanded', 'false');
+        menuBotao = null;
+    }
+    function abrirMenu(botao, itens) {
+        if (menuBotao === botao) { fecharMenu(); return; }
+        fecharMenu();
+        menuBotao = botao;
+        botao.setAttribute('aria-expanded', 'true');
+        menu.innerHTML = itens.map((it, i) => `<button type="button" role="menuitem" data-i="${i}" class="${it.perigo ? 'is-perigo' : ''}"><i class="fas ${it.icone}" aria-hidden="true"></i>${esc(it.texto)}</button>`).join('');
+        menu.hidden = false;
+        const r = botao.getBoundingClientRect();
+        menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
+        menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
+        menu.onclick = (e) => {
+            const b = e.target.closest('[data-i]');
+            if (!b) return;
+            fecharMenu();
+            itens[Number(b.dataset.i)].acao();
+        };
+        menu.querySelector('button')?.focus();
+    }
+    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target.closest('.fn-mais') !== menuBotao) fecharMenu(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { const b = menuBotao; fecharMenu(); b?.focus(); } });
+
+    // ------------------------------------------------------------- árvore
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+    function renderArvore() {
+        if (!deps.length) { arvoreEl.innerHTML = '<div class="cfg-nota">Nenhum departamento. Crie o primeiro aí em cima.</div>'; return; }
+        arvoreEl.innerHTML = deps.map((d) => `
+            <article class="fn-dep ${d.ativo ? '' : 'is-inativo'}">
+                <div class="fn-dep__topo">
+                    <span class="cfg-ico"><i class="fas fa-building" aria-hidden="true"></i></span>
+                    <span class="fn-dep__nome">${esc(d.nome)}${d.ativo ? '' : '<span class="cfg-tag">Inativo</span>'}</span>
+                    <button type="button" class="fn-mais" data-menu-dep="${d.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Ações de ${esc(d.nome)}"><i class="fas fa-ellipsis-vertical"></i></button>
+                </div>
+                ${completo ? `<div class="fn-dep__corpo">
+                    ${(d.cargos || []).length ? d.cargos.map((c) => `
+                        <div class="fn-cargo">
+                            <div class="fn-cargo__topo">
+                                <span class="fn-cargo__nome">${esc(c.nome)}</span>
+                                <button type="button" class="fn-mais" data-menu-cargo="${c.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Ações do cargo ${esc(c.nome)}"><i class="fas fa-ellipsis-vertical"></i></button>
+                            </div>
+                            <div class="fn-funcoes">
+                                ${c.funcoes.length ? c.funcoes.map((f) => `
+                                    <button type="button" class="fn-funcao" data-funcao="${f.id}" aria-current="${atual && atual.id === f.id}">
+                                        <b>${esc(f.nome)}</b>
+                                        <small>${plural(f.pessoas.length, 'pessoa', 'pessoas')} · ${plural(f.permissoes, 'acesso', 'acessos')}</small>
+                                    </button>`).join('') : '<div class="fn-vazio">Nenhuma função. Use ⋮ › Nova função.</div>'}
+                            </div>
+                        </div>`).join('') : '<div class="fn-vazio">Nenhum cargo. Use ⋮ › Novo cargo.</div>'}
+                </div>` : ''}
+            </article>`).join('');
     }
 
-    box.addEventListener('change', async (e) => {
-        const input = e.target.closest('input[data-id]');
-        if (!input) return;
+    function acharFuncao(id) {
+        for (const d of deps) for (const c of d.cargos || []) for (const f of c.funcoes) if (f.id === id) return { ...f, cargo: c.nome, departamento: d.nome };
+        return null;
+    }
+
+    async function carregar() {
         try {
-            const d = await req(`/api/admin/departamentos/${input.dataset.id}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ativo: input.checked }),
-            });
-            render(d.departamentos);
+            const d = await req('/api/admin/funcoes');
+            deps = d.departamentos; catalogo = d.catalogo; cargosAntigos = d.cargos_antigos;
         } catch (err) {
-            input.checked = !input.checked;
-            toast(err.message, 'error');
+            if (err.status !== 403) throw err;
+            // Sem Admin: só os departamentos (ativar/desativar), como antes.
+            completo = false;
+            deps = (await req('/api/admin/departamentos')).departamentos.map((x) => ({ ...x, cargos: [] }));
         }
+        renderArvore();
+    }
+
+    async function trocarArvore(promessa, ok) {
+        try {
+            const d = await promessa;
+            if (d.departamentos && d.departamentos.length && 'cargos' in d.departamentos[0]) deps = d.departamentos;
+            else await carregar();
+            renderArvore();
+            if (ok) toast(ok, 'success');
+            return d;
+        } catch (err) { toast(err.message, 'error'); return null; }
+    }
+
+    arvoreEl.addEventListener('click', async (e) => {
+        const bDep = e.target.closest('[data-menu-dep]');
+        if (bDep) {
+            const d = deps.find((x) => x.id === Number(bDep.dataset.menuDep));
+            const itens = [];
+            if (completo) itens.push({ icone: 'fa-plus', texto: 'Novo cargo', acao: async () => {
+                const r = await perguntar({ titulo: `Novo cargo em ${d.nome}`, texto: 'Ex.: Gerente, Coordenador, Analista, Auxiliar.', nome: '' });
+                if (r && r.nome) trocarArvore(req(`/api/admin/departamentos/${d.id}/cargos`, { method: 'POST', body: { nome: r.nome } }), 'Cargo criado.');
+            } });
+            itens.push({ icone: d.ativo ? 'fa-eye-slash' : 'fa-eye', texto: d.ativo ? 'Desativar departamento' : 'Ativar departamento', acao: async () => {
+                await trocarArvore(req(`/api/admin/departamentos/${d.id}`, { method: 'PATCH', body: { ativo: !d.ativo } }));
+            } });
+            abrirMenu(bDep, itens);
+            return;
+        }
+        const bCargo = e.target.closest('[data-menu-cargo]');
+        if (bCargo) {
+            const id = Number(bCargo.dataset.menuCargo);
+            let cargo, dep;
+            deps.forEach((d) => (d.cargos || []).forEach((c) => { if (c.id === id) { cargo = c; dep = d; } }));
+            abrirMenu(bCargo, [
+                { icone: 'fa-plus', texto: 'Nova função', acao: async () => {
+                    const r = await perguntar({
+                        titulo: `Nova função · ${dep.nome} › ${cargo.nome}`,
+                        texto: 'O nome completo, como aparece para a pessoa. Ex.: Analista de Compras.',
+                        nome: `${cargo.nome} de `, copiar: true,
+                    });
+                    if (!r || !r.nome) return;
+                    const d = await trocarArvore(req(`/api/admin/cargos/${id}/funcoes`, { method: 'POST', body: { nome: r.nome, copiar_de: r.copiar } }), 'Função criada.');
+                    if (d && d.funcao_id) abrirFuncao(d.funcao_id);
+                } },
+                { icone: 'fa-trash', texto: 'Excluir cargo', perigo: true, acao: async () => {
+                    const r = await perguntar({ titulo: `Excluir o cargo ${cargo.nome}?`, texto: `De ${dep.nome}. Só dá para excluir cargo sem funções.`, botao: 'Excluir', perigo: true });
+                    if (r) trocarArvore(req(`/api/admin/cargos/${id}`, { method: 'DELETE' }), 'Cargo excluído.');
+                } },
+            ]);
+            return;
+        }
+        const bFuncao = e.target.closest('[data-funcao]');
+        if (bFuncao) abrirFuncao(Number(bFuncao.dataset.funcao));
     });
 
+    // ------------------------------------------------------- painel função
+    async function abrirFuncao(id) {
+        if (sujo && (!atual || atual.id !== id)) {
+            const r = await perguntar({ titulo: 'Descartar alterações?', texto: `Você mudou o acesso de ${atual.nome} e não salvou.`, botao: 'Descartar', perigo: true });
+            if (!r) return;
+        }
+        const f = acharFuncao(id);
+        if (!f) return;
+        atual = f;
+        sujo = false;
+        renderArvore();
+        painel.innerHTML = '<div class="fn-painel__vazio">Carregando…</div>';
+        try {
+            marcadas = (await req(`/api/admin/funcoes/${id}/permissoes`)).efetivo || {};
+        } catch (err) { painel.innerHTML = `<div class="fn-painel__vazio">${esc(err.message)}</div>`; return; }
+        renderPainel();
+    }
+
+    function grupos(termo) {
+        const g = {};
+        catalogo.forEach((p) => {
+            const partes = p.label.split(' > ');
+            const secao = partes[0];
+            const sub = partes.length > 2 ? partes[1] : '';
+            const nome = partes.slice(partes.length > 2 ? 2 : 1).join(' > ') || p.label;
+            if (termo && !`${p.label} ${p.key}`.toLowerCase().includes(termo)) return;
+            ((g[secao] ||= {})[sub] ||= []).push({ ...p, nome });
+        });
+        return g;
+    }
+
+    function renderPainel(termo = '') {
+        const f = atual;
+        painel.innerHTML = `
+            <div class="fn-cab">
+                <small>${esc(f.departamento)} › ${esc(f.cargo)}</small>
+                <h2>${esc(f.nome)}</h2>
+                <div class="fn-pessoas">${f.pessoas.length ? f.pessoas.map((p) => `<span class="fn-pessoa">${esc(p)}</span>`).join('') : '<span class="cfg-nota">Ninguém nesta função ainda. A função da pessoa se escolhe em Usuários e acessos.</span>'}</div>
+            </div>
+            <div class="fn-perms">
+                <input type="search" class="eui-input" id="fnBusca" placeholder="Buscar tela ou permissão…" value="${esc(termo)}" aria-label="Buscar permissão">
+                <div id="fnSecoes"></div>
+            </div>
+            <div class="fn-rodape">
+                <span class="cfg-meta" id="fnResumo"></span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <button type="button" class="fn-mais" id="fnMaisFuncao" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações da função"><i class="fas fa-ellipsis-vertical"></i></button>
+                    <button type="button" class="eui-btn eui-btn--primary" id="fnSalvar"><i class="fas fa-check" aria-hidden="true"></i> Salvar</button>
+                </div>
+            </div>`;
+        renderSecoes(termo);
+        const busca = document.getElementById('fnBusca');
+        busca.addEventListener('input', () => renderSecoes(busca.value.trim().toLowerCase()));
+        document.getElementById('fnSalvar').addEventListener('click', salvar);
+        document.getElementById('fnMaisFuncao').addEventListener('click', (e) => abrirMenu(e.currentTarget, [
+            { icone: 'fa-trash', texto: 'Excluir função', perigo: true, acao: async () => {
+                const r = await perguntar({ titulo: `Excluir ${f.nome}?`, texto: 'Só dá para excluir função sem ninguém nela.', botao: 'Excluir', perigo: true });
+                if (!r) return;
+                const d = await trocarArvore(req(`/api/admin/funcoes/${f.id}`, { method: 'DELETE' }), 'Função excluída.');
+                if (d) { atual = null; sujo = false; painel.innerHTML = '<div class="fn-painel__vazio"><i class="fas fa-id-badge" aria-hidden="true"></i>Escolha uma função.</div>'; }
+            } },
+        ]));
+    }
+
+    function atualizarResumo() {
+        const n = Object.values(marcadas).filter(Boolean).length;
+        const el = document.getElementById('fnResumo');
+        el.textContent = sujo ? `${plural(n, 'acesso', 'acessos')} · não salvo` : plural(n, 'acesso liberado', 'acessos liberados');
+        el.classList.toggle('is-sujo', sujo);
+    }
+
+    function renderSecoes(termo) {
+        const g = grupos(termo);
+        const box = document.getElementById('fnSecoes');
+        const nomes = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        if (!nomes.length) { box.innerHTML = '<div class="cfg-nota">Nada encontrado.</div>'; atualizarResumo(); return; }
+        box.innerHTML = nomes.map((secao) => {
+            const itens = Object.values(g[secao]).flat();
+            const n = itens.filter((p) => marcadas[p.key]).length;
+            const aberta = termo || abertas.has(secao);
+            return `
+                <details class="fn-secao" data-secao="${esc(secao)}" ${aberta ? 'open' : ''}>
+                    <summary><span>${esc(secao)}</span><em class="${n ? 'is-algum' : ''}">${n}/${itens.length}</em>
+                        <button type="button" class="fn-todas" data-todas="${esc(secao)}" data-valor="${n < itens.length}">${n < itens.length ? 'Marcar todas' : 'Desmarcar todas'}</button>
+                    </summary>
+                    ${Object.keys(g[secao]).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((sub) => `
+                        ${sub ? `<div class="fn-sub">${esc(sub)}</div>` : ''}
+                        ${g[secao][sub].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((p) => `
+                            <label class="fn-perm"><input type="checkbox" data-chave="${esc(p.key)}" ${marcadas[p.key] ? 'checked' : ''}><span>${esc(p.nome)}</span></label>`).join('')}
+                    `).join('')}
+                </details>`;
+        }).join('');
+        atualizarResumo();
+    }
+
+    painel.addEventListener('toggle', (e) => {
+        const d = e.target.closest?.('[data-secao]');
+        if (d) { if (d.open) abertas.add(d.dataset.secao); else abertas.delete(d.dataset.secao); }
+    }, true);
+    painel.addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-chave]');
+        if (!cb) return;
+        marcadas[cb.dataset.chave] = cb.checked;
+        sujo = true;
+        renderSecoes((document.getElementById('fnBusca')?.value || '').trim().toLowerCase());
+    });
+    painel.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-todas]');
+        if (!b) return;
+        e.preventDefault();
+        const valor = b.dataset.valor === 'true';
+        const termo = (document.getElementById('fnBusca')?.value || '').trim().toLowerCase();
+        Object.values(grupos(termo)[b.dataset.todas] || {}).flat().forEach((p) => { marcadas[p.key] = valor; });
+        abertas.add(b.dataset.todas);
+        sujo = true;
+        renderSecoes(termo);
+    });
+
+    async function salvar() {
+        const d = await trocarArvore(req(`/api/admin/funcoes/${atual.id}/permissoes`, { method: 'PUT', body: { permissoes: marcadas } }), 'Acesso salvo. Vale na hora para quem está nesta função.');
+        if (d) { sujo = false; atual = acharFuncao(atual.id); atualizarResumo(); }
+    }
+
+    // ------------------------------------------------------- departamento
     document.getElementById('depAddForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const input = document.getElementById('depNome');
         if (!input.value.trim()) { input.focus(); return; }
-        try {
-            const d = await req('/api/admin/departamentos', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nome: input.value }),
-            });
-            input.value = '';
-            render(d.departamentos);
-            toast('Departamento adicionado.', 'success');
-        } catch (err) {
-            toast(err.message, 'error');
-        }
+        const d = await trocarArvore(req('/api/admin/departamentos', { method: 'POST', body: { nome: input.value } }), 'Departamento adicionado.');
+        if (d) input.value = '';
     });
 
-    req('/api/admin/departamentos')
-        .then((d) => render(d.departamentos))
-        .catch((err) => { box.innerHTML = `<div class="cfg-nota">${esc(err.message)}</div>`; });
+    carregar().catch((err) => { arvoreEl.innerHTML = `<div class="cfg-nota">${esc(err.message)}</div>`; });
 })();
 </script>
 {% endblock %}

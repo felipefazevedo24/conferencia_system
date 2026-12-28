@@ -280,6 +280,42 @@ def is_admin_session() -> bool:
     return is_admin_role(session.get("role"))
 
 
+def funcao_id_do_usuario(username: str | None) -> int | None:
+    from .models import UsuarioFuncao
+
+    if not username:
+        return None
+    row = UsuarioFuncao.query.filter_by(username=username).first()
+    return row.funcao_id if row else None
+
+
+def get_funcao_permissions(funcao_id: int) -> dict:
+    from .models import PermissaoAcesso
+
+    liberadas = {
+        row.permission_key
+        for row in PermissaoAcesso.query.filter_by(scope_type="FUNCAO", scope_id=str(funcao_id), allow=True).all()
+    }
+    return {key: key in liberadas for key in PERMISSION_CATALOG.keys()}
+
+
+def get_base_user_permissions(username: str | None, role: str | None) -> dict:
+    """O acesso da pessoa antes das exceções dela (scope USER): o da função,
+    se já tiver uma; senão o do cargo antigo (padrão do código + ajustes do
+    cargo). Pode levantar erro de banco - quem chama trata."""
+    funcao_id = funcao_id_do_usuario(username)
+    if funcao_id:
+        return get_funcao_permissions(funcao_id)
+
+    from .models import PermissaoAcesso
+
+    effective = get_base_role_permissions(role)
+    for row in PermissaoAcesso.query.filter_by(scope_type="ROLE", scope_id=role).all():
+        if row.permission_key in PERMISSION_CATALOG:
+            effective[row.permission_key] = bool(row.allow)
+    return effective
+
+
 def _resolve_permissions(username: str | None = None, role: str | None = None) -> dict:
     role = (role or session.get("role") or "").strip()
     username = (username or session.get("username") or "").strip()
@@ -306,9 +342,7 @@ def _resolve_permissions(username: str | None = None, role: str | None = None) -
     try:
         from .models import PermissaoAcesso
 
-        for row in PermissaoAcesso.query.filter_by(scope_type="ROLE", scope_id=role).all():
-            if row.permission_key in PERMISSION_CATALOG:
-                effective[row.permission_key] = bool(row.allow)
+        effective = get_base_user_permissions(username, role)
 
         for row in PermissaoAcesso.query.filter_by(scope_type="USER", scope_id=username).all():
             if row.permission_key in PERMISSION_CATALOG:

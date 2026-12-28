@@ -21,8 +21,8 @@ PERM_FROTA = "MANAGE_LOGISTICA_VIAGEM_CADASTROS"
 _SECOES = [
     ("Geral", "usuarios", "/admin/usuarios", "fa-user-lock", "Usuários e acessos",
      "Quem entra no Sync e o que cada um pode fazer.", lambda: has_permission("PAGE_ADMIN_USUARIOS")),
-    ("Geral", "departamentos", "/admin/configuracao/departamentos", "fa-building", "Departamentos",
-     "Usados nas viagens e no rateio do combustível.", lambda: has_permission(PERM)),
+    ("Geral", "departamentos", "/admin/configuracao/departamentos", "fa-building", "Departamentos e funções",
+     "Cargos, funções e o que cada função acessa.", lambda: has_permission(PERM)),
     ("Geral", "avisos", "/admin/atualizacoes", "fa-bullhorn", "Avisos de atualização",
      "Comunicado que aparece no login.", lambda: has_permission("PAGE_ADMIN_ATUALIZACOES")),
     ("Geral", "alertas", "/admin/configuracao/alertas", "fa-bell", "Alertas da Bia",
