@@ -262,14 +262,39 @@
                         <i class="fas fa-chevron-right nav-chevron"></i>
                     </button>
                     <div class="submenu-panel" id="menu-compras">
-                        {% if can_access('PAGE_UPLOAD') or can_access('PAGE_XML_AUDITOR') or can_access('PAGE_LANCAMENTO') %}<a href="/upload" class="list-group-item list-group-item-action"><i class="fas fa-file-import"></i> Documento de entrada</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_CPS') %}<a href="/compras" class="list-group-item list-group-item-action"><i class="fas fa-cart-shopping"></i> Compras CPS</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_SPEND') %}<a href="/compras/spend" class="list-group-item list-group-item-action"><i class="fas fa-chart-column"></i> Spend de Compras</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_SOLICITACOES') %}<a href="/compras/solicitacoes" class="list-group-item list-group-item-action"><i class="fas fa-clipboard-check"></i> Solicitações de compra</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_HOMOLOGACAO') or can_access('PAGE_COMPRAS_HOMOLOGACAO_FINANCEIRO') %}<a href="/compras/homologacao" class="list-group-item list-group-item-action"><i class="fas fa-certificate"></i> Homologação de fornecedores</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_ST_COTACAO') or can_access('PAGE_COMPRAS_ST_ANALISE') %}<a href="/compras/servico-terceiro" class="list-group-item list-group-item-action"><i class="fas fa-industry"></i> Serviço terceiro</a>{% endif %}
-                        {% if can_access('PAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') or can_access('MANAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') or can_access('PAGE_LANCAMENTO') %}<a href="/compras/divergencias-recebimento" class="list-group-item list-group-item-action"><i class="fas fa-triangle-exclamation"></i> Divergências de recebimento</a>{% endif %}
-                        {% if can_access('PAGE_CADASTRO_WORKFLOW') %}<a href="/cadastros/" class="list-group-item list-group-item-action"><i class="fas fa-diagram-project"></i> Workflow de cadastros</a>{% endif %}
+
+                        {% if can_access('PAGE_COMPRAS_CPS') or can_access('PAGE_COMPRAS_SOLICITACOES') or can_access('PAGE_COMPRAS_ST_COTACAO') or can_access('PAGE_COMPRAS_ST_ANALISE') or can_access('PAGE_COMPRAS_SPEND') %}
+                        <div class="submenu-subgroup" data-subgroup="compras-pedidos">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-cart-shopping submenu-icon"></i> Pedidos e cotações <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                {% if can_access('PAGE_COMPRAS_CPS') %}<a href="/compras" class="list-group-item list-group-item-action"><i class="fas fa-cart-shopping"></i> Compras CPS</a>{% endif %}
+                                {% if can_access('PAGE_COMPRAS_SOLICITACOES') %}<a href="/compras/solicitacoes" class="list-group-item list-group-item-action"><i class="fas fa-clipboard-check"></i> Solicitações de compra</a>{% endif %}
+                                {% if can_access('PAGE_COMPRAS_ST_COTACAO') or can_access('PAGE_COMPRAS_ST_ANALISE') %}<a href="/compras/servico-terceiro" class="list-group-item list-group-item-action"><i class="fas fa-industry"></i> Serviço terceiro</a>{% endif %}
+                                {% if can_access('PAGE_COMPRAS_SPEND') %}<a href="/compras/spend" class="list-group-item list-group-item-action"><i class="fas fa-chart-column"></i> Spend de Compras</a>{% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if can_access('PAGE_UPLOAD') or can_access('PAGE_XML_AUDITOR') or can_access('PAGE_LANCAMENTO') or can_access('PAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') or can_access('MANAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') %}
+                        <div class="submenu-subgroup" data-subgroup="compras-notas">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-file-invoice submenu-icon"></i> Notas de entrada <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                {% if can_access('PAGE_UPLOAD') or can_access('PAGE_XML_AUDITOR') or can_access('PAGE_LANCAMENTO') %}<a href="/upload" class="list-group-item list-group-item-action"><i class="fas fa-file-import"></i> Documento de entrada</a>{% endif %}
+                                {% if can_access('PAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') or can_access('MANAGE_COMPRAS_DIVERGENCIA_RECEBIMENTO') or can_access('PAGE_LANCAMENTO') %}<a href="/compras/divergencias-recebimento" class="list-group-item list-group-item-action"><i class="fas fa-triangle-exclamation"></i> Divergências de recebimento</a>{% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if can_access('PAGE_COMPRAS_HOMOLOGACAO') or can_access('PAGE_COMPRAS_HOMOLOGACAO_FINANCEIRO') or can_access('PAGE_CADASTRO_WORKFLOW') %}
+                        <div class="submenu-subgroup" data-subgroup="compras-cadastros">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-address-card submenu-icon"></i> Fornecedores e cadastros <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                {% if can_access('PAGE_COMPRAS_HOMOLOGACAO') or can_access('PAGE_COMPRAS_HOMOLOGACAO_FINANCEIRO') %}<a href="/compras/homologacao" class="list-group-item list-group-item-action"><i class="fas fa-certificate"></i> Homologação de fornecedores</a>{% endif %}
+                                {% if can_access('PAGE_CADASTRO_WORKFLOW') %}<a href="/cadastros/" class="list-group-item list-group-item-action"><i class="fas fa-diagram-project"></i> Workflow de cadastros</a>{% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
                     </div>
                 </div>
                 {% endif %}
@@ -631,6 +656,7 @@
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/eui.js?v={{ asset_version }}"></script>
 <script>
 const RECENTS_KEY = "columbia_sync_home_recents";
 const FAVORITES_KEY = "columbia_sync_home_favorites";

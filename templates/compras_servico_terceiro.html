@@ -6,10 +6,14 @@
 {% block extra_head %}
 <style>
     .st-wrap { display: grid; gap: 18px; }
-    .st-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .st-tab { border: 1px solid var(--eui-border); background: var(--eui-surface); border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--eui-text); }
-    .st-tab.active { background: var(--eui-primary); color: #fff; border-color: var(--eui-primary); }
-    .st-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .st-tabs { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--eui-border); }
+    .st-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 14px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--eui-muted); cursor: pointer; }
+    .st-tab.active { color: var(--eui-primary); border-bottom-color: var(--eui-primary); }
+    .st-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--eui-border); }
+    .st-sub { display: block; color: var(--eui-muted); font-size: 11.5px; }
+    #st-cot-tbody tr[data-abrir] { cursor: pointer; }
+    #st-cot-tbody tr[data-abrir]:hover td { background: var(--eui-surface-3); }
+    .st-seta { color: var(--eui-muted-2, #94a3b8); }
     .st-table-wrap { overflow-x: auto; }
     .st-empty { padding: 32px 20px; text-align: center; color: var(--eui-muted); font-weight: 600; }
     .st-modal { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; background: rgba(15, 23, 42, .55); padding: 20px; }
@@ -42,32 +46,38 @@
 
 {% block content %}
 <div class="st-wrap">
-    <div class="st-tabs">
-        <button class="st-tab active" data-aba="cotacoes"><i class="fas fa-file-signature"></i> Cotações</button>
-        {% if pode_analisar %}
-        <button class="st-tab" data-aba="fornecedores"><i class="fas fa-address-book"></i> Fornecedores</button>
-        <button class="st-tab" data-aba="tipos"><i class="fas fa-tags"></i> Tipos de serviço</button>
-        {% endif %}
-    </div>
-
-    <div class="eui-card" id="aba-cotacoes">
-        <div class="st-bar">
-            <span class="st-muted">A Engenharia cria a cotação com os desenhos; cada fornecedor responde pelo próprio link e Compras escolhe o vencedor.</span>
-            {% if pode_cotar %}<button class="eui-btn eui-btn--primary" id="st-btn-nova"><i class="fas fa-plus"></i> Nova cotação</button>{% endif %}
+    <header class="eui-page-header">
+        <div>
+            <div class="eui-page-header__eyebrow">Compras · Pedidos e cotações</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-industry"></i> Serviço terceiro</h1>
+            <p class="eui-page-header__sub">Cotação de serviço com desenho: cada fornecedor responde pelo próprio link.</p>
         </div>
+        {% if pode_cotar %}<button class="eui-btn eui-btn--primary" id="st-btn-nova"><i class="fas fa-plus"></i> Nova cotação</button>{% endif %}
+    </header>
+
+    <div class="eui-card" style="padding:0;">
+    <nav class="st-tabs" role="tablist">
+        <button class="st-tab active" data-aba="cotacoes" role="tab">Cotações</button>
+        {% if pode_analisar %}
+        <button class="st-tab" data-aba="fornecedores" role="tab">Fornecedores</button>
+        <button class="st-tab" data-aba="tipos" role="tab">Tipos de serviço</button>
+        {% endif %}
+    </nav>
+
+    <section id="aba-cotacoes">
         <div class="st-table-wrap">
             <table class="erp-table">
-                <thead><tr><th>Nº</th><th>Serviço</th><th>Criada</th><th>Peças</th><th>Propostas</th><th>Status</th><th>Vencedor / OC</th><th></th></tr></thead>
-                <tbody id="st-cot-tbody"><tr><td colspan="8" class="st-empty">Carregando…</td></tr></tbody>
+                <thead><tr><th>Cotação</th><th>Criada</th><th class="st-num">Peças</th><th class="st-num">Propostas</th><th>Status</th><th>Vencedor / OC</th><th></th></tr></thead>
+                <tbody id="st-cot-tbody"><tr><td colspan="7" class="st-empty">Carregando…</td></tr></tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     {% if pode_analisar %}
-    <div class="eui-card hidden" id="aba-fornecedores">
+    <section class="hidden" id="aba-fornecedores">
         <div class="st-bar">
-            <span class="st-muted">Só recebe cotação o fornecedor com a homologação <strong>Homologado</strong> e dentro da validade, ou cadastrado por Compras sem homologação, até a data liberada.</span>
-            <button class="eui-btn eui-btn--primary" id="st-btn-novo-forn"><i class="fas fa-plus"></i> Novo fornecedor</button>
+            <span class="st-muted">Recebe cotação: homologado e na validade, ou liberado sem homologação até a data.</span>
+            <button class="eui-btn eui-btn--subtle eui-btn--sm" id="st-btn-novo-forn"><i class="fas fa-plus"></i> Novo fornecedor</button>
         </div>
         <div class="st-table-wrap">
             <table class="erp-table">
@@ -75,14 +85,12 @@
                 <tbody id="st-forn-tbody"><tr><td colspan="5" class="st-empty">Carregando…</td></tr></tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <div class="eui-card hidden" id="aba-tipos">
-        <div class="st-bar">
-            <div style="display:flex; gap:8px;">
-                <input type="text" id="st-tipo-nome" class="eui-input" placeholder="Novo tipo (ex.: Galvanização)" maxlength="80">
-                <button class="eui-btn eui-btn--primary" id="st-btn-tipo"><i class="fas fa-plus"></i> Adicionar</button>
-            </div>
+    <section class="hidden" id="aba-tipos">
+        <div class="st-bar" style="justify-content:flex-start;">
+            <input type="text" id="st-tipo-nome" class="eui-input" placeholder="Novo tipo (ex.: Galvanização)" maxlength="80" style="max-width:320px;">
+            <button class="eui-btn eui-btn--subtle eui-btn--sm" id="st-btn-tipo"><i class="fas fa-plus"></i> Adicionar</button>
         </div>
         <div class="st-table-wrap">
             <table class="erp-table">
@@ -90,8 +98,9 @@
                 <tbody id="st-tipo-tbody"></tbody>
             </table>
         </div>
-    </div>
+    </section>
     {% endif %}
+    </div>
 </div>
 
 <!-- Nova cotacao -->
@@ -194,6 +203,21 @@
     </div>
 </div>
 
+<!-- Confirmacao (no lugar do confirm/prompt do navegador) -->
+<div class="st-modal" id="st-modal-conf">
+    <div class="st-modal__box is-narrow">
+        <div class="st-modal__head"><h3 class="st-modal__title" id="st-conf-titulo"></h3></div>
+        <div class="st-modal__body">
+            <div id="st-conf-texto" style="font-size:13.5px;"></div>
+            <textarea id="st-conf-input" class="eui-input hidden" rows="3"></textarea>
+        </div>
+        <div class="st-modal__foot">
+            <button class="eui-btn eui-btn--ghost" id="st-conf-nao">Voltar</button>
+            <button class="eui-btn eui-btn--primary" id="st-conf-sim">Confirmar</button>
+        </div>
+    </div>
+</div>
+
 <div class="st-toast" id="st-toast"></div>
 {% endblock %}
 
@@ -226,6 +250,29 @@
         return data;
     }
 
+    // Devolve o texto digitado (ou "" sem campo) ao confirmar; null ao voltar.
+    function pedir({ titulo, texto, campo, botao, perigo }) {
+        return new Promise((resolve) => {
+            $("st-conf-titulo").textContent = titulo;
+            $("st-conf-texto").textContent = texto || "";
+            const input = $("st-conf-input");
+            input.classList.toggle("hidden", !campo);
+            input.value = "";
+            input.placeholder = campo || "";
+            const sim = $("st-conf-sim"), nao = $("st-conf-nao");
+            sim.textContent = botao || "Confirmar";
+            sim.className = "eui-btn " + (perigo ? "eui-btn--danger" : "eui-btn--primary");
+            const fim = (valor) => { $("st-modal-conf").classList.remove("open"); sim.onclick = nao.onclick = null; resolve(valor); };
+            sim.onclick = () => {
+                if (campo && !input.value.trim()) { input.focus(); return; }
+                fim(campo ? input.value.trim() : "");
+            };
+            nao.onclick = () => fim(null);
+            $("st-modal-conf").classList.add("open");
+            (campo ? input : sim).focus();
+        });
+    }
+
     document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => b.closest(".st-modal").classList.remove("open")));
 
     // ── Abas ──
@@ -247,21 +294,22 @@
     }
 
     // ── Cotacoes ──
-    const COR_STATUS = { Aberta: "#b45309", Fechada: "#15803d", Cancelada: "#64748b" };
+    const COR_STATUS = { Aberta: "warning", Fechada: "success", Cancelada: "neutral" };
+    const badge = (st) => `<span class="eui-badge eui-badge--${COR_STATUS[st] || "neutral"}">${esc(st)}</span>`;
     async function carregarCotacoes() {
         try {
             const { cotacoes } = await api("/api/compras/st/cotacoes");
             $("st-cot-tbody").innerHTML = cotacoes.length ? cotacoes.map((c) => `
-                <tr>
-                    <td><strong>${esc(c.numero)}</strong></td><td>${esc(c.tipo)}</td>
-                    <td>${esc(c.criado_em)}<br><span class="st-muted">${esc(c.criado_por || "")}</span></td>
-                    <td>${c.qtd_itens}</td><td>${c.qtd_recebidas} de ${c.qtd_fornecedores}</td>
-                    <td><span class="eui-badge" style="background:${COR_STATUS[c.status]}1a; color:${COR_STATUS[c.status]};">${esc(c.status)}</span></td>
-                    <td>${esc(c.vencedora || "—")}${c.cod_ordem_compra ? `<br><span class="st-muted">OC ${esc(c.cod_ordem_compra)}</span>` : ""}</td>
-                    <td style="text-align:right;"><button class="eui-btn eui-btn--ghost eui-btn--sm" data-abrir="${c.id}"><i class="fas fa-eye"></i> Abrir</button></td>
-                </tr>`).join("") : '<tr><td colspan="8" class="st-empty">Nenhuma cotação ainda.</td></tr>';
+                <tr data-abrir="${c.id}">
+                    <td><strong>${esc(c.numero)}</strong><span class="st-sub">${esc(c.tipo)}</span></td>
+                    <td>${esc(c.criado_em)}<span class="st-sub">${esc(c.criado_por || "")}</span></td>
+                    <td class="st-num">${c.qtd_itens}</td><td class="st-num">${c.qtd_recebidas} de ${c.qtd_fornecedores}</td>
+                    <td>${badge(c.status)}</td>
+                    <td>${c.vencedora ? esc(c.vencedora) : '<span class="st-muted">—</span>'}${c.cod_ordem_compra ? `<span class="st-sub">OC ${esc(c.cod_ordem_compra)}</span>` : ""}</td>
+                    <td class="st-num"><i class="fas fa-chevron-right st-seta"></i></td>
+                </tr>`).join("") : '<tr><td colspan="7" class="st-empty">Nenhuma cotação ainda.</td></tr>';
         } catch (err) {
-            $("st-cot-tbody").innerHTML = `<tr><td colspan="8" class="st-empty">${esc(err.message)}</td></tr>`;
+            $("st-cot-tbody").innerHTML = `<tr><td colspan="7" class="st-empty">${esc(err.message)}</td></tr>`;
         }
     }
     $("st-cot-tbody").addEventListener("click", (e) => { const b = e.target.closest("[data-abrir]"); if (b) abrirCotacao(b.dataset.abrir); });
@@ -388,7 +436,7 @@
     async function abrirCotacao(id) {
         const { cotacao: c } = await api(`/api/compras/st/cotacoes/${id}`);
         cotacaoAtual = c;
-        $("st-det-titulo").innerHTML = `<i class="fas fa-file-signature"></i> ${esc(c.numero)} — ${esc(c.tipo)} <span class="eui-badge" style="background:${COR_STATUS[c.status]}1a; color:${COR_STATUS[c.status]};">${esc(c.status)}</span>`;
+        $("st-det-titulo").innerHTML = `${esc(c.numero)} — ${esc(c.tipo)} ${badge(c.status)}`;
         const recebidas = c.respostas.filter((r) => r.status === "Recebida").sort((a, b) => a.total_net - b.total_net);
         const itensHtml = c.itens.map((i) => `
             <tr><td>${i.ordem}</td><td>${esc(i.codigo || "—")}</td><td>${esc(i.descricao)}</td><td class="st-num">${i.quantidade}</td><td>${esc(i.n_os || "—")}</td>
@@ -450,11 +498,11 @@
         try {
             const esc_ = e.target.closest("[data-escolher]");
             if (esc_) {
-                let justificativa = "";
-                if (esc_.dataset.sugerida !== "1") {
-                    justificativa = prompt("Esta não é a proposta de menor total net. Informe a justificativa:") || "";
-                    if (!justificativa.trim()) { toast("Justificativa obrigatória para escolher outra proposta.", "error"); return; }
-                } else if (!confirm("Confirmar esta proposta como vencedora? O fornecedor será avisado por e-mail.")) return;
+                const sugerida = esc_.dataset.sugerida === "1";
+                const justificativa = await pedir(sugerida
+                    ? { titulo: "Escolher vencedor", texto: "O fornecedor será avisado por e-mail.", botao: "Escolher" }
+                    : { titulo: "Escolher vencedor", texto: "Não é a proposta de menor total net.", campo: "Justificativa", botao: "Escolher" });
+                if (justificativa === null) return;
                 const r = await api(`/api/compras/st/cotacoes/${c.id}/escolher`, { method: "POST", body: JSON.stringify({ resposta_id: +esc_.dataset.escolher, justificativa }) });
                 toast(r.message, r.message.includes("NÃO") ? "error" : "success");
                 abrirCotacao(c.id); carregarCotacoes();
@@ -479,7 +527,7 @@
                 const r = await api(`/api/compras/st/cotacoes/${c.id}/oc`, { method: "POST", body: JSON.stringify({ cod_ordem_compra: $("st-det-oc").value }) });
                 toast(r.message, "success"); carregarCotacoes();
             } else if (e.target.closest("#st-det-cancelar")) {
-                if (!confirm("Cancelar esta cotação? Os links dos fornecedores deixam de valer.")) return;
+                if (await pedir({ titulo: "Cancelar cotação", texto: "Os links dos fornecedores deixam de valer.", botao: "Cancelar cotação", perigo: true }) === null) return;
                 const r = await api(`/api/compras/st/cotacoes/${c.id}/cancelar`, { method: "POST" });
                 toast(r.message, "success"); abrirCotacao(c.id); carregarCotacoes();
             }

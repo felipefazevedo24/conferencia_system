@@ -185,7 +185,10 @@ Checklist completo:
    ganha tudo automaticamente; avalie incluir no cargo certo em
    `BASE_ROLE_PERMISSIONS`.
 5. `conferencia_app/__init__.py` — importar e registrar o blueprint.
-6. `templates/<modulo>.html` — estende `base.html`, usa as classes `eui-*`.
+6. `templates/<modulo>.html` — estende `base.html` e segue o
+   **`docs/UI_PADRAO.md`** (anatomia da tela, componentes `eui-*` e
+   `window.eui`, cores de status, textos pra leigo). Tela nova ou mexida
+   sai no padrão; nada de `alert`/`confirm`/`prompt`.
 7. `templates/base.html` — link no menu **e** a permissão nova no `{% if %}`
    que abre a seção (esquecer o segundo esconde a seção inteira de quem só
    tem a permissão nova — já aconteceu).

@@ -369,3 +369,80 @@
     .eui-row__actions { justify-content: flex-end; flex-wrap: wrap; }
     .eui-toolbar__search { min-width: 0; }
 }
+
+/* ============================================================================
+ * Fase 2 — componentes de tela padrão (regras em docs/UI_PADRAO.md).
+ * Antes cada tela copiava a sua versão destes; agora é uma só.
+ * ========================================================================== */
+
+/* Abas dentro do card (sublinhado) */
+.eui-tabs { display: flex; gap: 4px; padding: 0 var(--eui-space-2); border-bottom: 1px solid var(--eui-border); overflow-x: auto; }
+.eui-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 14px; font-family: var(--eui-font); font-size: 13.5px; font-weight: 700; color: var(--eui-muted); cursor: pointer; white-space: nowrap; }
+.eui-tab:hover { color: var(--eui-text); }
+.eui-tab.is-active { color: var(--eui-primary); border-bottom-color: var(--eui-primary); }
+.eui-tab .eui-badge { margin-left: 6px; }
+
+/* Barra de filtros e linha de totais (topo do card da tabela) */
+.eui-filterbar { display: flex; gap: var(--eui-space-2); flex-wrap: wrap; align-items: center; padding: var(--eui-space-3) var(--eui-space-4); border-bottom: 1px solid var(--eui-border); }
+.eui-filterbar .eui-input, .eui-filterbar .eui-select { width: auto; }
+.eui-filterbar input[type=date] { width: 150px; }
+.eui-filterbar__grow { flex: 1; min-width: 220px; }
+.eui-filterbar__end { margin-left: auto; display: flex; gap: var(--eui-space-2); align-items: center; }
+.eui-totals { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; padding: 10px var(--eui-space-4); border-bottom: 1px solid var(--eui-border); font-size: 13px; color: var(--eui-text-soft); }
+.eui-totals b { color: var(--eui-text); font-variant-numeric: tabular-nums; }
+
+/* Segmentado (2 a 4 opções exclusivas) */
+.eui-seg { display: inline-flex; border: 1px solid var(--eui-border-strong); border-radius: var(--eui-radius-sm); overflow: hidden; }
+.eui-seg button { border: 0; background: var(--eui-surface); padding: 0 14px; min-height: 36px; font-family: var(--eui-font); font-size: 13px; font-weight: 600; color: var(--eui-muted); cursor: pointer; }
+.eui-seg button + button { border-left: 1px solid var(--eui-border-strong); }
+.eui-seg button.is-active { background: var(--eui-primary-soft); color: var(--eui-primary-soft-text); }
+
+/* Tabela padrão: .erp-table + estes auxiliares */
+.eui-table-wrap { overflow-x: auto; }
+.eui-table-wrap--scroll { max-height: 640px; overflow-y: auto; }
+.eui-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.eui-nowrap { white-space: nowrap; }
+.eui-code { font-weight: 700; white-space: nowrap; }
+.eui-sub { display: block; color: var(--eui-muted); font-size: 11.5px; font-weight: 500; }
+.eui-muted { color: var(--eui-muted); }
+.eui-pos { color: var(--eui-success); }
+.eui-neg { color: var(--eui-danger); }
+tr.is-clickable { cursor: pointer; }
+tr.is-clickable:hover td { background: var(--eui-surface-3); }
+.eui-row-arrow { color: var(--eui-muted-2); }
+.eui-state { padding: 32px 16px; text-align: center; color: var(--eui-muted); font-weight: 600; font-size: 13px; }
+
+/* Diálogo: <dialog class="eui-dialog">. "dialog.eui-dialog" ganha do
+   ".content-body > *" (margin 0 auto) do ui_erp.css, que grudava no topo. */
+dialog.eui-dialog { margin: auto; }
+.eui-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: var(--eui-radius-lg); background: var(--eui-surface); color: var(--eui-text); box-shadow: var(--eui-shadow-lg); font-family: var(--eui-font); }
+.eui-dialog--lg { width: min(1000px, calc(100vw - 32px)); }
+.eui-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.eui-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--eui-space-3); padding: 18px 22px 0; }
+.eui-dialog__title { margin: 0; font-size: 17px; font-weight: 800; }
+.eui-dialog__body { display: grid; gap: 14px; padding: 16px 22px; overflow-y: auto; }
+.eui-dialog__foot { display: flex; justify-content: flex-end; gap: var(--eui-space-2); padding: 0 22px 20px; }
+.eui-dialog__error { min-height: 16px; font-size: 12.5px; font-weight: 600; color: var(--eui-danger); }
+.eui-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .eui-grid-2 { grid-template-columns: 1fr; } }
+
+/* Aviso de integração fora / atenção no topo da tela */
+.eui-banner { border-left: 4px solid var(--eui-warning); padding: 10px 14px; background: var(--eui-surface); border-radius: var(--eui-radius-sm); font-size: 13px; font-weight: 600; box-shadow: var(--eui-shadow-xs); }
+.eui-banner--danger { border-left-color: var(--eui-danger); }
+.eui-banner--info { border-left-color: var(--eui-info); }
+
+/* O ui_erp.css pinta input[type=text|date|number...] e select de branco fixo
+   com prioridade maior que .eui-input; aqui o componente volta a mandar
+   (e no tema escuro o campo deixava de ficar branco). */
+input.eui-input, select.eui-select, textarea.eui-textarea {
+    width: 100%; padding: 8px 12px; border-radius: var(--eui-radius-sm);
+    border: 1px solid var(--eui-border-strong); background: var(--eui-surface);
+    font-size: 13px; color: var(--eui-text);
+}
+.eui-filterbar input.eui-input, .eui-filterbar select.eui-select { width: auto; }
+.eui-filterbar input.eui-input[type=date] { width: 150px; }
+.eui-filterbar input.eui-input.eui-filterbar__grow { flex: 1; }
+[data-theme="escuro"] input.eui-input, [data-theme="escuro"] select.eui-select { color-scheme: dark; }
+
+/* Cabeçalho da tabela com cor fixa clara no ui_erp.css: no escuro ficava branco. */
+[data-theme="escuro"] .erp-table th { background: var(--eui-surface-2); color: var(--eui-muted); }
