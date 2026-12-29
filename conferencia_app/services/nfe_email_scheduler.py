@@ -16,6 +16,8 @@ from typing import Any
 from flask import Flask
 from ..tempo import agora_br
 
+MAX_NFS_POR_CICLO = 5
+
 _LOCK = threading.Lock()
 _STATE: dict[str, Any] = {
     "thread": None,
@@ -80,9 +82,12 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
             if row.numero_nf
         }
 
-        # NF que já foi tentada há menos de 1h e não gerou log fica de fora:
-        # só NF nova (ou falha antiga) gera consulta individual no GRV.
-        limite_retentativa = agora_br() - timedelta(hours=1)
+        # NF que já foi tentada há menos de 6h e não gerou log fica de fora:
+        # só NF nova (ou falha antiga) gera consulta individual no GRV. E no
+        # máximo MAX_NFS_POR_CICLO por rodada (a lista vem das mais novas),
+        # pra um passivo grande não virar rajada de consultas no bridge.
+        limite_retentativa = agora_br() - timedelta(hours=6)
+        consultadas = 0
         tentativas = {t.numero_nf: t for t in NfeEmailTentativa.query.all()}
 
         enviadas = 0
@@ -107,6 +112,9 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
             if tentativa and tentativa.tentado_em > limite_retentativa:
                 ignoradas += 1
                 continue
+            if consultadas >= MAX_NFS_POR_CICLO:
+                break
+            consultadas += 1
             if tentativa:
                 tentativa.tentado_em = agora_br()
             else:
