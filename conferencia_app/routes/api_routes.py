@@ -5537,7 +5537,7 @@ _RECEB_BUCKETS = {
 
 
 @api_bp.route("/api/conferencia/dashboard")
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def conferencia_dashboard():
     """Dashboard unificado da conferência de recebimento (layout igual à expedição).
 
@@ -5727,7 +5727,7 @@ def excluir_nota_pendente():
 
 
 @api_bp.route("/api/itens/<nota>")
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def buscar_itens(nota):
     documento_ref = request.args.get("documento_ref")
     chave_acesso = request.args.get("chave_acesso") or request.args.get("chave")
@@ -5832,7 +5832,7 @@ def buscar_itens(nota):
 
 
 @api_bp.route("/api/lock/release", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def release_lock():
     data = request.get_json(silent=True) or {}
     payload = nota_schema.load(data)
@@ -5842,7 +5842,7 @@ def release_lock():
 
 
 @api_bp.route("/api/lock/heartbeat", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def lock_heartbeat():
     data = request.get_json(silent=True) or {}
     payload = nota_schema.load(data)
@@ -5976,7 +5976,7 @@ def listar_tentativas_conferencia(nota):
 
 
 @api_bp.route("/validar", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 @exige_trilha("recebimento-conferir")
 def validar():
     user = session["username"]
@@ -6400,7 +6400,7 @@ MOTIVOS_SEM_CONFERENCIA_LOGISTICA = {
 
 
 @api_bp.route("/api/conferencia/sem_conferencia_logistica", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def concluir_sem_conferencia_logistica():
     """Conclui o recebimento sem contagem física quando o material não passou pela
     conferência logística (recebido em contraturno/feriado ou por outro funcionário)."""
@@ -6516,7 +6516,7 @@ def devolver_material():
 
 
 @api_bp.route("/api/recebimento/solicitar_devolucao", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def solicitar_devolucao_recebimento():
     data = devolver_schema.load(request.json or {})
     numero_nota = str(data.get("nota"))
@@ -7778,7 +7778,7 @@ def api_conferencia_historico_nota(nota):
 
 
 @api_bp.route("/api/conferencia/nota/<nota>/visualizacao")
-@roles_required("Admin", "Conferente", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def api_conferencia_visualizacao_nota(nota):
     numero_nota = str(nota).strip()
     _, _, itens_ctx = _resolve_nota_context(
@@ -7862,7 +7862,7 @@ def api_conferencia_visualizacao_nota(nota):
 
 
 @api_bp.route("/api/conferencia/divergencia-produto", methods=["POST"])
-@roles_required("Conferente", "Admin", "Fiscal", "Logística", "Comex")
+@permission_required("PAGE_CONFERENCIA")
 def conferencia_divergencia_produto():
     """Divergencia de produto: o material recebido diverge do comprado. O
     conferente registra o motivo e a NF segue para o Documento de Entrada
