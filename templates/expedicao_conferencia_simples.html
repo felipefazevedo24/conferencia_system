@@ -70,7 +70,6 @@
     .exp-fotos-wrap.show { display: block; }
     .eui-row.eui-row--sem-conf { border-color: var(--eui-danger) !important; background: color-mix(in srgb, var(--eui-danger) 6%, var(--eui-surface)) !important; }
     .eui-row.eui-row--sem-conf .eui-row__head { border-left: 4px solid var(--eui-danger); }
-    .exp-abas .eui-tab[hidden] { display: none; }
     @media (max-width: 1180px) { .exp-grid { grid-template-columns: 1fr; } }
     @media (max-width: 760px) { .exp-form-grid, .exp-meta, .exp-summary, .exp-toolbar { grid-template-columns: 1fr; } .exp-inline { flex-direction: column; align-items: stretch; } .exp-actions { flex-direction: column-reverse; } .exp-row { grid-template-columns: 1fr; gap: 8px; } .exp-row-actions { justify-content: flex-end; flex-wrap: wrap; } }
 
@@ -118,14 +117,30 @@
         </div>
     </header>
 
+    <div class="eui-stats" id="exp-abas">
+        <button type="button" class="eui-stat is-clickable" data-status="">
+            <div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-clipboard-list"></i></div>
+            <div><span class="eui-stat__label">Total</span><strong class="eui-stat__value" id="resumo-total">0</strong></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable is-active" data-status="Pendente de expedição">
+            <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-hourglass-half"></i></div>
+            <div><span class="eui-stat__label">Para expedir</span><strong class="eui-stat__value" id="resumo-pendentes">0</strong></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable" data-status="Expedido">
+            <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-truck"></i></div>
+            <div><span class="eui-stat__label">Expedidos</span><strong class="eui-stat__value" id="resumo-expedidos">0</strong></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable" data-status="Finalizado">
+            <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-circle"></i></div>
+            <div><span class="eui-stat__label">Finalizados</span><strong class="eui-stat__value" id="resumo-finalizados">0</strong></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable" data-status="Aguardando estorno">
+            <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-undo-alt"></i></div>
+            <div><span class="eui-stat__label">Aguardando estorno</span><strong class="eui-stat__value" id="resumo-aguardando">0</strong></div>
+        </button>
+    </div>
+
     <section class="eui-card" style="padding:0;">
-        <nav class="eui-tabs exp-abas" id="exp-abas">
-            <button type="button" class="eui-tab is-active" data-status="Pendente de expedição">Para expedir <span class="eui-badge eui-badge--neutral" id="resumo-pendentes">0</span></button>
-            <button type="button" class="eui-tab" data-status="Expedido">Expedidos <span class="eui-badge eui-badge--neutral" id="resumo-expedidos">0</span></button>
-            <button type="button" class="eui-tab" data-status="Aguardando estorno" id="exp-aba-estorno" hidden>Estorno pedido <span class="eui-badge eui-badge--warning" id="resumo-aguardando">0</span></button>
-            <button type="button" class="eui-tab" data-status="Finalizado">Finalizados <span class="eui-badge eui-badge--neutral" id="resumo-finalizados">0</span></button>
-            <button type="button" class="eui-tab" data-status="">Todos <span class="eui-badge eui-badge--neutral" id="resumo-total">0</span></button>
-        </nav>
         <div class="eui-filterbar">
             <input id="busca-historico" class="eui-input eui-filterbar__grow" type="search" placeholder="Orçamento, NF, cliente, placa ou conferente">
         </div>
@@ -603,11 +618,9 @@ function renderHistorico(data) {
     document.getElementById("resumo-expedidos").textContent = data?.resumo?.expedidos || 0;
     document.getElementById("resumo-finalizados").textContent = data?.resumo?.finalizados || 0;
     document.getElementById("resumo-aguardando").textContent = data?.resumo?.aguardando_estorno || 0;
-    // A aba de estorno só aparece quando há pedido (ou quando é a aba aberta).
-    document.getElementById("exp-aba-estorno").hidden = !(data?.resumo?.aguardando_estorno) && filtroStatus.value !== "Aguardando estorno";
     const registros = data?.registros || [];
     if (!registros.length) {
-        historicoLista.innerHTML = `<div class="eui-state">${buscaHistorico.value.trim() ? "Nada encontrado." : "Nenhum registro nesta aba."}</div>`;
+        historicoLista.innerHTML = `<div class="eui-state">${buscaHistorico.value.trim() ? "Nada encontrado." : "Nenhum registro nesta situação."}</div>`;
         return;
     }
     historicoLista.innerHTML = registros.map(registro => {
@@ -911,9 +924,9 @@ fotosGaleriaInput?.addEventListener("change", event => {
 });
 buscaHistorico.addEventListener("input", debounce(loadHistorico, 250));
 document.getElementById("exp-abas").addEventListener("click", (ev) => {
-    const aba = ev.target.closest(".eui-tab");
+    const aba = ev.target.closest("[data-status]");
     if (!aba) return;
-    document.querySelectorAll("#exp-abas .eui-tab").forEach((t) => t.classList.toggle("is-active", t === aba));
+    document.querySelectorAll("#exp-abas [data-status]").forEach((t) => t.classList.toggle("is-active", t === aba));
     filtroStatus.value = aba.dataset.status;
     loadHistorico();
 });

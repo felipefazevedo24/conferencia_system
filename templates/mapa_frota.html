@@ -31,8 +31,6 @@
     .fleet-kpi span{display:block;font-size:10px;font-weight:800;color:var(--map-muted);text-transform:uppercase;letter-spacing:.5px}
     .fleet-kpi strong{display:block;margin-top:2px;color:var(--map-ink);font-size:20px;font-weight:900}
     .fleet-map-card{position:relative;padding:0;overflow:hidden}
-    .fleet-map-card .eui-filterbar{font-size:13px;font-weight:600;color:var(--eui-muted)}
-    .fleet-map-card .eui-filterbar b{color:var(--eui-text)}
     #fleetMap{height:calc(100vh - 260px);min-height:520px;width:100%;background:#eef2f7}
     .fleet-marker{display:flex;align-items:center;gap:7px;background:#fff;border:2px solid var(--map-green);color:#064e3b;border-radius:999px;padding:6px 10px;box-shadow:0 10px 24px rgba(15,23,42,.20);font-size:11px;font-weight:900;white-space:nowrap}
     .fleet-marker.warn{border-color:var(--map-amber);color:#92400e}
@@ -56,17 +54,20 @@
             <h1 class="eui-page-header__title">Mapa da Frota</h1>
             <p class="eui-page-header__sub">Onde está cada veículo agora. Atualiza sozinho a cada 30 segundos.</p>
         </div>
-        <a class="eui-btn eui-btn--ghost" style="text-decoration:none;" href="/logistica/viagens"><i class="fa-solid fa-route"></i> Ir para viagens</a>
+        <div style="display:flex;gap:8px;">
+            <a class="eui-btn eui-btn--ghost" style="text-decoration:none;" href="/logistica/viagens"><i class="fa-solid fa-route"></i> Ir para viagens</a>
+            <button class="eui-btn eui-btn--ghost eui-btn--icon" type="button" onclick="carregarMapaFrota()" title="Atualizar" aria-label="Atualizar"><i class="fa-solid fa-rotate"></i></button>
+        </div>
     </header>
 
+    <div class="eui-stats">
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--info"><i class="fa-solid fa-location-dot"></i></div><div class="eui-stat__body"><span class="eui-stat__label">No mapa</span><span class="eui-stat__value" id="kpiMapa">0</span><span class="eui-stat__hint">Veículos com posição</span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--success"><i class="fa-solid fa-truck-fast"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Em viagem</span><span class="eui-stat__value" id="kpiViagem">0</span><span class="eui-stat__hint">Rodando agora</span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--warning"><i class="fa-solid fa-satellite-dish"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Sem posição</span><span class="eui-stat__value" id="kpiSemPosicao">0</span><span class="eui-stat__hint">Sem sinal do rastreador</span></div></div>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--violet"><i class="fa-solid fa-clock"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Atualização</span><span class="eui-stat__value" id="kpiAtualizacao">--:--</span><span class="eui-stat__hint">A cada 30 segundos</span></div></div>
+    </div>
+
     <section class="eui-card fleet-map-card">
-        <div class="eui-filterbar">
-            <span id="fleetMeta">Carregando posições…</span>
-            <div class="eui-filterbar__end">
-                <span id="kpiAtualizacao"></span>
-                <button class="eui-btn eui-btn--ghost eui-btn--icon" type="button" onclick="carregarMapaFrota()" title="Atualizar" aria-label="Atualizar"><i class="fa-solid fa-rotate"></i></button>
-            </div>
-        </div>
         <div id="fleetMap"></div>
         <div class="fleet-state" id="fleetState">Carregando…</div>
     </section>
@@ -171,12 +172,13 @@ async function carregarMapaFrota() {
         setTimeout(() => fleetMap.invalidateSize(), 80);
         const total = (res.veiculos || []).length;
         const rodando = (res.veiculos || []).filter(v => v.em_viagem).length;
-        document.getElementById('kpiAtualizacao').textContent = 'Atualizado às ' + fmtHour(res.gerado_em);
-        document.getElementById('fleetMeta').innerHTML = `<b>${total}</b> no mapa · <b>${rodando}</b> em viagem · <b>${res.sem_posicao || 0}</b> sem posição`;
+        document.getElementById('kpiMapa').textContent = total;
+        document.getElementById('kpiViagem').textContent = rodando;
+        document.getElementById('kpiSemPosicao').textContent = res.sem_posicao || 0;
+        document.getElementById('kpiAtualizacao').textContent = fmtHour(res.gerado_em);
         state.textContent = total ? 'Mapa atualizado' : 'Nenhum veículo com posição';
     } catch (e) {
         state.textContent = e.message || 'Não foi possível carregar o mapa.';
-        document.getElementById('fleetMeta').textContent = state.textContent;
     }
 }
 

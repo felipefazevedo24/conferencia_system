@@ -644,13 +644,42 @@
         <!-- ===== FILA POR ETAPA ===== -->
         <div class="de-view" id="de-stage-view">
 
+        <div class="eui-stats" id="de-metrics" style="margin-top:16px;">
+            <button type="button" class="eui-stat is-clickable" data-filter="importados_hoje">
+                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-file-import"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Importadas hoje</span>
+                    <span class="eui-stat__value" id="de-m-importados-hoje">0</span>
+                    <span class="eui-stat__hint">Chegaram hoje, qualquer etapa</span>
+                </div>
+            </button>
+            <button type="button" class="eui-stat is-clickable" data-filter="auditoria">
+                <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-magnifying-glass"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Em auditoria</span>
+                    <span class="eui-stat__value" id="de-m-auditoria">0</span>
+                    <span class="eui-stat__hint">Aguardando decisão fiscal</span>
+                </div>
+            </button>
+            <button type="button" class="eui-stat is-clickable" data-filter="lancamento">
+                <div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-clipboard-check"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Em lançamento</span>
+                    <span class="eui-stat__value" id="de-m-lancamento">0</span>
+                    <span class="eui-stat__hint">Conferência e lançamento no GRV</span>
+                </div>
+            </button>
+            <button type="button" class="eui-stat is-clickable" data-filter="finalizado">
+                <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-double"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Lançadas</span>
+                    <span class="eui-stat__value" id="de-m-finalizado">0</span>
+                    <span class="eui-stat__hint">Já lançadas no GRV</span>
+                </div>
+            </button>
+        </div>
+
         <div class="eui-card de-fila-card">
-            <nav class="eui-tabs" id="de-metrics" role="tablist">
-                <button type="button" class="eui-tab" data-filter="auditoria" role="tab">Em auditoria <span class="eui-badge eui-badge--warning" id="de-m-auditoria">0</span></button>
-                <button type="button" class="eui-tab" data-filter="lancamento" role="tab">Em lançamento <span class="eui-badge eui-badge--info" id="de-m-lancamento">0</span></button>
-                <button type="button" class="eui-tab" data-filter="finalizado" role="tab">Lançadas <span class="eui-badge eui-badge--neutral" id="de-m-finalizado">0</span></button>
-                <button type="button" class="eui-tab" data-filter="importados_hoje" role="tab">Importadas hoje <span class="eui-badge eui-badge--neutral" id="de-m-importados-hoje">0</span></button>
-            </nav>
             <div class="eui-filterbar">
                 <span class="de-stage-sub" id="de-stage-sub"></span>
                 <input type="search" id="de-busca" class="eui-input de-busca" placeholder="NF ou fornecedor…">

@@ -34,12 +34,22 @@
         </div>
     </header>
 
+    <div class="eui-stats" id="q-abas">
+        <button type="button" class="eui-stat is-clickable is-active" data-status="Pendente de análise">
+            <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-hourglass-half"></i></div>
+            <div class="eui-stat__body"><span class="eui-stat__label">Para analisar</span><span class="eui-stat__value" id="cnt-pendente">0</span><span class="eui-stat__hint">Aguardando o laudo</span></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable" data-status="Laudo emitido">
+            <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-file-signature"></i></div>
+            <div class="eui-stat__body"><span class="eui-stat__label">Para aprovar</span><span class="eui-stat__value" id="cnt-emitido">0</span><span class="eui-stat__hint">Laudo emitido, falta aprovar</span></div>
+        </button>
+        <button type="button" class="eui-stat is-clickable" data-status="Laudo aprovado">
+            <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-circle-check"></i></div>
+            <div class="eui-stat__body"><span class="eui-stat__label">Aprovados</span><span class="eui-stat__value" id="cnt-aprovado">0</span><span class="eui-stat__hint">Laudo concluído</span></div>
+        </button>
+    </div>
+
     <section class="eui-card q-card">
-        <nav class="eui-tabs" id="q-abas">
-            <button type="button" class="eui-tab is-active" data-status="Pendente de análise">Para analisar <span class="eui-badge eui-badge--neutral" id="cnt-pendente">0</span></button>
-            <button type="button" class="eui-tab" data-status="Laudo emitido">Para aprovar <span class="eui-badge eui-badge--neutral" id="cnt-emitido">0</span></button>
-            <button type="button" class="eui-tab" data-status="Laudo aprovado">Aprovados <span class="eui-badge eui-badge--neutral" id="cnt-aprovado">0</span></button>
-        </nav>
         <div id="lista"><div class="eui-state">Carregando…</div></div>
     </section>
 </div>
@@ -62,9 +72,9 @@
     let abaAtiva = 'Pendente de análise';
 
     document.getElementById('q-abas').addEventListener('click', (e) => {
-        const aba = e.target.closest('.eui-tab');
+        const aba = e.target.closest('[data-status]');
         if (!aba) return;
-        document.querySelectorAll('#q-abas .eui-tab').forEach((t) => t.classList.toggle('is-active', t === aba));
+        document.querySelectorAll('#q-abas [data-status]').forEach((t) => t.classList.toggle('is-active', t === aba));
         abaAtiva = aba.dataset.status;
         carregarLista();
     });
@@ -97,7 +107,7 @@
     function renderLista() {
         const el = document.getElementById('lista');
         if (!registros.length) {
-            el.innerHTML = `<div class="eui-state">Nenhuma NF nesta aba.</div>`;
+            el.innerHTML = `<div class="eui-state">Nenhuma NF nesta situação.</div>`;
             return;
         }
         el.innerHTML = `

@@ -8,7 +8,7 @@
     .nl-wrap { display: grid; gap: 16px; }
 
     .nl-list-card { padding: 0; }
-    .nl-upd { font-size: 12.5px; color: var(--eui-muted); font-weight: 600; }
+    .nl-upd { font-size: 14px !important; }
 
     .nl-layout { display: grid; grid-template-columns: 1fr 430px; gap: 16px; align-items: start; }
     @media (max-width: 1180px) { .nl-layout { grid-template-columns: 1fr; } }
@@ -117,18 +117,20 @@
         </div>
     </header>
 
+    <div class="eui-stats" id="nl-abas">
+        <button type="button" class="eui-stat is-clickable" data-status=""><div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-file-invoice"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Documentos liberados</span><span class="eui-stat__value" id="metric-notas">0</span><span class="eui-stat__hint">NF-e no fluxo fiscal</span></div></button>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--primary"><i class="fas fa-cubes"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Total de itens</span><span class="eui-stat__value" id="metric-itens">0</span><span class="eui-stat__hint">Produtos nas notas</span></div></div>
+        <button type="button" class="eui-stat is-clickable is-active" data-status="Conferido"><div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-check-double"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Para lançar</span><span class="eui-stat__value" id="metric-conferidos">0</span><span class="eui-stat__hint">Conferidas, aguardando lançamento</span></div></button>
+        <button type="button" class="eui-stat is-clickable" data-status="Lançado"><div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-clipboard-check"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Lançadas</span><span class="eui-stat__value" id="metric-lancados">0</span><span class="eui-stat__hint">Finalizadas no GRV</span></div></button>
+        <div class="eui-stat"><div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-clock"></i></div><div class="eui-stat__body"><span class="eui-stat__label">Última atualização</span><span class="eui-stat__value nl-upd" id="ultima-atualizacao">—</span><span class="eui-stat__hint">Sincronização</span></div></div>
+    </div>
+
     <div class="nl-layout">
         <section class="eui-card nl-list-card">
-            <nav class="eui-tabs" id="nl-abas">
-                <button type="button" class="eui-tab is-active" data-status="Conferido">Para lançar <span class="eui-badge eui-badge--neutral" id="metric-conferidos">0</span></button>
-                <button type="button" class="eui-tab" data-status="Lançado">Lançadas <span class="eui-badge eui-badge--neutral" id="metric-lancados">0</span></button>
-                <button type="button" class="eui-tab" data-status="">Todas <span class="eui-badge eui-badge--neutral" id="metric-notas">0</span></button>
-            </nav>
             <input type="hidden" id="filtro-status" value="Conferido">
             <div class="eui-filterbar">
                 <input class="eui-input eui-filterbar__grow" id="filtro-geral" type="search" placeholder="Número da NF ou fornecedor" oninput="aplicarFiltroLocal()">
                 <div class="eui-filterbar__end">
-                    <span class="nl-upd" id="ultima-atualizacao"></span>
                     <button class="eui-btn eui-btn--ghost eui-btn--icon" onclick="carregarNotasLiberadas()" title="Atualizar" aria-label="Atualizar"><i class="fas fa-rotate"></i></button>
                 </div>
             </div>
@@ -746,19 +748,20 @@
         // Contadores das abas: sempre sobre a fila inteira, não sobre a aba aberta.
         const lista = notasLiberadas;
         document.getElementById('metric-notas').innerText = lista.length;
+        document.getElementById('metric-itens').innerText = lista.reduce((acc, item) => acc + Number(item.total_itens || 0), 0);
 
         const conferidos = lista.filter(n => n.status_atual === 'Conferido').length;
         const lancados = lista.filter(n => n.status_atual === 'Lançado').length;
         document.getElementById('metric-conferidos').innerText = conferidos;
         document.getElementById('metric-lancados').innerText = lancados;
         
-        document.getElementById('ultima-atualizacao').innerText = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('ultima-atualizacao').innerText = new Date().toLocaleString('pt-BR');
     }
 
     function renderizarLista() {
         const tbody = document.getElementById('nf-table-body');
         if (!notasFiltradas.length) {
-            tbody.innerHTML = `<tr><td colspan="6" class="nf-empty">${document.getElementById('filtro-geral').value.trim() ? 'Nada encontrado.' : 'Nenhuma NF nesta aba.'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="nf-empty">${document.getElementById('filtro-geral').value.trim() ? 'Nada encontrado.' : 'Nenhuma NF nesta situação.'}</td></tr>`;
             return;
         }
 
@@ -962,9 +965,9 @@
 
     document.addEventListener('DOMContentLoaded', carregarNotasLiberadas);
     document.getElementById('nl-abas').addEventListener('click', (e) => {
-        const aba = e.target.closest('.eui-tab');
+        const aba = e.target.closest('[data-status]');
         if (!aba) return;
-        document.querySelectorAll('#nl-abas .eui-tab').forEach((t) => t.classList.toggle('is-active', t === aba));
+        document.querySelectorAll('#nl-abas [data-status]').forEach((t) => t.classList.toggle('is-active', t === aba));
         document.getElementById('filtro-status').value = aba.dataset.status;
         aplicarFiltroLocal();
     });

@@ -822,7 +822,6 @@
 
         /* Fila com abas */
         .rc-fila-card { padding: 0 !important; overflow: visible; }
-        #dashboard-resumo.eui-tabs { margin: 0 !important; }
         .rc-fila-card .eui-filterbar { justify-content: space-between; }
         .rc-fila-sub { font-size: 12.5px; color: var(--eui-muted); }
         .rc-fila-busca { position: relative; width: 320px; max-width: 100%; }
@@ -877,25 +876,68 @@
                 <div class="eui-kebab__menu">
                     <button type="button" onclick="carregarNotas()"><i class="fas fa-rotate"></i> Atualizar lista</button>
                     <button type="button" onclick="abrirConsultaOcorrencias()"><i class="fas fa-clock-rotate-left"></i> Livro de ocorrências</button>
-                    {% if session.get('role') == 'Admin' %}
-                    <button type="button" onclick="abrirModalDevolucoesPendentes()"><i class="fas fa-rotate-left"></i> Devoluções para aprovar <span class="eui-badge eui-badge--danger" id="dash-devolucao-pendente">0</span></button>
-                    {% endif %}
                 </div>
             </div>
         </header>
 
         <div id="msg-lock" style="display:none; margin-bottom:20px; border-radius:10px;" class="alert-pendencia"></div>
 
+        <div class="eui-stats" id="dashboard-resumo" style="margin-bottom:16px;">
+            <button type="button" class="eui-stat is-clickable is-active" data-filter="pendente" onclick="aplicarFiltroReceb('pendente', this)">
+                <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-inbox"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Para conferir</span>
+                    <span class="eui-stat__value" id="dash-pendentes">0</span>
+                    <span class="eui-stat__hint">Aguardando contagem física</span>
+                </div>
+            </button>
+            <button type="button" class="eui-stat is-clickable" data-filter="conferido" onclick="aplicarFiltroReceb('conferido', this)">
+                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-clipboard-check"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Aguardando lançamento</span>
+                    <span class="eui-stat__value" id="dash-conferido">0</span>
+                    <span class="eui-stat__hint">Conferidas sem divergência</span>
+                </div>
+            </button>
+            {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
+            <button type="button" class="eui-stat is-clickable" data-filter="enderecamento" onclick="aplicarFiltroReceb('enderecamento', this)">
+                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-map-marker-alt"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Endereçamento</span>
+                    <span class="eui-stat__value" id="dash-enderecamento">—</span>
+                    <span class="eui-stat__hint">Materiais aguardando endereço</span>
+                </div>
+            </button>
+            {% endif %}
+            <button type="button" class="eui-stat is-clickable" data-filter="divergencia" onclick="aplicarFiltroReceb('divergencia', this)">
+                <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-triangle-exclamation"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Com divergência</span>
+                    <span class="eui-stat__value" id="dash-divergencia">0</span>
+                    <span class="eui-stat__hint">Conferidas com pendência</span>
+                </div>
+            </button>
+            <button type="button" class="eui-stat is-clickable" data-filter="lancado" onclick="aplicarFiltroReceb('lancado', this)">
+                <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-circle"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Lançadas</span>
+                    <span class="eui-stat__value" id="dash-lancado">0</span>
+                    <span class="eui-stat__hint">Lançadas no ERP</span>
+                </div>
+            </button>
+            {% if session.get('role') == 'Admin' %}
+            <button type="button" class="eui-stat is-clickable" data-filter="devolucao" onclick="abrirModalDevolucoesPendentes()">
+                <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-rotate-left"></i></div>
+                <div class="eui-stat__body">
+                    <span class="eui-stat__label">Devoluções para aprovar</span>
+                    <span class="eui-stat__value" id="dash-devolucao-pendente">0</span>
+                    <span class="eui-stat__hint">Recusa total aguardando decisão</span>
+                </div>
+            </button>
+            {% endif %}
+        </div>
+
         <div class="eui-card rc-fila-card">
-            <nav class="eui-tabs" id="dashboard-resumo" role="tablist">
-                <button type="button" class="eui-tab is-active" data-filter="pendente" role="tab" onclick="aplicarFiltroReceb('pendente', this)">Para conferir <span class="eui-badge eui-badge--warning" id="dash-pendentes">0</span></button>
-                <button type="button" class="eui-tab" data-filter="conferido" role="tab" onclick="aplicarFiltroReceb('conferido', this)">Aguardando lançamento <span class="eui-badge eui-badge--info" id="dash-conferido">0</span></button>
-                <button type="button" class="eui-tab" data-filter="divergencia" role="tab" onclick="aplicarFiltroReceb('divergencia', this)">Com divergência <span class="eui-badge eui-badge--danger" id="dash-divergencia">0</span></button>
-                <button type="button" class="eui-tab" data-filter="lancado" role="tab" onclick="aplicarFiltroReceb('lancado', this)">Lançadas <span class="eui-badge eui-badge--neutral" id="dash-lancado">0</span></button>
-                {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
-                <button type="button" class="eui-tab" data-filter="enderecamento" role="tab" onclick="aplicarFiltroReceb('enderecamento', this)">Endereçamento <span class="eui-badge eui-badge--neutral" id="dash-enderecamento">—</span></button>
-                {% endif %}
-            </nav>
 
             <div id="receb-notas-painel">
                 <div class="eui-filterbar">
@@ -1711,10 +1753,8 @@
         document.getElementById('receb-enderecamento-painel')?.classList.toggle('hidden', !enderecando);
         if (enderecando) document.dispatchEvent(new Event('recebimento:abrir-enderecamento'));
 
-        document.querySelectorAll('#dashboard-resumo .eui-tab').forEach((el) => {
-            const ativa = el.dataset.filter === filtroReceb;
-            el.classList.toggle('is-active', ativa);
-            el.setAttribute('aria-selected', ativa ? 'true' : 'false');
+        document.querySelectorAll('#dashboard-resumo .eui-stat[data-filter]').forEach((el) => {
+            el.classList.toggle('is-active', el.dataset.filter === filtroReceb);
         });
         const sub = document.getElementById('notas-subtitulo');
         if (sub) {

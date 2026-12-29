@@ -183,6 +183,10 @@
 .eui-stat__label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--eui-muted); }
 .eui-stat__value { display: block; margin-top: 2px; font-family: var(--eui-font-display); font-size: 22px; line-height: 1; font-weight: 700; color: var(--eui-text); }
 .eui-stat__hint { display: block; margin-top: 4px; font-size: 11px; color: var(--eui-muted-2); }
+/* Card que filtra a lista: clicável, e o filtro aberto fica marcado. */
+.eui-stat.is-clickable { cursor: pointer; }
+button.eui-stat { text-align: left; font: inherit; color: inherit; width: 100%; }
+.eui-stat.is-active { border-color: var(--eui-primary); box-shadow: 0 0 0 1px var(--eui-primary), var(--eui-shadow-sm); }
 
 /* ----------------------------------------------------------------------------
  * Botões
