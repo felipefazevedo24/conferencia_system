@@ -875,6 +875,7 @@
             <button type="button" data-acao="status"><i class="fas ${u.ativo ? 'fa-user-slash' : 'fa-user-check'}"></i> ${u.ativo ? 'Inativar' : 'Ativar'}</button>
             <button type="button" data-acao="senha"><i class="fas fa-key"></i> Redefinir senha</button>
             <button type="button" data-acao="limpar"><i class="fas fa-eraser"></i> Limpar senha</button>
+            ${u.excecoes ? '<button type="button" data-acao="excecoes"><i class="fas fa-rotate-left"></i> Apagar exceções</button>' : ''}
             <hr>
             <button type="button" data-acao="remover" class="danger"><i class="fas fa-trash-alt"></i> Remover acesso</button>`;
         menu.classList.add('open');
@@ -892,7 +893,26 @@
         else if (acao === 'status') alternarStatusUsuario(username, !u.ativo);
         else if (acao === 'senha') resetarSenha(username);
         else if (acao === 'limpar') limparSenha(username);
+        else if (acao === 'excecoes') apagarExcecoes(u);
         else if (acao === 'remover') deletarUsuario(username);
+    }
+
+    async function apagarExcecoes(u) {
+        const base = u.funcao ? `da função ${u.funcao}` : `do cargo ${u.role}`;
+        const ok = await abrirDialogo({
+            titulo: `Apagar exceções de ${u.username}`,
+            texto: `${u.username} fica só com o acesso ${base}. ${u.excecoes === 1 ? 'A permissão marcada' : `As ${u.excecoes} permissões marcadas`} direto na pessoa ${u.excecoes === 1 ? 'sai' : 'saem'}.`,
+            botao: 'Apagar exceções',
+            perigo: true,
+        });
+        if (!ok) return;
+        try {
+            await api(`/api/admin/usuario/${encodeURIComponent(u.username)}/excecoes`, { method: 'DELETE' });
+            notify(`Exceções de ${u.username} apagadas.`, 'success');
+            await carregarUsuarios();
+        } catch (err) {
+            notify(err.message || 'Erro ao apagar exceções.', 'error');
+        }
     }
 
     function selectedUsers() {

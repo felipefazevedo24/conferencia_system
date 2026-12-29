@@ -198,6 +198,18 @@ def definir_funcao(username: str, funcao_id: int | None, por: str) -> None:
     db.session.commit()
 
 
+def apagar_excecoes(username: str) -> int:
+    """Tira o acesso próprio da pessoa (scope USER): ela fica só com o da
+    função, ou do cargo antigo se não tiver função. Devolve quantas linhas
+    saíram."""
+    user = Usuario.query.filter_by(username=username).first()
+    if not user:
+        raise ValueError("Usuário não encontrado.")
+    n = PermissaoAcesso.query.filter_by(scope_type="USER", scope_id=user.username).delete()
+    db.session.commit()
+    return n
+
+
 def definir_acesso_total(username: str, ligar: bool, por: str) -> str:
     """Devolve o cargo antigo com que a pessoa ficou."""
     user = Usuario.query.filter_by(username=username).first()

@@ -117,6 +117,16 @@ def definir_funcao(username: str):
     return jsonify({"sucesso": True})
 
 
+@funcao_bp.delete("/api/admin/usuario/<username>/excecoes")
+@roles_required("Admin")
+def apagar_excecoes(username: str):
+    try:
+        svc.apagar_excecoes(username)
+    except ValueError as exc:
+        return _erro(exc)
+    return jsonify({"sucesso": True})
+
+
 @funcao_bp.put("/api/admin/usuario/<username>/acesso-total")
 @roles_required("Admin")
 def definir_acesso_total(username: str):
