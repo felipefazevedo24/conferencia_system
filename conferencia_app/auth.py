@@ -96,8 +96,6 @@ PERMISSION_CATALOG = {
     "PAGE_LOGISTICA_ESTOQUE": "Logística > Estoque (consulta: saldo, mínimo/lote sugeridos e fornecimentos)",
     "MANAGE_LOGISTICA_ESTOQUE_VALOR": "Logística > Estoque > Informar valor em estoque dos meses (gráfico do painel)",
     "MANAGE_ESTOQUE_MINIMO_LOTE_GRV": "Logística > Estoque > Autorizar a gravação de estoque mínimo e lote econômico no GRV",
-    "PAGE_FACILITIES_ADMIN": "Facilities > Painel de Gestão (Admin)",
-    "PAGE_FACILITIES_GESTOR": "Facilities > Solicitar EPI (Gestor)",
     "PAGE_QUALIDADE": "Qualidade > Análise de certificados no recebimento",
     "PAGE_QUALIDADE_APROVAR": "Qualidade > Aprovar laudo (supervisor/gerente)",
     "PAGE_PLANEJAMENTO_TAREFAS": "Planejamento > Board de tarefas (Kanban)",

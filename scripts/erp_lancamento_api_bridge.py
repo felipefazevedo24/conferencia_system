@@ -49,7 +49,6 @@ from conferencia_app.config import Config
 from conferencia_app.error_handlers import register_error_handlers
 from conferencia_app.extensions import db, migrate
 from conferencia_app.routes.auth_routes import auth_bp
-from conferencia_app.routes.facilities_routes import facilities_bp
 
 
 def _env(name: str, default: str = "") -> str:
@@ -2295,7 +2294,6 @@ def _registrar_facilities_na_bridge(app: Flask) -> None:
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(pages_bp)
-    app.register_blueprint(facilities_bp)
     register_error_handlers(app)
 
     @app.before_request
@@ -2375,41 +2373,6 @@ def create_app() -> Flask:
     def health():
         return jsonify({"ok": True, "service": "erp-lancamento-api-bridge", "facilities": True})
 
-    @app.get("/api/erp/facilities-diagnostico")
-    def facilities_diagnostico():
-        cfg = _config()
-        if not _authorized(cfg) and not _local_request():
-            return jsonify({"erro": "nao_autorizado"}), 401
-        try:
-            from conferencia_app.services.facilities_grv_service import FacilitiesGRVService
-
-            if hasattr(FacilitiesGRVService, "_listar_funcionarios_postgres"):
-                funcionarios = FacilitiesGRVService._listar_funcionarios_postgres(ativos=True)
-            else:
-                funcionarios = FacilitiesGRVService.listar_funcionarios(ativos=True)
-            if hasattr(FacilitiesGRVService, "_listar_materiais_epi_uniforme_postgres"):
-                materiais = FacilitiesGRVService._listar_materiais_epi_uniforme_postgres(com_saldo=True)
-            else:
-                materiais = FacilitiesGRVService.listar_materiais_epi_uniforme(com_saldo=True)
-            epi = next((m for m in materiais if m.get("tipo") == "epi"), None)
-            uniforme = next((m for m in materiais if m.get("tipo") == "uniforme"), None)
-            funcionario = next((f for f in funcionarios if str(f.get("codigo")) != "240"), None)
-            return jsonify({
-                "sucesso": True,
-                "instance_path": app.instance_path,
-                "postgres_configurado": bool(cfg.get("host") and cfg.get("database") and cfg.get("user")),
-                "postgres_host": cfg.get("host") or "",
-                "postgres_database": cfg.get("database") or "",
-                "funcionarios_total": len(funcionarios),
-                "materiais_total": len(materiais),
-                "funcionario_exemplo": funcionario,
-                "epi_exemplo": epi,
-                "uniforme_exemplo": uniforme,
-            })
-        except Exception as exc:
-            app.logger.exception("Falha no diagnostico Facilities GRV")
-            return jsonify({"sucesso": False, "erro": str(exc), "instance_path": app.instance_path}), 500
-
     @app.post("/api/erp/facilities/funcionarios")
     def facilities_funcionarios_grv():
         cfg = _config()
@@ -2430,52 +2393,6 @@ def create_app() -> Flask:
             return jsonify({"sucesso": True, "funcionarios": funcionarios})
         except Exception as exc:
             app.logger.exception("Falha ao consultar funcionarios Facilities no GRV")
-            return jsonify({"sucesso": False, "erro": str(exc)}), 500
-
-    @app.post("/api/erp/facilities/materiais")
-    def facilities_materiais_grv():
-        cfg = _config()
-        if not _authorized(cfg):
-            return jsonify({"erro": "nao_autorizado"}), 401
-        if not cfg["host"] or not cfg["database"] or not cfg["user"]:
-            return jsonify({"erro": "postgres_nao_configurado"}), 500
-        try:
-            payload = request.get_json(silent=True) or {}
-            com_saldo = bool(payload.get("com_saldo", True))
-            from conferencia_app.services.facilities_grv_service import FacilitiesGRVService
-
-            app.logger.info("Facilities GRV: consultando materiais com_saldo=%s", com_saldo)
-            if hasattr(FacilitiesGRVService, "_listar_materiais_epi_uniforme_postgres"):
-                materiais = FacilitiesGRVService._listar_materiais_epi_uniforme_postgres(com_saldo=com_saldo)
-            else:
-                materiais = FacilitiesGRVService.listar_materiais_epi_uniforme(com_saldo=com_saldo)
-            return jsonify({"sucesso": True, "materiais": materiais})
-        except Exception as exc:
-            app.logger.exception("Falha ao consultar materiais Facilities no GRV")
-            return jsonify({"sucesso": False, "erro": str(exc)}), 500
-
-    @app.post("/api/erp/facilities/saldo")
-    def facilities_saldo_grv():
-        cfg = _config()
-        if not _authorized(cfg):
-            return jsonify({"erro": "nao_autorizado"}), 401
-        if not cfg["host"] or not cfg["database"] or not cfg["user"]:
-            return jsonify({"erro": "postgres_nao_configurado"}), 500
-        try:
-            payload = request.get_json(silent=True) or {}
-            codigo = str(payload.get("codigo_interno") or "").strip()
-            if not codigo:
-                return jsonify({"sucesso": False, "erro": "codigo_interno_obrigatorio"}), 400
-            from conferencia_app.services.facilities_grv_service import FacilitiesGRVService
-
-            app.logger.info("Facilities GRV: consultando saldo codigo_interno=%s", codigo)
-            if hasattr(FacilitiesGRVService, "_saldo_material_postgres"):
-                saldo = FacilitiesGRVService._saldo_material_postgres(codigo)
-            else:
-                saldo = FacilitiesGRVService.saldo_material(codigo)
-            return jsonify({"sucesso": True, "codigo_interno": codigo, "saldo": saldo})
-        except Exception as exc:
-            app.logger.exception("Falha ao consultar saldo Facilities no GRV")
             return jsonify({"sucesso": False, "erro": str(exc)}), 500
 
     @app.post("/api/erp/cadastro-workflow/materiais/buscar")

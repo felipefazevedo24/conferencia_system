@@ -65,7 +65,6 @@ from .routes.expedicao_romaneio_routes import expedicao_romaneio_bp
 # listeners que se registram no import deste service.
 from .services import expedicao_trilha_service  # noqa: F401
 from .routes.expedicao_assistente_routes import expedicao_assistente_bp
-from .routes.facilities_routes import facilities_bp
 from .routes.nfe_email_routes import nfe_email_bp
 from .routes.page_routes import page_bp
 from .routes.painel_tv_routes import painel_tv_bp
@@ -152,7 +151,6 @@ def create_app(test_config=None) -> Flask:
     app.register_blueprint(comex_financeiro_bp)
     app.register_blueprint(comex_fornecedor_bp)
     app.register_blueprint(qualidade_bp)
-    app.register_blueprint(facilities_bp)
     app.register_blueprint(nfe_email_bp)
     app.register_blueprint(rastreamento_bp)
     app.register_blueprint(frota_bp)

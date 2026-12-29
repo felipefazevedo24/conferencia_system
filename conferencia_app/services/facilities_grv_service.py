@@ -1,25 +1,18 @@
-"""Consultas GRV/Postgres para o modulo Facilities.
+"""Funcionarios do GRV (tfuncion), usados por Ferramentas e Solicitacao de NF.
 
-O Facilities usa o GRV como fonte de verdade para colaboradores e para o
-catalogo/saldo de EPI e uniformes. As tabelas locais ficam apenas como espelho
-operacional para manter historico, FK e auditoria do Sync.
+Sobrou do modulo Facilities (removido); o nome do arquivo, o endpoint da
+bridge e as variaveis FACILITIES_GRV_* ficaram para nao quebrar quem ja usa.
 """
 from __future__ import annotations
 
 import json
 import os
-import re
 import unicodedata
 from pathlib import Path
 from typing import Any
 
 from flask import current_app
 import requests
-
-
-GRV_FAMILIA_USO_CONSUMO = 39
-GRV_GRUPO_EPI = 3
-GRV_GRUPO_UNIFORMES = 9
 
 
 def normalizar_nome(valor: str) -> str:
@@ -63,30 +56,6 @@ def _conectar(cfg: dict[str, Any]):
         password=cfg["password"],
         connect_timeout=cfg.get("connect_timeout") or 8,
     )
-
-
-def _float(valor: Any, padrao=0.0) -> float:
-    try:
-        return float(valor if valor is not None else padrao)
-    except (TypeError, ValueError):
-        return float(padrao)
-
-
-def _tipo_por_grupo(cod_grupo: Any) -> str:
-    try:
-        grupo = int(cod_grupo or 0)
-    except (TypeError, ValueError):
-        grupo = 0
-    if grupo == GRV_GRUPO_UNIFORMES:
-        return "uniforme"
-    return "epi"
-
-
-def _extrair_ca(nome_item: str) -> str:
-    match = re.search(r"\bC\.?\s*A\.?\s*[:\-]?\s*([0-9][0-9.\-/ ]{2,})", nome_item or "", flags=re.I)
-    if not match:
-        return ""
-    return "".join(ch for ch in match.group(1) if ch.isdigit())[:20]
 
 
 def _post_bridge(cfg: dict[str, Any], path: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -147,111 +116,3 @@ class FacilitiesGRVService:
                 cur.execute(sql, (cfg["empresa"],))
                 cols = [desc[0] for desc in cur.description]
                 return [dict(zip(cols, row)) for row in cur.fetchall()]
-
-    @staticmethod
-    def listar_materiais_epi_uniforme(com_saldo: bool = True) -> list[dict[str, Any]]:
-        cfg = _config()
-        if cfg.get("api_url"):
-            data = _post_bridge(cfg, "/api/erp/facilities/materiais", {"com_saldo": bool(com_saldo)})
-            rows = data.get("materiais") or []
-            return rows if isinstance(rows, list) else []
-        return FacilitiesGRVService._listar_materiais_epi_uniforme_postgres(cfg, com_saldo=com_saldo)
-
-    @staticmethod
-    def _listar_materiais_epi_uniforme_postgres(cfg: dict[str, Any] | None = None, com_saldo: bool = True) -> list[dict[str, Any]]:
-        cfg = cfg or _config()
-        if not cfg["host"] or not cfg["database"] or not cfg["user"]:
-            return []
-        filtro_saldo = "and coalesce(pd.qtde_total, 0) > 0" if com_saldo else ""
-        sql = f"""
-            select
-                p.cod_empresa,
-                p.codigo,
-                p.codigo_interno,
-                p.nome,
-                coalesce(nullif(p.unidade, ''), nullif(p.unidade_compra, ''), 'UN') as unidade,
-                p.cod_familia,
-                coalesce(f.nome, '') as familia,
-                p.cod_grupo,
-                coalesce(pd.qtde_total, 0) as saldo,
-                coalesce(pd.qtde_reservada, 0) as reservado,
-                coalesce(p.localizacao_estoque, '') as localizacao_estoque,
-                coalesce(p.inativo, 0) as inativo
-            from public.tproduto p
-            left join public.tfamilia f
-              on f.cod_empresa = p.cod_empresa
-             and f.codigo = p.cod_familia
-            -- Saldo real do depósito 1: tproduto.estoque/estoque_reservado ficam desatualizados.
-            left join public.tproduto_deposito pd
-              on pd.cod_empresa = p.cod_empresa
-             and pd.cod_produto = p.codigo
-             and pd.cod_deposito = 1
-            where p.cod_empresa = %s
-              and p.cod_familia = %s
-              and p.cod_grupo in (%s, %s)
-              and coalesce(p.inativo, 0) = 0
-              and coalesce(nullif(trim(p.codigo_interno), ''), '') <> ''
-              {filtro_saldo}
-            order by p.cod_grupo, p.codigo_interno
-        """
-        with _conectar(cfg) as conn:
-            with conn.cursor() as cur:
-                cur.execute(sql, (cfg["empresa"], GRV_FAMILIA_USO_CONSUMO, GRV_GRUPO_EPI, GRV_GRUPO_UNIFORMES))
-                cols = [desc[0] for desc in cur.description]
-                rows = []
-                for row in cur.fetchall():
-                    item = dict(zip(cols, row))
-                    nome = str(item.get("nome") or "").strip()
-                    saldo = _float(item.get("saldo"))
-                    tipo = _tipo_por_grupo(item.get("cod_grupo"))
-                    rows.append({
-                        "id": str(item.get("codigo_interno") or "").strip(),
-                        "codigo_produto_grv": item.get("codigo"),
-                        "codigo_interno": str(item.get("codigo_interno") or "").strip(),
-                        "nome": nome,
-                        "tipo": tipo,
-                        "numero_ca": _extrair_ca(nome),
-                        "qtd_estoque": saldo,
-                        "qtd_minima": 0,
-                        "abaixo_minimo": saldo <= 2,
-                        "familia": item.get("familia") or "",
-                        "grupo": "UNIFORMES" if tipo == "uniforme" else "EPI",
-                        "localizacao_estoque": item.get("localizacao_estoque") or "",
-                        "label": f"{item.get('codigo_interno')} - {nome} (saldo GRV: {saldo:g})",
-                    })
-                return rows
-
-    @staticmethod
-    def saldo_material(codigo_interno: str) -> float | None:
-        codigo = str(codigo_interno or "").strip()
-        if not codigo:
-            return None
-        cfg = _config()
-        if cfg.get("api_url"):
-            data = _post_bridge(cfg, "/api/erp/facilities/saldo", {"codigo_interno": codigo})
-            saldo = data.get("saldo")
-            return _float(saldo) if saldo is not None else None
-        return FacilitiesGRVService._saldo_material_postgres(codigo, cfg)
-
-    @staticmethod
-    def _saldo_material_postgres(codigo_interno: str, cfg: dict[str, Any] | None = None) -> float | None:
-        codigo = str(codigo_interno or "").strip()
-        if not codigo:
-            return None
-        cfg = cfg or _config()
-        if not cfg["host"] or not cfg["database"] or not cfg["user"]:
-            return None
-        sql = """
-            select coalesce(estoque, 0)
-            from public.tproduto
-            where cod_empresa = %s
-              and cod_familia = %s
-              and cod_grupo in (%s, %s)
-              and lower(trim(codigo_interno)) = lower(trim(%s))
-            limit 1
-        """
-        with _conectar(cfg) as conn:
-            with conn.cursor() as cur:
-                cur.execute(sql, (cfg["empresa"], GRV_FAMILIA_USO_CONSUMO, GRV_GRUPO_EPI, GRV_GRUPO_UNIFORMES, codigo))
-                row = cur.fetchone()
-                return _float(row[0]) if row else None
