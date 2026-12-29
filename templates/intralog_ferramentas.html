@@ -247,7 +247,18 @@
     document.addEventListener("click", async (ev) => {
         const k = ev.target.closest("[data-kebab]");
         document.querySelectorAll(".eui-kebab.is-open").forEach((m) => { if (!k || m !== k.parentElement) m.classList.remove("is-open"); });
-        if (k) { k.parentElement.classList.toggle("is-open"); return; }
+        if (k) {
+            // Fixed na janela: absolute dentro da tabela (overflow) cortava o menu.
+            const menu = k.parentElement.querySelector(".eui-kebab__menu");
+            if (!k.parentElement.classList.toggle("is-open")) return;
+            const r = k.getBoundingClientRect();
+            menu.style.position = "fixed";
+            menu.style.left = Math.max(8, r.right - menu.offsetWidth) + "px";
+            const embaixo = r.bottom + 6 + menu.offsetHeight <= window.innerHeight;
+            menu.style.top = (embaixo ? r.bottom + 6 : r.top - 6 - menu.offsetHeight) + "px";
+            menu.style.right = "auto";
+            return;
+        }
 
         const dev = ev.target.closest("[data-devolver]");
         if (dev) {
@@ -270,6 +281,9 @@
             catch (err) { toast(err.message, "error"); }
         }
     });
+
+    // Menu fixed não acompanha a rolagem: fecha.
+    window.addEventListener("scroll", () => document.querySelectorAll(".eui-kebab.is-open").forEach((m) => m.classList.remove("is-open")), true);
 
     async function regra(tipo, valor) {
         try {
