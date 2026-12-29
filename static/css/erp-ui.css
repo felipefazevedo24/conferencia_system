@@ -145,7 +145,7 @@
 /* ----------------------------------------------------------------------------
  * Page header
  * -------------------------------------------------------------------------- */
-.eui-page { display: grid; gap: var(--eui-space-6); padding: var(--eui-space-6); background: var(--eui-bg); min-height: 100vh; }
+.eui-page { display: grid; gap: var(--eui-space-6); padding: var(--eui-space-6); background: var(--eui-bg); min-height: 100vh; align-content: start; }
 .eui-page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--eui-space-4); flex-wrap: wrap; }
 .eui-page-header__title { font-family: var(--eui-font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.01em; color: var(--eui-text); margin: 0; }
 .eui-page-header__sub { font-size: 13px; color: var(--eui-muted); margin: 4px 0 0; }

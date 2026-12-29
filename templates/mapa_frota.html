@@ -2,7 +2,7 @@
 
 {% block title %}Mapa da Frota{% endblock %}
 {% block shell_title %}Mapa da Frota{% endblock %}
-{% block shell_subtitle %}Posicao geral dos veiculos em operacao.{% endblock %}
+{% block shell_subtitle %}Posição dos veículos em operação.{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/recebimento_sap.css') }}?v={{ asset_version }}">
@@ -30,7 +30,9 @@
     .fleet-kpi{background:#fff;border:1px solid var(--map-border);border-radius:10px;padding:10px 12px}
     .fleet-kpi span{display:block;font-size:10px;font-weight:800;color:var(--map-muted);text-transform:uppercase;letter-spacing:.5px}
     .fleet-kpi strong{display:block;margin-top:2px;color:var(--map-ink);font-size:20px;font-weight:900}
-    .fleet-map-card{position:relative;background:#fff;border:1px solid var(--map-border);border-radius:14px;overflow:hidden;min-height:calc(100vh - 260px);box-shadow:var(--rec-shadow-1,0 6px 18px rgba(15,23,42,.06))}
+    .fleet-map-card{position:relative;padding:0;overflow:hidden}
+    .fleet-map-card .eui-filterbar{font-size:13px;font-weight:600;color:var(--eui-muted)}
+    .fleet-map-card .eui-filterbar b{color:var(--eui-text)}
     #fleetMap{height:calc(100vh - 260px);min-height:520px;width:100%;background:#eef2f7}
     .fleet-marker{display:flex;align-items:center;gap:7px;background:#fff;border:2px solid var(--map-green);color:#064e3b;border-radius:999px;padding:6px 10px;box-shadow:0 10px 24px rgba(15,23,42,.20);font-size:11px;font-weight:900;white-space:nowrap}
     .fleet-marker.warn{border-color:var(--map-amber);color:#92400e}
@@ -41,34 +43,32 @@
     .fleet-popup strong{font-size:14px;color:var(--map-ink)}
     .fleet-popup p{margin:0;color:var(--map-muted);font-size:12px;line-height:1.45}
     .fleet-popup a{justify-content:center}
-    .fleet-state{position:absolute;left:16px;bottom:16px;z-index:500;background:#fff;border:1px solid var(--map-border);border-radius:999px;padding:8px 12px;color:var(--map-muted);font-size:12px;font-weight:800;box-shadow:0 8px 22px rgba(15,23,42,.12)}
+    .fleet-state{position:absolute;left:16px;bottom:16px;z-index:500;background:var(--eui-surface);border:1px solid var(--eui-border);border-radius:999px;padding:8px 12px;color:var(--map-muted);font-size:12px;font-weight:800;box-shadow:0 8px 22px rgba(15,23,42,.12)}
     @media(max-width:900px){.fleet-shell{padding:12px}.fleet-kpis{grid-template-columns:repeat(2,1fr)}#fleetMap,.fleet-map-card{min-height:520px;height:70vh}.fleet-title{font-size:18px}}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="fleet-shell">
-    <header class="fleet-head">
+<div class="eui-scope fleet-shell">
+    <header class="eui-page-header">
         <div>
-            <h1 class="fleet-title"><i class="fa-solid fa-map-location-dot"></i> Mapa da Frota</h1>
-            <p class="fleet-sub" id="fleetMeta">Carregando posicoes...</p>
+            <div class="eui-page-header__eyebrow">Logística · Transporte e frota</div>
+            <h1 class="eui-page-header__title">Mapa da Frota</h1>
+            <p class="eui-page-header__sub">Onde está cada veículo agora. Atualiza sozinho a cada 30 segundos.</p>
         </div>
-        <div class="fleet-actions">
-            <a class="fleet-btn" href="/logistica/viagens"><i class="fa-solid fa-route"></i> Viagens</a>
-            <button class="fleet-btn primary" type="button" onclick="carregarMapaFrota()"><i class="fa-solid fa-rotate"></i> Atualizar</button>
-        </div>
+        <a class="eui-btn eui-btn--ghost" style="text-decoration:none;" href="/logistica/viagens"><i class="fa-solid fa-route"></i> Ir para viagens</a>
     </header>
 
-    <section class="fleet-kpis">
-        <div class="fleet-kpi"><span>No mapa</span><strong id="kpiMapa">0</strong></div>
-        <div class="fleet-kpi"><span>Em viagem</span><strong id="kpiViagem">0</strong></div>
-        <div class="fleet-kpi"><span>Sem posicao</span><strong id="kpiSemPosicao">0</strong></div>
-        <div class="fleet-kpi"><span>Atualizacao</span><strong id="kpiAtualizacao">--:--</strong></div>
-    </section>
-
-    <section class="fleet-map-card">
+    <section class="eui-card fleet-map-card">
+        <div class="eui-filterbar">
+            <span id="fleetMeta">Carregando posições…</span>
+            <div class="eui-filterbar__end">
+                <span id="kpiAtualizacao"></span>
+                <button class="eui-btn eui-btn--ghost eui-btn--icon" type="button" onclick="carregarMapaFrota()" title="Atualizar" aria-label="Atualizar"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+        </div>
         <div id="fleetMap"></div>
-        <div class="fleet-state" id="fleetState">Sincronizando...</div>
+        <div class="fleet-state" id="fleetState">Carregando…</div>
     </section>
 </div>
 
@@ -116,7 +116,7 @@ function inicializar(base) {
 }
 
 function markerFrota(v) {
-    const label = v.placa || v.veiculo_label || 'Veiculo';
+    const label = v.placa || v.veiculo_label || 'Veículo';
     return L.divIcon({
         className: '',
         html: `<div class="fleet-marker ${classeMarker(v)}"><i class="fa-solid fa-truck"></i><span>${esc(label)}</span></div>`,
@@ -130,13 +130,13 @@ function popupFrota(v) {
     const viagem = v.viagem;
     const velocidade = v.velocidade_kmh !== null && v.velocidade_kmh !== undefined && Number.isFinite(Number(v.velocidade_kmh))
         ? `${Number(v.velocidade_kmh).toLocaleString('pt-BR', {maximumFractionDigits:0})} km/h`
-        : 'Velocidade indisponivel';
+        : 'Velocidade indisponível';
     const viagemHtml = viagem
-        ? `<p><b>${esc(viagem.codigo || 'Viagem')}</b>${viagem.titulo ? ' - ' + esc(viagem.titulo) : ''}<br>${esc(viagem.motorista_nome || 'Motorista nao informado')}<br>${fmtDate(viagem.saida_real || viagem.saida_prevista)}</p>
+        ? `<p><b>${esc(viagem.codigo || 'Viagem')}</b>${viagem.titulo ? ' - ' + esc(viagem.titulo) : ''}<br>${esc(viagem.motorista_nome || 'Motorista não informado')}<br>${fmtDate(viagem.saida_real || viagem.saida_prevista)}</p>
            <a class="fleet-btn primary" href="/logistica/viagens?vid=${Number(viagem.id)}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ir para viagem</a>`
-        : '<p>Nenhuma viagem em andamento vinculada a este veiculo.</p>';
+        : '<p>Nenhuma viagem em andamento com este veículo.</p>';
     return `<div class="fleet-popup">
-        <strong>${esc(v.veiculo_label || 'Veiculo')}</strong>
+        <strong>${esc(v.veiculo_label || 'Veículo')}</strong>
         <p>${esc(v.placa || 'Sem placa')}<br>${esc(velocidade)}<br>Atualizado: ${esc(fmtDate(v.atualizado_em))}</p>
         ${viagemHtml}
     </div>`;
@@ -144,7 +144,7 @@ function popupFrota(v) {
 
 async function carregarMapaFrota() {
     const state = document.getElementById('fleetState');
-    state.textContent = 'Atualizando...';
+    state.textContent = 'Atualizando…';
     try {
         const r = await fetch('/api/viagem/mapa-frota', {credentials: 'same-origin'});
         const res = await r.json();
@@ -171,14 +171,11 @@ async function carregarMapaFrota() {
         setTimeout(() => fleetMap.invalidateSize(), 80);
         const total = (res.veiculos || []).length;
         const rodando = (res.veiculos || []).filter(v => v.em_viagem).length;
-        document.getElementById('kpiMapa').textContent = total;
-        document.getElementById('kpiViagem').textContent = rodando;
-        document.getElementById('kpiSemPosicao').textContent = res.sem_posicao || 0;
-        document.getElementById('kpiAtualizacao').textContent = fmtHour(res.gerado_em);
-        document.getElementById('fleetMeta').textContent = `${total} veiculo(s) com posicao | ${rodando} em viagem | ${res.sem_posicao || 0} sem posicao`;
-        state.textContent = total ? 'Mapa atualizado' : 'Nenhum veiculo com posicao';
+        document.getElementById('kpiAtualizacao').textContent = 'Atualizado às ' + fmtHour(res.gerado_em);
+        document.getElementById('fleetMeta').innerHTML = `<b>${total}</b> no mapa · <b>${rodando}</b> em viagem · <b>${res.sem_posicao || 0}</b> sem posição`;
+        state.textContent = total ? 'Mapa atualizado' : 'Nenhum veículo com posição';
     } catch (e) {
-        state.textContent = e.message || 'Falha ao carregar mapa';
+        state.textContent = e.message || 'Não foi possível carregar o mapa.';
         document.getElementById('fleetMeta').textContent = state.textContent;
     }
 }

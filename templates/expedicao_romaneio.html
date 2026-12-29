@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Romaneio de Expedição{% endblock %}
-{% block shell_title %}Romaneio de Expedição{% endblock %}
+{% block title %}Romaneios{% endblock %}
+{% block shell_title %}Romaneios{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -291,6 +291,15 @@
 {% endblock %}
 
 {% block content %}
+{% if request.args.get('embed') != '1' %}
+<header class="eui-page-header">
+    <div>
+        <div class="eui-page-header__eyebrow">Logística · Expedição</div>
+        <h1 class="eui-page-header__title">Romaneios</h1>
+        <p class="eui-page-header__sub">Cargas de saída: NFs, volumes, peso, frete e comprovante de entrega.</p>
+    </div>
+</header>
+{% endif %}
 <div class="rom-container eui-card{{ ' rom-embed' if request.args.get('embed') == '1' else '' }}" id="rom-root" data-can-manage-romaneio="{{ 'true' if can_manage_romaneio else 'false' }}">
     <!-- TOOLBAR -->
     <div class="rom-toolbar">
@@ -305,7 +314,7 @@
             <button type="button" class="rom-filtro" data-status="Expedido">Expedido <b data-cont="Expedido">0</b></button>
             <button type="button" class="rom-filtro rom-filtro--alerta" data-status="sem_comprovante">Sem comprovante <b data-cont="sem_comprovante">0</b></button>
         </div>
-        <button class="eui-btn eui-btn--primary" id="rom-btn-novo"><i class="fas fa-plus"></i> Novo Romaneio</button>
+        <button class="eui-btn eui-btn--primary" id="rom-btn-novo"><i class="fas fa-plus"></i> Novo romaneio</button>
     </div>
 
     <!-- TABELA -->
@@ -337,7 +346,7 @@
 <div class="rom-modal" id="rom-modal">
     <div class="rom-modal__box">
         <div class="rom-modal__header">
-            <h3 class="rom-modal__title" id="rom-modal-title">Novo Romaneio</h3>
+            <h3 class="rom-modal__title" id="rom-modal-title">Novo romaneio</h3>
             <button class="rom-modal__close" id="rom-modal-close"><i class="fas fa-xmark"></i></button>
         </div>
 
@@ -1433,7 +1442,7 @@
             romaneioAtual = r;
             nfsAtual = [];
             
-            $("rom-modal-title").textContent = "Novo Romaneio";
+            $("rom-modal-title").textContent = "Novo romaneio";
             $("rom-modal-save").textContent = "Montar Romaneio";
             $("rom-numero").value = r.numero_romaneio || "Gerado ao montar";
             $("rom-data").value = new Date().toISOString().split("T")[0];

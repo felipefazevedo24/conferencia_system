@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Registro de Expedição{% endblock %}
-{% block shell_title %}Registro de Expedição{% endblock %}
+{% block title %}Registro de expedição{% endblock %}
+{% block shell_title %}Registro de expedição{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -68,8 +68,9 @@
     .exp-list { display: grid; gap: 6px; }
     .exp-fotos-wrap { display: none; margin-top: 6px; }
     .exp-fotos-wrap.show { display: block; }
-    .eui-row.eui-row--sem-conf { border-color: var(--erp-danger) !important; background: linear-gradient(135deg, #fff5f5 0%, #ffe4e4 100%) !important; box-shadow: 0 10px 30px rgba(239,68,68,0.18) !important; }
-    .eui-row.eui-row--sem-conf .eui-row__head { border-left: 4px solid var(--erp-danger); }
+    .eui-row.eui-row--sem-conf { border-color: var(--eui-danger) !important; background: color-mix(in srgb, var(--eui-danger) 6%, var(--eui-surface)) !important; }
+    .eui-row.eui-row--sem-conf .eui-row__head { border-left: 4px solid var(--eui-danger); }
+    .exp-abas .eui-tab[hidden] { display: none; }
     @media (max-width: 1180px) { .exp-grid { grid-template-columns: 1fr; } }
     @media (max-width: 760px) { .exp-form-grid, .exp-meta, .exp-summary, .exp-toolbar { grid-template-columns: 1fr; } .exp-inline { flex-direction: column; align-items: stretch; } .exp-actions { flex-direction: column-reverse; } .exp-row { grid-template-columns: 1fr; gap: 8px; } .exp-row-actions { justify-content: flex-end; flex-wrap: wrap; } }
 
@@ -109,107 +110,72 @@
 
 {% block content %}
 <section class="eui-scope eui-page" style="max-width:1600px; margin:0 auto;">
-    <!-- HEADER -->
     <header class="eui-page-header">
         <div>
-            <div class="eui-page-header__eyebrow"><i class="fas fa-truck-loading"></i> Logística · Expedição</div>
-            <h1 class="eui-page-header__title">Registro de Expedição</h1>
-            <p class="eui-page-header__sub">Cadastre novas conferências e acompanhe o histórico de saídas.</p>
+            <div class="eui-page-header__eyebrow">Logística · Expedição</div>
+            <h1 class="eui-page-header__title">Registro de expedição</h1>
+            <p class="eui-page-header__sub">Saídas registradas: fotos, expedição e canhoto de cada NF.</p>
         </div>
     </header>
 
-    <section class="eui-card eui-card--flush">
-        <div class="eui-card__head">
-            <div>
-                <h2 class="eui-card__title"><i class="fas fa-clipboard-list"></i> Conferências registradas</h2>
-                <p class="eui-card__sub">Histórico filtrável por orçamento, NF, cliente, placa ou conferente.</p>
-            </div>
+    <section class="eui-card" style="padding:0;">
+        <nav class="eui-tabs exp-abas" id="exp-abas">
+            <button type="button" class="eui-tab is-active" data-status="Pendente de expedição">Para expedir <span class="eui-badge eui-badge--neutral" id="resumo-pendentes">0</span></button>
+            <button type="button" class="eui-tab" data-status="Expedido">Expedidos <span class="eui-badge eui-badge--neutral" id="resumo-expedidos">0</span></button>
+            <button type="button" class="eui-tab" data-status="Aguardando estorno" id="exp-aba-estorno" hidden>Estorno pedido <span class="eui-badge eui-badge--warning" id="resumo-aguardando">0</span></button>
+            <button type="button" class="eui-tab" data-status="Finalizado">Finalizados <span class="eui-badge eui-badge--neutral" id="resumo-finalizados">0</span></button>
+            <button type="button" class="eui-tab" data-status="">Todos <span class="eui-badge eui-badge--neutral" id="resumo-total">0</span></button>
+        </nav>
+        <div class="eui-filterbar">
+            <input id="busca-historico" class="eui-input eui-filterbar__grow" type="search" placeholder="Orçamento, NF, cliente, placa ou conferente">
         </div>
         <div class="eui-card__body">
-            <div class="eui-stats" style="margin-bottom: 20px;">
-                <div class="eui-stat">
-                    <div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-clipboard-list"></i></div>
-                    <div><span class="eui-stat__label">Total</span><strong class="eui-stat__value" id="resumo-total">0</strong></div>
-                </div>
-                <div class="eui-stat">
-                    <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-hourglass-half"></i></div>
-                    <div><span class="eui-stat__label">Pendentes</span><strong class="eui-stat__value" id="resumo-pendentes">0</strong></div>
-                </div>
-                <div class="eui-stat">
-                    <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-truck"></i></div>
-                    <div><span class="eui-stat__label">Expedidos</span><strong class="eui-stat__value" id="resumo-expedidos">0</strong></div>
-                </div>
-                <div class="eui-stat">
-                    <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-circle"></i></div>
-                    <div><span class="eui-stat__label">Finalizados</span><strong class="eui-stat__value" id="resumo-finalizados">0</strong></div>
-                </div>
-                <div class="eui-stat">
-                    <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-undo-alt"></i></div>
-                    <div><span class="eui-stat__label">Aguardando estorno</span><strong class="eui-stat__value" id="resumo-aguardando">0</strong></div>
-                </div>
-            </div>
-
-            <div class="eui-toolbar" style="margin-bottom: 14px;">
-                <div class="eui-toolbar__search">
-                    <i class="fas fa-search"></i>
-                    <input id="busca-historico" class="eui-input" type="search" placeholder="Buscar por orçamento, cliente, NF, placa ou conferente">
-                </div>
-                <select id="filtro-status" class="eui-select" style="width: 220px;">
-                    <option value="">Todos os status</option>
-                    <option value="Pendente de expedição">Pendente de expedição</option>
-                    <option value="Expedido">Expedido</option>
-                    <option value="Finalizado">Finalizado</option>
-                    <option value="Aguardando estorno">Aguardando estorno</option>
-                </select>
-            </div>
-
             <div id="historico-lista" class="eui-list">
-                <div class="eui-empty"><i class="fas fa-circle-notch fa-spin"></i><strong>Carregando conferências…</strong><span>Em instantes o histórico aparece aqui.</span></div>
+                <div class="eui-state">Carregando…</div>
             </div>
         </div>
     </section>
 </section>
 
 <!-- Modal estorno -->
-<div id="modal-estorno" class="eui-scope" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);align-items:center;justify-content:center;">
-    <div class="eui-card" style="max-width:460px;width:92%;border-radius:14px;">
-        <div class="eui-card__head">
-            <h3 class="eui-card__title"><i class="fas fa-undo-alt" style="color:var(--eui-danger);"></i> Solicitar estorno</h3>
-        </div>
-        <div class="eui-card__body">
-            <p id="modal-estorno-info" class="eui-caption" style="margin:0 0 14px;">A solicitação será enviada para o administrador aprovar.</p>
-            <div class="eui-field">
-                <label class="eui-field__label" for="modal-estorno-motivo">Motivo do estorno *</label>
-                <textarea id="modal-estorno-motivo" class="eui-textarea" rows="3" placeholder="Descreva o motivo do estorno…"></textarea>
-            </div>
-        </div>
-        <div class="eui-card__foot">
-            <button type="button" class="eui-btn eui-btn--ghost" onclick="fecharModalEstorno()">Cancelar</button>
-            <button type="button" id="btn-confirmar-estorno" class="eui-btn eui-btn--primary" onclick="confirmarEstorno()" style="background:var(--eui-danger);border-color:var(--eui-danger);">Solicitar estorno</button>
-        </div>
+<dialog class="eui-dialog" id="modal-estorno">
+    <div class="eui-dialog__head">
+        <h3 class="eui-dialog__title">Solicitar estorno</h3>
+        <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-eui-fechar aria-label="Fechar"><i class="fas fa-xmark"></i></button>
     </div>
-</div>
+    <div class="eui-dialog__body">
+        <p id="modal-estorno-info" class="eui-caption" style="margin:0;"></p>
+        <div class="eui-field">
+            <label class="eui-field__label" for="modal-estorno-motivo">Motivo</label>
+            <textarea id="modal-estorno-motivo" class="eui-textarea" rows="3" placeholder="Ex.: NF saiu com a placa errada"></textarea>
+        </div>
+        <div class="eui-dialog__error" id="modal-estorno-erro"></div>
+    </div>
+    <div class="eui-dialog__foot">
+        <button type="button" class="eui-btn eui-btn--ghost" data-eui-fechar>Cancelar</button>
+        <button type="button" id="btn-confirmar-estorno" class="eui-btn eui-btn--danger" onclick="confirmarEstorno()">Solicitar estorno</button>
+    </div>
+</dialog>
 
-<!-- Modal admin aprovar/rejeitar estorno -->
-<div id="modal-admin-estorno" class="eui-scope" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);align-items:center;justify-content:center;">
-    <div class="eui-card" style="max-width:460px;width:92%;border-radius:14px;">
-        <div class="eui-card__head">
-            <h3 class="eui-card__title"><i class="fas fa-user-shield" style="color:var(--eui-warning);"></i> Autorizar estorno?</h3>
-        </div>
-        <div class="eui-card__body">
-            <p id="modal-admin-estorno-info" class="eui-caption" style="margin:0 0 14px;"></p>
-            <div class="eui-field">
-                <label class="eui-field__label" for="modal-admin-estorno-obs">Observação (opcional)</label>
-                <textarea id="modal-admin-estorno-obs" class="eui-textarea" rows="2" placeholder="Observação do admin…"></textarea>
-            </div>
-        </div>
-        <div class="eui-card__foot">
-            <button type="button" class="eui-btn eui-btn--ghost" onclick="fecharModalAdminEstorno()">Cancelar</button>
-            <button type="button" id="btn-rejeitar-estorno" class="eui-btn eui-btn--danger" onclick="decidirEstorno('rejeitar')">Rejeitar</button>
-            <button type="button" id="btn-aprovar-estorno" class="eui-btn eui-btn--success" onclick="decidirEstorno('aprovar')">Aprovar</button>
-        </div>
+<dialog class="eui-dialog" id="modal-admin-estorno">
+    <div class="eui-dialog__head">
+        <h3 class="eui-dialog__title">Autorizar estorno</h3>
+        <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-eui-fechar aria-label="Fechar"><i class="fas fa-xmark"></i></button>
     </div>
-</div>
+    <div class="eui-dialog__body">
+        <p id="modal-admin-estorno-info" class="eui-caption" style="margin:0;"></p>
+        <div class="eui-field">
+            <label class="eui-field__label" for="modal-admin-estorno-obs">Observação (opcional)</label>
+            <textarea id="modal-admin-estorno-obs" class="eui-textarea" rows="2"></textarea>
+        </div>
+        <div class="eui-dialog__error" id="modal-admin-estorno-erro"></div>
+    </div>
+    <div class="eui-dialog__foot">
+        <button type="button" class="eui-btn eui-btn--ghost" data-eui-fechar>Cancelar</button>
+        <button type="button" id="btn-rejeitar-estorno" class="eui-btn eui-btn--danger" onclick="decidirEstorno('rejeitar')">Rejeitar</button>
+        <button type="button" id="btn-aprovar-estorno" class="eui-btn eui-btn--primary" onclick="decidirEstorno('aprovar')">Aprovar</button>
+    </div>
+</dialog>
 
 <div id="romaneio-overlay" class="romaneio-overlay"></div>
 <div id="expedicao-toast" class="eui-toast"></div>
@@ -234,7 +200,8 @@ const fotosPreview = document.getElementById("fotos-preview");
 const fotosFeedback = document.getElementById("fotos-feedback");
 const historicoLista = document.getElementById("historico-lista");
 const buscaHistorico = document.getElementById("busca-historico");
-const filtroStatus = document.getElementById("filtro-status");
+// O filtro de situação é a aba ativa; começa no trabalho do dia.
+const filtroStatus = { value: "Pendente de expedição" };
 const btnConsultarNf = document.getElementById("btn-consultar-nf");
 const btnAbrirCamera = document.getElementById("btn-abrir-camera");
 const btnEscolherFotos = document.getElementById("btn-escolher-fotos");
@@ -636,9 +603,11 @@ function renderHistorico(data) {
     document.getElementById("resumo-expedidos").textContent = data?.resumo?.expedidos || 0;
     document.getElementById("resumo-finalizados").textContent = data?.resumo?.finalizados || 0;
     document.getElementById("resumo-aguardando").textContent = data?.resumo?.aguardando_estorno || 0;
+    // A aba de estorno só aparece quando há pedido (ou quando é a aba aberta).
+    document.getElementById("exp-aba-estorno").hidden = !(data?.resumo?.aguardando_estorno) && filtroStatus.value !== "Aguardando estorno";
     const registros = data?.registros || [];
     if (!registros.length) {
-        historicoLista.innerHTML = `<div class="eui-empty"><i class="fas fa-inbox"></i><strong>Nenhuma conferência encontrada.</strong><span>Abra a primeira conferência acima ou ajuste os filtros.</span></div>`;
+        historicoLista.innerHTML = `<div class="eui-state">${buscaHistorico.value.trim() ? "Nada encontrado." : "Nenhum registro nesta aba."}</div>`;
         return;
     }
     historicoLista.innerHTML = registros.map(registro => {
@@ -747,7 +716,7 @@ function renderHistorico(data) {
                 <div class="eui-row__head">
                     <span class="eui-badge ${badgeClass}"><span class="eui-badge__dot"></span>${registro.status}</span>
                     <div class="eui-row__id">
-                        <div class="eui-row__title"><b>${tituloRef}</b>${registro.numero_nf ? `<span class="sep">·</span> NF ${registro.numero_nf}` : ""}<span class="sep">·</span> ${clienteResumo}${semConf ? ` <span class="sep">·</span> <span style="color:#dc2626;font-weight:800;"><i class="fas fa-triangle-exclamation"></i> Sem conferência</span>` : ""}</div>
+                        <div class="eui-row__title"><b>${tituloRef}</b>${registro.numero_nf ? `<span class="sep">·</span> NF ${registro.numero_nf}` : ""}<span class="sep">·</span> ${clienteResumo}${semConf ? ` <span class="sep">·</span> <span style="color:var(--eui-danger);font-weight:800;"><i class="fas fa-triangle-exclamation"></i> Sem conferência</span>` : ""}</div>
                         <div class="eui-row__meta">
                             <span><i class="far fa-calendar"></i> ${registro.data_conferencia}</span>
                             <span><i class="far fa-user"></i> ${registro.conferente}</span>
@@ -766,8 +735,8 @@ function renderHistorico(data) {
                         <div><span>Placa</span><strong>${registro.placa || "—"}</strong></div>
                         <div><span>Motorista</span><strong>${registro.motorista || "—"}</strong></div>
                         <div><span>Origem NF</span><strong>${registro.nf_origem || "Manual"}</strong></div>
-                        ${semConf ? `<div><span>Motivo sem conferência</span><strong style="color:#dc2626;">${registro.sem_conferencia_motivo || "—"}</strong></div>` : ""}
-                        ${semConf && registro.sem_conferencia_justificativa ? `<div><span>Justificativa</span><strong style="color:#dc2626;">${registro.sem_conferencia_justificativa}</strong></div>` : ""}
+                        ${semConf ? `<div><span>Motivo sem conferência</span><strong style="color:var(--eui-danger);">${registro.sem_conferencia_motivo || "—"}</strong></div>` : ""}
+                        ${semConf && registro.sem_conferencia_justificativa ? `<div><span>Justificativa</span><strong style="color:var(--eui-danger);">${registro.sem_conferencia_justificativa}</strong></div>` : ""}
                         ${semConf && registro.retirado_por ? `<div><span>Quem retirou</span><strong>${registro.retirado_por}</strong></div>` : ""}
                         ${semConf && registro.retirada_justificativa ? `<div><span>Justificativa da retirada</span><strong>${registro.retirada_justificativa}</strong></div>` : ""}
                     </div>
@@ -785,14 +754,14 @@ async function loadHistorico() {
     const params = new URLSearchParams();
     if (buscaHistorico.value.trim()) params.set("q", buscaHistorico.value.trim());
     if (filtroStatus.value) params.set("status", filtroStatus.value);
-    historicoLista.innerHTML = `<div class="empty-state"><strong>Atualizando histórico...</strong><span>Buscando as conferências registradas.</span></div>`;
+    historicoLista.innerHTML = `<div class="eui-state">Carregando…</div>`;
     try {
         const response = await fetch(`/api/expedicao/conferencia-simples?${params.toString()}`);
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Não foi possível carregar o histórico.");
         renderHistorico(data);
     } catch (error) {
-        historicoLista.innerHTML = `<div class="empty-state"><strong>Não foi possível carregar o histórico.</strong><span>${error.message}</span></div>`;
+        historicoLista.innerHTML = `<div class="eui-state">${error.message}</div>`;
     }
 }
 
@@ -817,8 +786,8 @@ async function atualizarStatus(id, statusSlug, statusLabel) {
 }
 
 async function excluirConferencia(id, orcamento) {
-    const confirmado = window.confirm(`Deseja excluir a conferência do orçamento ${orcamento}? Essa ação não poderá ser desfeita.`);
-    if (!confirmado) return;
+    const ok = await eui.confirmar({ titulo: "Excluir registro", texto: `O registro do orçamento ${orcamento} e as fotos dele somem. Não dá para desfazer.`, botao: "Excluir", perigo: true });
+    if (ok === null) return;
 
     try {
         const response = await fetch(`/api/expedicao/conferencia-simples/${id}`, {
@@ -834,8 +803,8 @@ async function excluirConferencia(id, orcamento) {
 }
 
 async function excluirFotoRegistro(registroId, fotoId) {
-    const confirmado = window.confirm("Deseja excluir esta foto da conferência?");
-    if (!confirmado) return;
+    const ok = await eui.confirmar({ titulo: "Excluir foto", texto: "A foto sai do registro.", botao: "Excluir", perigo: true });
+    if (ok === null) return;
     try {
         const response = await fetch(`/api/expedicao/conferencia-simples/${registroId}/foto/${fotoId}`, {
             method: "DELETE",
@@ -850,8 +819,8 @@ async function excluirFotoRegistro(registroId, fotoId) {
 }
 
 async function excluirCanhotoRegistro(registroId) {
-    const confirmado = window.confirm("Deseja excluir o canhoto deste registro?");
-    if (!confirmado) return;
+    const ok = await eui.confirmar({ titulo: "Excluir canhoto", texto: "O registro volta a esperar a foto do canhoto.", botao: "Excluir", perigo: true });
+    if (ok === null) return;
     try {
         const response = await fetch(`/api/expedicao/conferencia-simples/${registroId}/canhoto`, {
             method: "DELETE",
@@ -941,7 +910,13 @@ fotosGaleriaInput?.addEventListener("change", event => {
     event.target.value = "";
 });
 buscaHistorico.addEventListener("input", debounce(loadHistorico, 250));
-filtroStatus.addEventListener("change", loadHistorico);
+document.getElementById("exp-abas").addEventListener("click", (ev) => {
+    const aba = ev.target.closest(".eui-tab");
+    if (!aba) return;
+    document.querySelectorAll("#exp-abas .eui-tab").forEach((t) => t.classList.toggle("is-active", t === aba));
+    filtroStatus.value = aba.dataset.status;
+    loadHistorico();
+});
 historicoLista.addEventListener("click", event => {
     // Toggle expandir/recolher detalhe
     const toggleDetail = event.target.closest("[data-action='toggle-detail']");
@@ -1064,20 +1039,23 @@ let adminEstornoId = null;
 
 function abrirModalEstorno(id, orcamento) {
     estornoConferenciaId = id;
-    document.getElementById("modal-estorno-info").textContent = `Orçamento ${orcamento || id}. A solicitação será enviada para o administrador aprovar.`;
+    document.getElementById("modal-estorno-info").textContent = `Orçamento ${orcamento || id}. O pedido vai para o administrador aprovar.`;
     document.getElementById("modal-estorno-motivo").value = "";
-    document.getElementById("modal-estorno").style.display = "flex";
+    document.getElementById("modal-estorno-erro").textContent = "";
+    document.getElementById("modal-estorno").showModal();
 }
 
 function fecharModalEstorno() {
-    document.getElementById("modal-estorno").style.display = "none";
+    document.getElementById("modal-estorno").close();
     estornoConferenciaId = null;
 }
 
 async function confirmarEstorno() {
     const motivo = document.getElementById("modal-estorno-motivo").value.trim();
+    const erroEl = document.getElementById("modal-estorno-erro");
+    erroEl.textContent = "";
     if (!motivo) {
-        showToast("Informe o motivo do estorno.", "error");
+        erroEl.textContent = "Escreva o motivo do estorno.";
         return;
     }
     const btn = document.getElementById("btn-confirmar-estorno");
@@ -1099,7 +1077,7 @@ async function confirmarEstorno() {
         fecharModalEstorno();
         loadHistorico();
     } catch (error) {
-        showToast(error.message, "error");
+        erroEl.textContent = error.message;
     } finally {
         btn.disabled = false;
         btn.textContent = "Solicitar estorno";
@@ -1108,13 +1086,14 @@ async function confirmarEstorno() {
 
 function abrirModalAdminEstorno(estornoId, orcamento, motivo, solicitante) {
     adminEstornoId = estornoId;
-    document.getElementById("modal-admin-estorno-info").innerHTML = `<strong>Orçamento:</strong> ${orcamento || "---"}<br><strong>Solicitante:</strong> ${solicitante || "---"}<br><strong>Motivo:</strong> ${motivo || "---"}`;
+    document.getElementById("modal-admin-estorno-info").innerHTML = `<strong>Orçamento:</strong> ${orcamento || "—"}<br><strong>Pedido por:</strong> ${solicitante || "—"}<br><strong>Motivo:</strong> ${motivo || "—"}`;
     document.getElementById("modal-admin-estorno-obs").value = "";
-    document.getElementById("modal-admin-estorno").style.display = "flex";
+    document.getElementById("modal-admin-estorno-erro").textContent = "";
+    document.getElementById("modal-admin-estorno").showModal();
 }
 
 function fecharModalAdminEstorno() {
-    document.getElementById("modal-admin-estorno").style.display = "none";
+    document.getElementById("modal-admin-estorno").close();
     adminEstornoId = null;
 }
 
@@ -1136,7 +1115,7 @@ async function decidirEstorno(acao) {
         fecharModalAdminEstorno();
         loadHistorico();
     } catch (error) {
-        showToast(error.message, "error");
+        document.getElementById("modal-admin-estorno-erro").textContent = error.message;
     } finally {
         btnA.disabled = false;
         btnR.disabled = false;
@@ -1209,7 +1188,7 @@ function abrirCompletarConferencia(id, orcamento, nf, cliente, transportadora, p
     const tituloForm = isEditing ? 'Editar conferência' : 'Completar conferência';
     const fotoLabel = isEditing ? 'Fotos adicionais (opcional)' : 'Fotos da conferência *';
     const html = `
-        <article class="exp-record" id="completar-form-wrapper" style="border:2px solid rgba(15,98,201,0.4);background:rgba(247,251,255,0.98);">
+        <article class="exp-record" id="completar-form-wrapper" style="border:2px solid var(--eui-primary);background:var(--eui-surface);">
             <div class="exp-record-head">
                 <div class="exp-record-title">
                     <strong>${tituloForm} #${id}</strong>
