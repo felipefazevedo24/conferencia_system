@@ -297,7 +297,7 @@ body {
 .brand-logo-mask {
     width: 184px;
     height: 54px;
-    background: url('/static/brand/columbia-sync-branca.svg') center / contain no-repeat;
+    background: url('/static/brand/columbia-sync.svg') center / contain no-repeat;
     flex-shrink: 0;
 }
 
