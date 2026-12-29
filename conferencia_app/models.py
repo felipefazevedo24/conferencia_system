@@ -6014,6 +6014,29 @@ class InventarioGeralConfig(db.Model):
     atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
 
 
+class EmpresaDados(db.Model):
+    """Dados da nossa empresa (uma linha só), editados em Configuração >
+    Dados da empresa. É o remetente do romaneio de expedição. Sem linha
+    gravada, o romaneio continua com o padrão antigo + cartão CNPJ."""
+
+    __tablename__ = "empresa_dados"
+
+    id = db.Column(db.Integer, primary_key=True)
+    razao_social = db.Column(db.String(160), nullable=False, default="")
+    nome_fantasia = db.Column(db.String(160), nullable=False, default="")
+    cnpj = db.Column(db.String(14), nullable=False, default="")
+    inscricao_estadual = db.Column(db.String(30), nullable=False, default="")
+    endereco = db.Column(db.String(255), nullable=False, default="")
+    municipio = db.Column(db.String(100), nullable=False, default="")
+    uf = db.Column(db.String(2), nullable=False, default="")
+    cep = db.Column(db.String(9), nullable=False, default="")
+    telefone = db.Column(db.String(40), nullable=False, default="")
+    email_logistica = db.Column(db.String(160), nullable=False, default="")
+    email_fiscal = db.Column(db.String(160), nullable=False, default="")
+    atualizado_por = db.Column(db.String(100))
+    atualizado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class InventarioGeralPreparacao(db.Model):
     """Carimbo de simulacao: o inventario com esta linha nasceu em modo
     Preparacao e fica assim ate' o fim, mesmo que a chave seja desligada.

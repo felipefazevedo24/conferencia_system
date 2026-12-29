@@ -233,7 +233,7 @@
     <div class="rom-viz-document"{% if loop.first %} id="rom-root" data-romaneio-id="{{ romaneio.id }}"{% endif %}>
         <!-- CABEÇALHO -->
         <div class="rom-doc-header">
-            <img class="rom-doc-logo" src="/static/columbia_sync_logo_v2.png" alt="Columbia Sync">
+            <img class="rom-doc-logo" src="/static/columbia_sync_logo_v2.png?v=20261229" alt="Columbia Sync">
             <div class="rom-doc-header-text">
                 <div class="rom-doc-title">Romaneio de Expedição</div>
                 <div class="rom-doc-meta">Nº {{ romaneio.numero_romaneio }} &middot; {{ romaneio.data_romaneio.strftime('%d/%m/%Y') if romaneio.data_romaneio else '—' }} &middot; Frete {{ romaneio.tipo_frete or 'FOB' }}</div>

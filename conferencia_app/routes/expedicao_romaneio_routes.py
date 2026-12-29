@@ -23,6 +23,7 @@ from functools import wraps
 from ..services import expedicao_fat_service as fat_svc
 from ..services import expedicao_st_service as st_svc
 from ..services import cadastro_workflow_service as cad_svc
+from ..services import empresa_service as empresa_svc
 from ..services import danfe_service
 from ..services.erp_nfe_emitidas_service import buscar_nfe_emitida_erp
 from werkzeug.utils import secure_filename
@@ -1691,29 +1692,30 @@ def decidir_exclusao_romaneio(exclusao_id, acao):
 
 
 def _remetente_padrao() -> dict:
-    cnpj_bruto = current_app.config.get("EMPRESA_CNPJ", "")
+    emp = empresa_svc.dados()
     return {
-        "razao_social": current_app.config.get("EMPRESA_NOME", "COLUMBIA MACHINE BRASIL"),
-        "nome_fantasia": "",
-        "documento": cad_svc.formatar_cnpj(cnpj_bruto) if cnpj_bruto else "",
-        "endereco": current_app.config.get("EMPRESA_ENDERECO", "RUA CARLOS ROBERTO PRATAVIEIRA, 600 - JD. NOVA EUROPA - HORTOLÂNDIA BRAZIL - SP"),
-        "municipio": "",
-        "uf": "",
-        "cep": "",
-        "inscricao_estadual": "",
-        "telefone": "",
+        "razao_social": emp["razao_social"],
+        "nome_fantasia": emp["nome_fantasia"],
+        "documento": cad_svc.formatar_cnpj(emp["cnpj"]) if emp["cnpj"] else "",
+        "endereco": emp["endereco"],
+        "municipio": emp["municipio"],
+        "uf": emp["uf"],
+        "cep": emp["cep"],
+        "inscricao_estadual": emp["inscricao_estadual"],
+        "telefone": emp["telefone"],
         "situacao_cadastral": "",
-        # E-mails fixos do romaneio — nunca vem da consulta de CNPJ.
-        "email_logistica": "logistica@colmac.com",
-        "email_fiscal": "fiscal@colmac.com",
+        "email_logistica": emp["email_logistica"],
+        "email_fiscal": emp["email_fiscal"],
     }
 
 
 def _remetente_completo() -> dict:
-    """Dados do remetente (nossa empresa) para o documento do romaneio —
-    tenta enriquecer com o cartao CNPJ (BrasilAPI); cai no fallback fixo se
-    a consulta externa falhar."""
+    """Dados do remetente (nossa empresa) para o documento do romaneio.
+    Cadastrados em Configuração > Dados da empresa, valem como estão. Sem
+    cadastro, tenta enriquecer com o cartão CNPJ (BrasilAPI)."""
     dados = _remetente_padrao()
+    if empresa_svc.configurado():
+        return dados
     cnpj = current_app.config.get("EMPRESA_CNPJ", "")
     if not cnpj:
         return dados

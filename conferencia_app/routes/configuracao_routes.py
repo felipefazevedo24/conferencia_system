@@ -11,6 +11,7 @@ from flask import Blueprint, abort, jsonify, render_template, request, session
 
 from ..auth import has_permission, is_admin_session, permission_required, permission_required_any
 from ..services import departamento_service as dep_svc
+from ..services import empresa_service as empresa_svc
 
 configuracao_bp = Blueprint("configuracao", __name__)
 
@@ -23,6 +24,8 @@ _SECOES = [
      "Quem entra no Sync e o que cada um pode fazer.", lambda: has_permission("PAGE_ADMIN_USUARIOS")),
     ("Geral", "departamentos", "/admin/configuracao/departamentos", "fa-building", "Departamentos e funções",
      "Cargos, funções e o que cada função acessa.", lambda: has_permission(PERM)),
+    ("Geral", "empresa", "/admin/configuracao/empresa", "fa-id-card", "Dados da empresa",
+     "Razão social, CNPJ e endereço do romaneio.", lambda: has_permission(PERM)),
     ("Geral", "avisos", "/admin/atualizacoes", "fa-bullhorn", "Avisos de atualização",
      "Comunicado que aparece no login.", lambda: has_permission("PAGE_ADMIN_ATUALIZACOES")),
     ("Geral", "alertas", "/admin/configuracao/alertas", "fa-bell", "Alertas da Bia",
@@ -74,6 +77,36 @@ def configuracao_departamentos():
 @permission_required(PERM)
 def configuracao_alertas():
     return _pagina("config_alertas.html", "alertas")
+
+
+@configuracao_bp.route("/admin/configuracao/empresa")
+@permission_required(PERM)
+def configuracao_empresa():
+    return _pagina("config_empresa.html", "empresa")
+
+
+@configuracao_bp.route("/api/admin/empresa")
+@permission_required(PERM)
+def api_empresa():
+    return jsonify(empresa_svc.dados())
+
+
+@configuracao_bp.route("/api/admin/empresa", methods=["PUT"])
+@permission_required(PERM)
+def api_salvar_empresa():
+    try:
+        return jsonify(empresa_svc.salvar(request.get_json(silent=True) or {}, session["username"]))
+    except ValueError as exc:
+        return jsonify({"msg": str(exc)}), 400
+
+
+@configuracao_bp.route("/api/admin/empresa/cnpj/<cnpj>")
+@permission_required(PERM)
+def api_empresa_por_cnpj(cnpj: str):
+    try:
+        return jsonify(empresa_svc.buscar_pelo_cnpj(cnpj))
+    except ValueError as exc:
+        return jsonify({"msg": str(exc)}), 400
 
 
 @configuracao_bp.route("/admin/configuracao/estoque")

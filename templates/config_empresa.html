@@ -1,0 +1,123 @@
+{% extends "config_base.html" %}
+{% block title %}Dados da empresa - Configuração - Columbia Sync{% endblock %}
+
+{% block config_content %}
+<header class="cfg-cab">
+    <div>
+        <h1>Dados da empresa</h1>
+        <p>Aparecem como remetente no romaneio de expedição.</p>
+    </div>
+</header>
+
+<form class="cfg-painel" id="empForm" novalidate>
+    <div class="cfg-painel__corpo">
+        <div class="cfg-bloco">
+            <h2>Empresa</h2>
+            <div class="cfg-grid">
+                <label class="cfg-campo">CNPJ
+                    <span style="display:flex; gap:8px;">
+                        <input class="eui-input" name="cnpj" placeholder="Ex.: 00.000.000/0001-00" inputmode="numeric" style="flex:1">
+                        <button type="button" class="eui-btn eui-btn--ghost" id="empBuscar"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> Preencher pelo CNPJ</button>
+                    </span>
+                    <small>Busca na Receita e preenche os campos. Confira antes de salvar.</small>
+                </label>
+                <label class="cfg-campo">Inscrição estadual<input class="eui-input" name="inscricao_estadual"></label>
+                <label class="cfg-campo">Razão social<input class="eui-input" name="razao_social"></label>
+                <label class="cfg-campo">Nome fantasia<input class="eui-input" name="nome_fantasia"></label>
+            </div>
+        </div>
+
+        <div class="cfg-bloco">
+            <h2>Endereço</h2>
+            <div class="cfg-grid">
+                <label class="cfg-campo">Endereço<input class="eui-input" name="endereco" placeholder="Ex.: Rua Carlos Roberto Pratavieira, 600 - Jd. Nova Europa"></label>
+                <label class="cfg-campo">Cidade<input class="eui-input" name="municipio" placeholder="Ex.: Hortolândia"></label>
+            </div>
+            <div class="cfg-grid cfg-grid--3">
+                <label class="cfg-campo">UF<input class="eui-input" name="uf" maxlength="2" placeholder="SP"></label>
+                <label class="cfg-campo">CEP<input class="eui-input" name="cep" inputmode="numeric" placeholder="Ex.: 13184-000"></label>
+                <label class="cfg-campo">Telefone<input class="eui-input" name="telefone"></label>
+            </div>
+        </div>
+
+        <div class="cfg-bloco">
+            <h2>Contatos no romaneio</h2>
+            <div class="cfg-grid">
+                <label class="cfg-campo">E-mail da logística<input class="eui-input" name="email_logistica" type="email"></label>
+                <label class="cfg-campo">E-mail do fiscal<input class="eui-input" name="email_fiscal" type="email"></label>
+            </div>
+        </div>
+        <p class="cfg-erro" id="empErro" role="alert"></p>
+    </div>
+    <div class="cfg-painel__rodape">
+        <span class="cfg-meta" id="empMeta"></span>
+        <button type="submit" class="eui-btn eui-btn--primary" id="empSalvar"><i class="fas fa-check" aria-hidden="true"></i> Salvar</button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const form = document.getElementById('empForm');
+    const erro = document.getElementById('empErro');
+    const meta = document.getElementById('empMeta');
+    const campos = () => [...form.elements].filter((el) => el.name);
+
+    const fmtCnpj = (v) => {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (v || '');
+    };
+
+    function preencher(d, soVazios = false) {
+        campos().forEach((el) => {
+            if (!(el.name in d)) return;
+            if (soVazios && el.value.trim() && !d[el.name]) return;
+            el.value = el.name === 'cnpj' ? fmtCnpj(d[el.name]) : (d[el.name] ?? '');
+        });
+        if ('atualizado_em' in d) {
+            meta.textContent = d.atualizado_em ? `Alterado por ${d.atualizado_por} em ${d.atualizado_em}` : 'Ainda não salvo. Mostrando o padrão do romaneio.';
+        }
+    }
+
+    document.getElementById('empBuscar').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const cnpj = form.elements.cnpj.value.replace(/\D/g, '');
+        erro.textContent = '';
+        if (cnpj.length !== 14) { erro.textContent = 'Informe o CNPJ com 14 números.'; return; }
+        btn.disabled = true;
+        try {
+            const r = await fetch(`/api/admin/empresa/cnpj/${cnpj}`);
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { erro.textContent = d.msg || 'Não foi possível consultar o CNPJ agora.'; return; }
+            preencher(d, true);
+            window.cfgToast('Campos preenchidos. Confira e salve.');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        erro.textContent = '';
+        const btn = document.getElementById('empSalvar');
+        btn.disabled = true;
+        try {
+            const corpo = Object.fromEntries(campos().map((el) => [el.name, el.value]));
+            const r = await fetch('/api/admin/empresa', {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { erro.textContent = d.msg || 'Não foi possível salvar.'; return; }
+            preencher(d);
+            window.cfgToast('Salvo. Os próximos romaneios já saem com estes dados.');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    fetch('/api/admin/empresa').then((r) => r.json()).then((d) => preencher(d))
+        .catch(() => { erro.textContent = 'Não foi possível carregar.'; });
+})();
+</script>
+{% endblock %}

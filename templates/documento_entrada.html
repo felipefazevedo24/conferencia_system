@@ -585,205 +585,77 @@
         .doc-modal-overlay { padding: 12px; }
         .modal-card { padding: 22px 18px; }
     }
+
+    /* Fila com abas (12/2026): abas + busca + tabela num card só, painel abaixo */
+    .de-fila-card { padding: 0 !important; overflow: visible; margin-top: 16px; }
+    /* ui_erp.css deixa todo <label> em caixa alta */
+    .eui-dialog label, .eui-dialog .de-import-col__title { text-transform: none; letter-spacing: normal; font-size: 12.5px; }
+    .eui-dialog .de-import-col__title { font-size: 13px; }
+    /* recebimento_sap.css pinta o resultado sempre de vermelho (!important) */
+    #de-root .inconsistencias { background: var(--eui-danger-soft) !important; border: 1px solid transparent !important; border-left: 4px solid var(--eui-danger) !important; color: var(--eui-text) !important; margin-top: 0 !important; }
+    #de-root .inconsistencias.is-ok { background: var(--eui-success-soft) !important; border-left-color: var(--eui-success) !important; }
+    #de-root .inconsistencias.is-neutro { background: var(--eui-surface-2) !important; border-color: var(--eui-border) !important; border-left-color: var(--eui-muted-2) !important; }
+    .inconsistencias.is-neutro .de-inc-msg { color: var(--eui-muted); }
+    .de-fila-card .eui-filterbar { justify-content: space-between; }
+    .de-stage-sub { font-size: 12.5px; color: var(--eui-muted); }
+    .de-fila-card .eui-input.de-busca { width: 300px; }
+    .de-fila-card .ce-vol-table thead th { background: transparent; }
+    .de-fila-card .de-paginacao { padding: 10px 16px 12px; }
+    .de-panel.is-visible { margin-top: 16px; scroll-margin-top: 16px; }
+    .de-anexo-badge, .de-label-hint { font-weight: 500; color: var(--eui-muted); text-transform: none; letter-spacing: normal; }
+    .eui-kebab__menu button:disabled { opacity: .45; cursor: not-allowed; background: transparent; }
+    .doc-detail-actions .eui-kebab__menu { right: 0; }
+    /* Rótulos em caixa normal, como no resto do padrão */
+    .box > label, .doc-card h3, .doc-summary-item label, .doc-step-label, .de-chip__label,
+    .doc-form-label, .doc-inline-check, .vinculacao-select-label, .vinculacao-linha-xml-titulo,
+    .doc-pendency-title, .doc-timeline-type, .doc-timeline-meta {
+        text-transform: none !important; letter-spacing: normal !important; font-size: 12px; font-weight: 600;
+    }
+    .doc-card h3 { font-size: 13px; font-weight: 700; color: var(--eui-text); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-erp eui-scope" id="de-root" data-is-admin="{{ 'true' if is_admin else 'false' }}" data-can-auditor="{{ 'true' if can_access('PAGE_XML_AUDITOR') else 'false' }}" data-can-lancamento="{{ 'true' if can_access('PAGE_LANCAMENTO') else 'false' }}">
     <div class="module-shell">
-        <div id="de-toast" class="msg"></div>
 
         <header class="eui-page-header">
             <div>
-                <div class="eui-page-header__eyebrow">Compras · Fiscal</div>
-                <h1 class="eui-page-header__title"><i class="fas fa-file-invoice"></i> Documento de Entrada</h1>
-                <p class="eui-page-header__sub">Importação, auditoria fiscal e lançamento ERP num único fluxo.</p>
+                <div class="eui-page-header__eyebrow">Compras · Notas de entrada</div>
+                <h1 class="eui-page-header__title">Documento de entrada</h1>
+                <p class="eui-page-header__sub">Notas recebidas, da auditoria fiscal ao lançamento no GRV.</p>
             </div>
             <div class="de-inline">
-                {% if can_access('PAGE_DOCUMENTO_ENTRADA_RELATORIO') or can_access('PAGE_DOCUMENTO_ENTRADA_RELATORIO_GERENCIAL') %}
-                <button class="eui-btn eui-btn--ghost" type="button" onclick="abrirModalRelatorio()"><i class="fas fa-file-excel"></i> Baixar relatório</button>
-                {% endif %}
-                <button class="eui-btn eui-btn--ghost" type="button" id="de-btn-sync-erp"><i class="fas fa-cloud-arrow-down"></i> Sincronizar ERP</button>
-                <button class="eui-btn eui-btn--primary" type="button" id="de-btn-atualizar"><i class="fas fa-rotate"></i> Atualizar</button>
+                <div class="eui-kebab">
+                    <button type="button" class="eui-btn eui-btn--ghost" data-eui-kebab aria-label="Mais ações"><i class="fas fa-ellipsis-vertical"></i></button>
+                    <div class="eui-kebab__menu">
+                        <button type="button" onclick="abrirDialogo('de-dlg-docnf')"><i class="fas fa-file-invoice-dollar"></i> Registrar documento não fiscal</button>
+                        {% if can_access('PAGE_DOCUMENTO_ENTRADA_RELATORIO') or can_access('PAGE_DOCUMENTO_ENTRADA_RELATORIO_GERENCIAL') %}
+                        <button type="button" onclick="abrirModalRelatorio()"><i class="fas fa-file-excel"></i> Baixar relatório</button>
+                        {% endif %}
+                        <button type="button" id="de-btn-sync-erp"><i class="fas fa-cloud-arrow-down"></i> Sincronizar com o GRV</button>
+                    </div>
+                </div>
+                <button class="eui-btn eui-btn--primary" type="button" onclick="abrirDialogo('de-dlg-importar')"><i class="fas fa-file-import"></i> Importar XML</button>
             </div>
         </header>
 
-        <!-- ===== HUB: KPIs + Importar XML ===== -->
-        <div class="de-view" id="de-hub-view">
-        <p class="de-hub-hint"><i class="fas fa-hand-pointer"></i> Clique em um indicador para abrir a fila correspondente.</p>
 
-        <!-- KPIs clicaveis -->
-        <div class="eui-stats" id="de-metrics">
-            <div class="eui-stat is-clickable" data-filter="importados_hoje">
-                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-file-import"></i></div>
-                <div class="eui-stat__body">
-                    <span class="eui-stat__label">Importados hoje</span>
-                    <span class="eui-stat__value" id="de-m-importados-hoje">0</span>
-                    <span class="eui-stat__hint">Chegaram hoje, qualquer etapa</span>
-                </div>
-            </div>
-            <div class="eui-stat is-clickable" data-filter="auditoria">
-                <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-magnifying-glass"></i></div>
-                <div class="eui-stat__body">
-                    <span class="eui-stat__label">Em auditoria</span>
-                    <span class="eui-stat__value" id="de-m-auditoria">0</span>
-                    <span class="eui-stat__hint">Aguardando decisão fiscal</span>
-                </div>
-            </div>
-            <div class="eui-stat is-clickable" data-filter="lancamento">
-                <div class="eui-stat__icon eui-stat__icon--violet"><i class="fas fa-clipboard-check"></i></div>
-                <div class="eui-stat__body">
-                    <span class="eui-stat__label">Em lançamento</span>
-                    <span class="eui-stat__value" id="de-m-lancamento">0</span>
-                    <span class="eui-stat__hint">Conferência + lançamento ERP</span>
-                </div>
-            </div>
-            <div class="eui-stat is-clickable" data-filter="finalizado">
-                <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-double"></i></div>
-                <div class="eui-stat__body">
-                    <span class="eui-stat__label">Lançamento finalizado</span>
-                    <span class="eui-stat__value" id="de-m-finalizado">0</span>
-                    <span class="eui-stat__hint">Já lançado no ERP</span>
-                </div>
-            </div>
-        </div>
+        <!-- ===== FILA POR ETAPA ===== -->
+        <div class="de-view" id="de-stage-view">
 
-        <!-- Importar XML -->
-        <div class="eui-card de-import-toggle">
-            <div class="eui-card__head" id="de-import-toggle-head">
-                <h2 class="eui-card__title"><i class="fas fa-cloud-upload-alt"></i> Importar XML</h2>
-                <button class="eui-btn eui-btn--ghost eui-btn--sm" type="button" id="de-import-toggle-btn"><i class="fas fa-chevron-up"></i></button>
+        <div class="eui-card de-fila-card">
+            <nav class="eui-tabs" id="de-metrics" role="tablist">
+                <button type="button" class="eui-tab" data-filter="auditoria" role="tab">Em auditoria <span class="eui-badge eui-badge--warning" id="de-m-auditoria">0</span></button>
+                <button type="button" class="eui-tab" data-filter="lancamento" role="tab">Em lançamento <span class="eui-badge eui-badge--info" id="de-m-lancamento">0</span></button>
+                <button type="button" class="eui-tab" data-filter="finalizado" role="tab">Lançadas <span class="eui-badge eui-badge--neutral" id="de-m-finalizado">0</span></button>
+                <button type="button" class="eui-tab" data-filter="importados_hoje" role="tab">Importadas hoje <span class="eui-badge eui-badge--neutral" id="de-m-importados-hoje">0</span></button>
+            </nav>
+            <div class="eui-filterbar">
+                <span class="de-stage-sub" id="de-stage-sub"></span>
+                <input type="search" id="de-busca" class="eui-input de-busca" placeholder="NF ou fornecedor…">
             </div>
-            <div class="eui-card__body de-import-body" id="de-import-body">
-                <div class="de-import-grid">
-                    <div class="de-import-col">
-                        <span class="de-import-col__title"><i class="fas fa-cloud-arrow-down"></i> Buscar no Consyste</span>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Modelo de documento</label>
-                            <div class="modelo-toggle" role="group" aria-label="Modelo de documento Consyste">
-                                <button type="button" class="modelo-btn active" data-modelo="nfe" onclick="selecionarModeloConsyste('nfe', this)">NF-e</button>
-                                <button type="button" class="modelo-btn" data-modelo="nfse" onclick="selecionarModeloConsyste('nfse', this)">NFS-e</button>
-                            </div>
-                            <input type="hidden" id="consyste-modelo" value="nfe" />
-                        </div>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Entrada por chave (44 dígitos)</label>
-                            <div class="de-inline">
-                                <input type="text" id="consyste-chave" class="eui-input" maxlength="44" placeholder="0000 0000 0000...">
-                                <button id="btn-consyste-chave" class="eui-btn eui-btn--primary" type="button" onclick="buscarPorChave()"><i class="fas fa-bolt"></i> Puxar</button>
-                            </div>
-                        </div>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Consulta por número</label>
-                            <div class="de-inline">
-                                <input type="text" id="consyste-numero" class="eui-input" placeholder="Ex: 351">
-                                <button id="btn-consyste-numero" class="eui-btn eui-btn--primary" type="button" onclick="buscarPorNumero()"><i class="fas fa-search"></i> Buscar</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="de-import-col">
-                        <span class="de-import-col__title"><i class="fas fa-folder-open"></i> Enviar arquivos locais</span>
-                        <div class="eui-field" style="flex:1;">
-                            <label class="eui-field__label">Repositório local de XML</label>
-                            <div class="file-drop-area" id="drop-area" style="flex:1;">
-                                <i class="fas fa-file-code"></i>
-                                <span class="file-msg" id="file-name">Arraste os XML aqui ou clique para selecionar</span>
-                                <div class="de-file-list" id="file-list"></div>
-                                <input type="file" id="xmls" accept=".xml" multiple onchange="updateFileName()">
-                            </div>
-                        </div>
-                        <button id="btn-envio" class="eui-btn eui-btn--success de-import-processar" type="button" onclick="fazerUpload()"><i class="fas fa-play"></i> Processar lote</button>
-                    </div>
-                </div>
-                <div id="consyste-status"></div>
-                <div id="status" class="de-note" style="display:none;"></div>
-            </div>
-        </div>
-
-        <!-- Documento não fiscal (fatura, conta, débito etc.) -->
-        <div class="eui-card de-import-toggle" style="margin-top:0;">
-            <div class="eui-card__head" id="de-nf-toggle-head">
-                <h2 class="eui-card__title"><i class="fas fa-file-invoice-dollar"></i> Documento Não Fiscal</h2>
-                <button class="eui-btn eui-btn--ghost eui-btn--sm" type="button" id="de-nf-toggle-btn"><i class="fas fa-chevron-down"></i></button>
-            </div>
-            <div class="eui-card__body de-import-body hidden" id="de-nf-body">
-                <p class="de-help">Registre faturas, notas de débito, contas e outros documentos não eletrônicos, vinculando-os a uma ordem de compra.</p>
-                <div class="de-import-grid">
-                    <div class="de-import-col">
-                        <span class="de-import-col__title"><i class="fas fa-file-alt"></i> Dados do documento</span>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Tipo de documento</label>
-                            <select id="nf-tipo" class="eui-input" style="appearance:auto;">
-                                <option value="FATURA">Fatura</option>
-                                <option value="DEBITO">Nota de Débito</option>
-                                <option value="CONTA">Conta</option>
-                                <option value="OUTRO">Outro</option>
-                            </select>
-                        </div>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Número do documento *</label>
-                            <input type="text" id="nf-numero" class="eui-input" placeholder="Ex: FAT-2026-0123">
-                        </div>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Observação</label>
-                            <input type="text" id="nf-obs" class="eui-input" placeholder="Descrição ou referência do documento">
-                        </div>
-                    </div>
-                    <div class="de-import-col">
-                        <span class="de-import-col__title"><i class="fas fa-link"></i> Vínculo com Ordem de Compra</span>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Número da OC</label>
-                            <div class="de-inline">
-                                <input type="text" id="nf-oc" class="eui-input" placeholder="Ex: OC-2026-0001">
-                                <button id="btn-nf-oc-buscar" class="eui-btn eui-btn--primary" type="button" onclick="buscarOcParaDocNF()"><i class="fas fa-search"></i> Buscar</button>
-                            </div>
-                            <div id="nf-oc-status" class="de-note" style="display:none;"></div>
-                        </div>
-                        <div class="eui-field">
-                            <label class="eui-field__label">Fornecedor</label>
-                            <input type="text" id="nf-fornecedor" class="eui-input" placeholder="Preenchido automaticamente pela OC ou informe manualmente">
-                        </div>
-                        <div id="nf-oc-linhas-wrap" style="display:none; margin-top:6px;">
-                            <div style="font-size:11px; font-weight:800; text-transform:uppercase; color:#64748b; margin-bottom:6px;">Itens da OC</div>
-                            <div id="nf-oc-linhas" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;"></div>
-                        </div>
-                        <div id="nf-anexo-wrap" style="margin-top:14px;">
-                            <label class="eui-field__label">Anexo (PDF/imagem) <span style="color:#dc2626; font-weight:800;">*</span> <span id="nf-anexo-badge" style="color:#64748b; font-weight:600; text-transform:none;">— obrigatório</span></label>
-                            <div class="file-drop-area" id="nf-drop-area" style="min-height:60px;">
-                                <i class="fas fa-paperclip"></i>
-                                <span class="file-msg" id="nf-file-msg">Arraste ou selecione PDF, PNG ou JPG</span>
-                                <input type="file" id="nf-arquivo" accept=".pdf,.png,.jpg,.jpeg" onchange="nfArquivoSelecionado()">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div style="margin-top:14px; display:flex; gap:10px; justify-content:flex-end;">
-                    <button type="button" class="eui-btn eui-btn--ghost" onclick="limparFormDocNF()"><i class="fas fa-eraser"></i> Limpar</button>
-                    <button id="btn-nf-adicionar" type="button" class="eui-btn eui-btn--success" onclick="adicionarDocNF()"><i class="fas fa-plus"></i> Registrar documento</button>
-                </div>
-                <div id="nf-feedback" class="de-note" style="display:none;"></div>
-            </div>
-        </div>
-        </div><!-- /de-hub-view -->
-
-        <!-- ===== TELA FOCADA POR ESTAGIO ===== -->
-        <div class="de-view" id="de-stage-view" hidden>
-
-        <div class="de-stage-topbar">
-            <button class="eui-btn eui-btn--ghost" type="button" id="de-btn-voltar"><i class="fas fa-arrow-left"></i> Voltar</button>
-            <div>
-                <h2 class="eui-card__title" id="de-lista-titulo"><i class="fas fa-list"></i> Notas</h2>
-                <p class="de-stage-sub" id="de-stage-sub"></p>
-            </div>
-        </div>
-
-        <!-- Lista unificada -->
-        <div class="eui-card">
-            <div class="eui-card__head">
-                <h2 class="eui-card__title de-fila-title"><i class="fas fa-filter"></i> Fila</h2>
-                <input type="text" id="de-busca" class="eui-input de-busca" placeholder="Buscar por NF ou fornecedor...">
-            </div>
-            <div class="eui-card__body eui-card__body--tight">
+            <div class="de-fila-body">
                 <div class="ce-table-wrap">
                     <table class="ce-vol-table">
                         <thead>
@@ -810,14 +682,7 @@
             </div>
         </div>
 
-        <!-- Painel de detalhe: vazio -->
-        <div class="eui-card de-panel is-visible" id="de-panel-vazio">
-            <div class="eui-empty">
-                <i class="fas fa-hand-pointer"></i>
-                <strong>Selecione uma nota na lista</strong>
-                <span>O painel de auditoria ou de lançamento abre aqui.</span>
-            </div>
-        </div>
+        <div class="de-panel" id="de-panel-vazio"></div>
 
         <!-- Painel de detalhe: Auditoria (portado de auditor_xml.html) -->
         <div class="de-panel" id="de-panel-auditoria">
@@ -825,7 +690,7 @@
                 <div class="eui-card__head">
                     <div>
                         <div class="de-header-strip__id">NF <span id="dNota">---</span></div>
-                        <div class="de-header-strip__sub"><span id="dFornecedor">---</span> · Status fluxo: <span id="dStatusFluxo">---</span></div>
+                        <div class="de-header-strip__sub"><span id="dFornecedor">---</span><span hidden id="dStatusFluxo">---</span></div>
                     </div>
                     <div class="de-chips">
                         <span class="de-chip"><span class="de-chip__label">Auditoria</span><span class="badge b-pendente" id="dStatusAuditoria">---</span></span>
@@ -838,9 +703,9 @@
 
                     <div class="de-audit-grid">
                         <div class="box">
-                            <label>Pedido(s) de Compra (Vínculo ERP)</label>
+                            <label>Pedido de compra no GRV</label>
                             <div class="de-inline">
-                                <input id="pedidoCompra" class="rec-input" placeholder="Ex: OC-2026-0000; OC-2026-0001" />
+                                <input id="pedidoCompra" class="rec-input" placeholder="Ex.: 12345 (vários: 12345; 12346)" />
                                 <button type="button" class="eui-btn eui-btn--ghost" onclick="consultarPedidoExcel()"><i class="fas fa-search"></i> Consultar</button>
                             </div>
                             <div id="pedidoResult" class="pedido-result"></div>
@@ -854,20 +719,20 @@
                             </div>
                         </div>
                         <div class="box">
-                            <label>Justificativa da decisão fiscal (obrigatória para recusar)</label>
-                            <textarea id="justificativaFiscal" class="rec-textarea" rows="4" placeholder="Informe o motivo da aprovação/recusa..."></textarea>
+                            <label>Justificativa da decisão <small class="de-label-hint">obrigatória para recusar</small></label>
+                            <textarea id="justificativaFiscal" class="rec-textarea" rows="4" placeholder="Motivo da aprovação ou recusa"></textarea>
                         </div>
                         <div class="box">
-                            <label>Observações do Auditor Fiscal</label>
-                            <textarea id="obsFiscal" class="rec-textarea" rows="4" placeholder="Descreva observações relevantes..."></textarea>
+                            <label>Observações do fiscal</label>
+                            <textarea id="obsFiscal" class="rec-textarea" rows="4" placeholder="Opcional"></textarea>
                         </div>
                     </div>
 
                     <div id="inconsistenciasBox" class="inconsistencias" style="display:none;"></div>
 
                     <div id="decisaoInconsistenciaBox" class="box de-decisao" style="display:none;">
-                        <label>Decisão da Inconsistência Fiscal</label>
-                        <p>Foram detectadas inconsistências no XML. Defina a decisão fiscal para seguir o fluxo.</p>
+                        <label>Decisão sobre a inconsistência</label>
+                        <p>O XML tem inconsistências. Aprove ou recuse para seguir.</p>
                         <div class="de-decisao__btns">
                             <button type="button" class="eui-btn eui-btn--success" onclick="registrarDecisaoFiscal(true)"><i class="fas fa-thumbs-up"></i> Aprovar XML</button>
                             <button type="button" class="eui-btn eui-btn--danger" onclick="registrarDecisaoFiscal(false)"><i class="fas fa-thumbs-down"></i> Recusar XML</button>
@@ -875,15 +740,21 @@
                     </div>
 
                     <div class="de-actions">
-                        <button type="button" class="eui-btn eui-btn--danger" onclick="retirarNotaDoAuditor()"><i class="fas fa-trash"></i> Excluir do Auditor (definitivo)</button>
+                        <div class="eui-kebab">
+                            <button type="button" class="eui-btn eui-btn--ghost" data-eui-kebab aria-label="Mais ações"><i class="fas fa-ellipsis-vertical"></i> Mais</button>
+                            <div class="eui-kebab__menu">
+                                <button type="button" onclick="salvarPedido()"><i class="fas fa-save"></i> Salvar pedido sem liberar</button>
+                                <div class="eui-kebab__divider"></div>
+                                <button type="button" class="is-danger" onclick="retirarNotaDoAuditor()"><i class="fas fa-trash"></i> Excluir nota do auditor</button>
+                            </div>
+                        </div>
                         <div class="de-actions__main">
-                            <button type="button" class="eui-btn eui-btn--ghost" onclick="auditarSelecionada()"><i class="fas fa-robot"></i> Executar Auditoria</button>
-                            <button type="button" class="eui-btn eui-btn--ghost" onclick="salvarPedido()"><i class="fas fa-save"></i> Salvar Vínculo</button>
-                            <button type="button" class="eui-btn eui-btn--success" onclick="liberarSelecionada()"><i class="fas fa-paper-plane"></i> Liberar para Conferência</button>
+                            <button type="button" class="eui-btn eui-btn--ghost" onclick="auditarSelecionada()"><i class="fas fa-robot"></i> Executar auditoria</button>
+                            <button type="button" class="eui-btn eui-btn--primary" onclick="liberarSelecionada()"><i class="fas fa-paper-plane"></i> Liberar para conferência</button>
                         </div>
                     </div>
 
-                    <h3 class="de-section-title"><i class="fas fa-th-list"></i> Itens do Documento</h3>
+                    <h3 class="de-section-title">Itens da nota</h3>
                     <div class="rec-table-wrap rec-table-wrap--bordered de-itens-wrap">
                         <table class="rec-table rec-table--compact">
                             <thead>
@@ -904,11 +775,17 @@
                     <span class="doc-detail-sub" id="detail-sub">---</span>
                 </div>
                 <div class="doc-detail-actions">
-                    <button id="btn-action-lancar" class="doc-btn doc-btn-primary" type="button" onclick="abrirModalLancamento()" disabled><i class="fas fa-book"></i> Lançar</button>
-                    <button id="btn-action-manifestar" class="doc-btn doc-btn-success" type="button" onclick="reenviarManifestacaoSelecionada()" disabled><i class="fas fa-paper-plane"></i> Manifestar</button>
-                    <button id="btn-action-estornar" class="doc-btn doc-btn-warning" type="button" onclick="abrirModalEstorno()" disabled><i class="fas fa-rotate-left"></i> Estornar</button>
-                    <button id="btn-action-xml" class="doc-btn doc-btn-secondary" type="button" onclick="baixarDocumentoSelecionado('xml')" disabled><i class="fas fa-file-code"></i> XML</button>
-                    <button id="btn-action-pdf" class="doc-btn doc-btn-secondary" type="button" onclick="baixarDocumentoSelecionado('pdf')" disabled><i class="fas fa-file-pdf"></i> PDF</button>
+                    <div class="eui-kebab">
+                        <button type="button" class="eui-btn eui-btn--ghost" data-eui-kebab aria-label="Mais ações"><i class="fas fa-ellipsis-vertical"></i> Mais</button>
+                        <div class="eui-kebab__menu">
+                            <button id="btn-action-manifestar" type="button" onclick="reenviarManifestacaoSelecionada()" disabled><i class="fas fa-paper-plane"></i> Manifestar destinatário</button>
+                            <button id="btn-action-xml" type="button" onclick="baixarDocumentoSelecionado('xml')" disabled><i class="fas fa-file-code"></i> Baixar XML</button>
+                            <button id="btn-action-pdf" type="button" onclick="baixarDocumentoSelecionado('pdf')" disabled><i class="fas fa-file-pdf"></i> Baixar PDF</button>
+                            <div class="eui-kebab__divider"></div>
+                            <button id="btn-action-estornar" type="button" class="is-danger" onclick="abrirModalEstorno()" disabled><i class="fas fa-rotate-left"></i> Estornar</button>
+                        </div>
+                    </div>
+                    <button id="btn-action-lancar" class="eui-btn eui-btn--primary" type="button" onclick="abrirModalLancamento()" disabled><i class="fas fa-book"></i> Lançar no GRV</button>
                 </div>
             </div>
             <div id="detail-body" class="doc-detail-body"></div>
@@ -916,6 +793,123 @@
         </div><!-- /de-stage-view -->
     </div>
 </div>
+
+<!-- Importar XML -->
+<dialog class="eui-dialog eui-dialog--lg" id="de-dlg-importar">
+    <div class="eui-dialog__head">
+        <h3 class="eui-dialog__title">Importar XML</h3>
+        <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-eui-fechar aria-label="Fechar"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="eui-dialog__body">
+        <div class="de-import-grid">
+            <div class="de-import-col">
+                <span class="de-import-col__title"><i class="fas fa-cloud-arrow-down"></i> Buscar no Consyste</span>
+                <div class="eui-field">
+                    <label class="eui-field__label">Modelo de documento</label>
+                    <div class="modelo-toggle" role="group" aria-label="Modelo de documento Consyste">
+                        <button type="button" class="modelo-btn active" data-modelo="nfe" onclick="selecionarModeloConsyste('nfe', this)">NF-e</button>
+                        <button type="button" class="modelo-btn" data-modelo="nfse" onclick="selecionarModeloConsyste('nfse', this)">NFS-e</button>
+                    </div>
+                    <input type="hidden" id="consyste-modelo" value="nfe" />
+                </div>
+                <div class="eui-field">
+                    <label class="eui-field__label">Entrada por chave (44 dígitos)</label>
+                    <div class="de-inline">
+                        <input type="text" id="consyste-chave" class="eui-input" maxlength="44" placeholder="0000 0000 0000...">
+                        <button id="btn-consyste-chave" class="eui-btn eui-btn--primary" type="button" onclick="buscarPorChave()"><i class="fas fa-bolt"></i> Puxar</button>
+                    </div>
+                </div>
+                <div class="eui-field">
+                    <label class="eui-field__label">Consulta por número</label>
+                    <div class="de-inline">
+                        <input type="text" id="consyste-numero" class="eui-input" placeholder="Ex: 351">
+                        <button id="btn-consyste-numero" class="eui-btn eui-btn--primary" type="button" onclick="buscarPorNumero()"><i class="fas fa-search"></i> Buscar</button>
+                    </div>
+                </div>
+            </div>
+            <div class="de-import-col">
+                <span class="de-import-col__title"><i class="fas fa-folder-open"></i> Enviar arquivos locais</span>
+                <div class="eui-field" style="flex:1;">
+                    <label class="eui-field__label">Repositório local de XML</label>
+                    <div class="file-drop-area" id="drop-area" style="flex:1;">
+                        <i class="fas fa-file-code"></i>
+                        <span class="file-msg" id="file-name">Arraste os XML aqui ou clique para selecionar</span>
+                        <div class="de-file-list" id="file-list"></div>
+                        <input type="file" id="xmls" accept=".xml" multiple onchange="updateFileName()">
+                    </div>
+                </div>
+                <button id="btn-envio" class="eui-btn eui-btn--primary de-import-processar" type="button" onclick="fazerUpload()"><i class="fas fa-upload"></i> Importar arquivos</button>
+            </div>
+        </div>
+        <div id="consyste-status"></div>
+        <div id="status" class="de-note" style="display:none;"></div>
+    </div>
+</dialog>
+
+<!-- Documento não fiscal (fatura, conta, débito etc.) -->
+<dialog class="eui-dialog eui-dialog--lg" id="de-dlg-docnf">
+    <div class="eui-dialog__head">
+        <h3 class="eui-dialog__title">Registrar documento não fiscal</h3>
+        <button type="button" class="eui-btn eui-btn--ghost eui-btn--sm" data-eui-fechar aria-label="Fechar"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="eui-dialog__body">
+        <p class="de-help">Fatura, nota de débito, conta ou outro documento sem XML, ligado a uma ordem de compra.</p>
+        <div class="de-import-grid">
+            <div class="de-import-col">
+                <span class="de-import-col__title"><i class="fas fa-file-alt"></i> Dados do documento</span>
+                <div class="eui-field">
+                    <label class="eui-field__label">Tipo de documento</label>
+                    <select id="nf-tipo" class="eui-input" style="appearance:auto;">
+                        <option value="FATURA">Fatura</option>
+                        <option value="DEBITO">Nota de Débito</option>
+                        <option value="CONTA">Conta</option>
+                        <option value="OUTRO">Outro</option>
+                    </select>
+                </div>
+                <div class="eui-field">
+                    <label class="eui-field__label">Número do documento</label>
+                    <input type="text" id="nf-numero" class="eui-input" placeholder="Ex: FAT-2026-0123">
+                </div>
+                <div class="eui-field">
+                    <label class="eui-field__label">Observação</label>
+                    <input type="text" id="nf-obs" class="eui-input" placeholder="Descrição ou referência do documento">
+                </div>
+            </div>
+            <div class="de-import-col">
+                <span class="de-import-col__title"><i class="fas fa-link"></i> Ordem de compra</span>
+                <div class="eui-field">
+                    <label class="eui-field__label">Número da OC</label>
+                    <div class="de-inline">
+                        <input type="text" id="nf-oc" class="eui-input" placeholder="Ex: OC-2026-0001">
+                        <button id="btn-nf-oc-buscar" class="eui-btn eui-btn--primary" type="button" onclick="buscarOcParaDocNF()"><i class="fas fa-search"></i> Buscar</button>
+                    </div>
+                    <div id="nf-oc-status" class="de-note" style="display:none;"></div>
+                </div>
+                <div class="eui-field">
+                    <label class="eui-field__label">Fornecedor</label>
+                    <input type="text" id="nf-fornecedor" class="eui-input" placeholder="Preenchido automaticamente pela OC ou informe manualmente">
+                </div>
+                <div id="nf-oc-linhas-wrap" style="display:none; margin-top:6px;">
+                    <div class="eui-field__label" style="margin-bottom:6px;">Itens da OC</div>
+                    <div id="nf-oc-linhas" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;"></div>
+                </div>
+                <div id="nf-anexo-wrap" style="margin-top:14px;">
+                    <label class="eui-field__label">Anexo (PDF ou imagem) <span id="nf-anexo-badge" class="de-anexo-badge">— obrigatório</span></label>
+                    <div class="file-drop-area" id="nf-drop-area" style="min-height:60px;">
+                        <i class="fas fa-paperclip"></i>
+                        <span class="file-msg" id="nf-file-msg">Arraste ou selecione PDF, PNG ou JPG</span>
+                        <input type="file" id="nf-arquivo" accept=".pdf,.png,.jpg,.jpeg" onchange="nfArquivoSelecionado()">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="nf-feedback" class="de-note" style="display:none;"></div>
+    </div>
+    <div class="eui-dialog__foot">
+        <button type="button" class="eui-btn eui-btn--ghost" data-eui-fechar>Cancelar</button>
+        <button id="btn-nf-adicionar" type="button" class="eui-btn eui-btn--primary" onclick="adicionarDocNF()"><i class="fas fa-plus"></i> Registrar documento</button>
+    </div>
+</dialog>
 
 <!-- MODAIS — Auditoria -->
 <div id="modalOverlay" class="modal-overlay">
@@ -1194,32 +1188,28 @@
             .replace(/'/g, '&#39;');
     }
 
+    // Avisos da tela vão pro toast padrão (eui.js): o antigo #de-toast ficava
+    // no topo da página e sumia de vista quando o painel estava rolado.
     function deToast(msg, tipo = 'ok') {
-        const el = document.getElementById('de-toast');
-        el.className = 'msg';
-        el.classList.add(tipo === 'ok' ? 'ok' : 'err');
-        el.textContent = msg;
-        el.style.display = 'block';
-        clearTimeout(deToast._t);
-        deToast._t = setTimeout(() => { el.style.display = 'none'; }, 5000);
+        window.eui.toast(msg, tipo === 'err' ? 'error' : (tipo === 'warn' ? 'warning' : 'success'));
+    }
+
+    function abrirDialogo(id) {
+        const dlg = document.getElementById(id);
+        if (dlg && !dlg.open) dlg.showModal();
     }
 
     /* ======================================================================
        KPIs + lista unificada
        ====================================================================== */
-    let deEtapaAtual = 'importados_hoje';
+    // Quem só lança não tem o que fazer na auditoria: abre direto na própria fila.
+    const DE_ETAPA_PADRAO = (DE_CAN_AUDITOR || !DE_CAN_LANCAMENTO) ? 'auditoria' : 'lancamento';
+    let deEtapaAtual = DE_ETAPA_PADRAO;
     let deBuscaAtual = '';
     let dePaginaAtual = 1;
     let dePageSize = 25;
     let deTotalRegistros = 0;
     let deNotaAberta = null; // chave da nota atualmente aberta no painel
-
-    const DE_TITULOS_ETAPA = {
-        importados_hoje: 'Notas — Importados hoje',
-        auditoria: 'Notas — Em auditoria',
-        lancamento: 'Notas — Em lançamento',
-        finalizado: 'Notas — Lançamento finalizado',
-    };
 
     function buildNotaRef(numero, documentoRef, chaveAcesso, cnpjEmitente, fornecedor) {
         return [String(numero || '').trim(), String(documentoRef || '').trim(), String(chaveAcesso || '').trim(), String(cnpjEmitente || '').trim(), String(fornecedor || '').trim()].join('||');
@@ -1255,25 +1245,23 @@
         const tbody = document.getElementById('de-tbody');
         const notas = payload.notas || [];
         deTotalRegistros = payload.total || 0;
-        document.getElementById('de-lista-titulo').innerHTML = `<i class="fas fa-list"></i> ${escapeHtml(DE_TITULOS_ETAPA[deEtapaAtual] || 'Notas')}`;
-
         if (!notas.length) {
             tbody.innerHTML = `<tr><td colspan="6" class="de-empty-cell"><div class="eui-empty"><i class="fas fa-inbox"></i><strong>Nenhuma nota encontrada</strong><span>${deBuscaAtual ? 'Nada nesta fila para a busca informada.' : 'Esta fila está vazia no momento.'}</span></div></td></tr>`;
         } else {
             tbody.innerHTML = notas.map((n) => {
-                const alerta = n.tem_divergencia_ativa ? ' <i class="fas fa-triangle-exclamation" style="color:#dc2626;" title="Divergência ativa"></i>' : '';
+                const alerta = n.tem_divergencia_ativa ? ' <i class="fas fa-triangle-exclamation" style="color:var(--eui-danger);" title="Divergência ativa"></i>' : '';
                 const auditorInfo = n.status === 'AguardandoLiberacao'
-                    ? `<span class="badge ${badgeClass(n.auditor_status)}" style="margin-left:6px;">${escapeHtml(n.auditor_status || 'NaoAuditado')}</span>`
+                    ? `<span class="badge ${badgeClass(n.auditor_status)}" style="margin-left:6px;">${escapeHtml(rotuloAuditor(n.auditor_status || 'NaoAuditado'))}</span>`
                     : '';
                 const ref = buildNotaRef(n.numero, n.documento_ref, n.chave_acesso, n.cnpj_emitente, n.fornecedor);
                 return `
-                <tr class="de-list-row ${deNotaAberta === ref ? 'is-active' : ''}" data-ref="${escapeHtml(ref)}" data-numero="${escapeHtml(n.numero)}" data-documento-ref="${escapeHtml(n.documento_ref || '')}" data-chave="${escapeHtml(n.chave_acesso || '')}" data-cnpj="${escapeHtml(n.cnpj_emitente || '')}" data-fornecedor="${escapeHtml(n.fornecedor || '')}" data-status="${escapeHtml(n.status)}">
+                <tr class="de-list-row is-clickable ${deNotaAberta === ref ? 'is-active' : ''}" data-ref="${escapeHtml(ref)}" data-numero="${escapeHtml(n.numero)}" data-documento-ref="${escapeHtml(n.documento_ref || '')}" data-chave="${escapeHtml(n.chave_acesso || '')}" data-cnpj="${escapeHtml(n.cnpj_emitente || '')}" data-fornecedor="${escapeHtml(n.fornecedor || '')}" data-status="${escapeHtml(n.status)}">
                     <td><strong>${escapeHtml(n.numero)}</strong>${alerta}</td>
                     <td>${escapeHtml(n.fornecedor || '---')}</td>
                     <td>${escapeHtml(n.pedido_compra || '---')}</td>
                     <td>${escapeHtml(n.data_importacao || '---')}</td>
                     <td>${badgeStatusLinha(n.status)}${auditorInfo}</td>
-                    <td style="text-align:right;"><i class="fas fa-chevron-right" style="color:#94a3b8;"></i></td>
+                    <td style="text-align:right;"><i class="fas fa-chevron-right eui-row-arrow"></i></td>
                 </tr>`;
             }).join('');
         }
@@ -1317,30 +1305,28 @@
     const DE_ETAPAS_VALIDAS = ['importados_hoje', 'auditoria', 'lancamento', 'finalizado'];
     const DE_SUBTITULOS_ETAPA = {
         importados_hoje: 'Notas que chegaram hoje, em qualquer etapa.',
-        auditoria: 'Notas aguardando decisão fiscal.',
-        lancamento: 'Conferência e lançamento no ERP.',
-        finalizado: 'Notas já lançadas no ERP.',
+        auditoria: 'Aguardando a decisão fiscal.',
+        lancamento: 'Na conferência física ou prontas para lançar no GRV.',
+        finalizado: 'Já lançadas no GRV.',
     };
 
-    function mostrarHub() {
-        deNotaAberta = null;
-        mostrarPainel('de-panel-vazio');
-        document.getElementById('de-stage-view').hidden = true;
-        document.getElementById('de-hub-view').hidden = false;
-        carregarKpis();
+    function marcarAbaAtiva(etapa) {
+        document.querySelectorAll('#de-metrics [data-filter]').forEach((aba) => {
+            const ativa = aba.dataset.filter === etapa;
+            aba.classList.toggle('is-active', ativa);
+            aba.setAttribute('aria-selected', ativa ? 'true' : 'false');
+        });
     }
 
     function mostrarVistaEstagio(etapa) {
-        if (!DE_ETAPAS_VALIDAS.includes(etapa)) etapa = 'importados_hoje';
+        if (!DE_ETAPAS_VALIDAS.includes(etapa)) etapa = DE_ETAPA_PADRAO;
         deEtapaAtual = etapa;
         dePaginaAtual = 1;
         deBuscaAtual = '';
         deNotaAberta = null;
         const busca = document.getElementById('de-busca');
         if (busca) busca.value = '';
-        document.getElementById('de-hub-view').hidden = true;
-        document.getElementById('de-stage-view').hidden = false;
-        document.getElementById('de-lista-titulo').innerHTML = `<i class="fas fa-list"></i> ${escapeHtml(DE_TITULOS_ETAPA[etapa] || 'Notas')}`;
+        marcarAbaAtiva(etapa);
         document.getElementById('de-stage-sub').textContent = DE_SUBTITULOS_ETAPA[etapa] || '';
         mostrarPainel('de-panel-vazio');
         mostrarListaCarregando();
@@ -1355,26 +1341,15 @@
         mostrarVistaEstagio(etapa);
     }
 
-    function voltarParaHub() {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('stage');
-        url.searchParams.delete('nota');
-        history.pushState({ stage: null }, '', url);
-        mostrarHub();
-    }
-
     document.getElementById('de-metrics').addEventListener('click', (e) => {
         const card = e.target.closest('[data-filter]');
         if (!card) return;
         irParaEtapa(card.dataset.filter);
     });
 
-    document.getElementById('de-btn-voltar').addEventListener('click', voltarParaHub);
-
     window.addEventListener('popstate', () => {
         const stage = (new URLSearchParams(window.location.search).get('stage') || '').trim();
-        if (stage) mostrarVistaEstagio(stage);
-        else mostrarHub();
+        mostrarVistaEstagio(stage || DE_ETAPA_PADRAO);
     });
 
     let deBuscaTimer = null;
@@ -1392,22 +1367,6 @@
     });
     document.getElementById('de-btn-pag-proxima').addEventListener('click', () => {
         dePaginaAtual += 1; carregarLista();
-    });
-    document.getElementById('de-btn-atualizar').addEventListener('click', recarregarTudo);
-
-    document.getElementById('de-import-toggle-head').addEventListener('click', () => {
-        const body = document.getElementById('de-import-body');
-        const btn = document.getElementById('de-import-toggle-btn');
-        body.classList.toggle('hidden');
-        btn.innerHTML = body.classList.contains('hidden') ? '<i class="fas fa-chevron-down"></i>' : '<i class="fas fa-chevron-up"></i>';
-    });
-
-    // Toggle do painel de documento não fiscal
-    document.getElementById('de-nf-toggle-head').addEventListener('click', () => {
-        const body = document.getElementById('de-nf-body');
-        const btn = document.getElementById('de-nf-toggle-btn');
-        body.classList.toggle('hidden');
-        btn.innerHTML = body.classList.contains('hidden') ? '<i class="fas fa-chevron-down"></i>' : '<i class="fas fa-chevron-up"></i>';
     });
 
     /* ======================================================================
@@ -1430,7 +1389,7 @@
 
     async function buscarOcParaDocNF() {
         const numero = (document.getElementById('nf-oc').value || '').trim();
-        if (!numero) { alert('Informe o número da OC.'); return; }
+        if (!numero) { erroDocNF('Informe o número da OC.'); return; }
         const btn = document.getElementById('btn-nf-oc-buscar');
         btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         try {
@@ -1458,9 +1417,15 @@
         }
     }
 
+    function erroDocNF(msg) {
+        const feedEl = document.getElementById('nf-feedback');
+        feedEl.style.display = 'block'; feedEl.className = 'de-note de-note--err';
+        feedEl.textContent = msg;
+    }
+
     async function adicionarDocNF() {
         const numero = (document.getElementById('nf-numero').value || '').trim();
-        if (!numero) { alert('Informe o número do documento.'); return; }
+        if (!numero) { erroDocNF('Informe o número do documento.'); return; }
         const arquivoInput = document.getElementById('nf-arquivo');
         if (!arquivoInput.files.length) {
             const feedEl = document.getElementById('nf-feedback');
@@ -1513,7 +1478,12 @@
 
     function mostrarPainel(id) {
         document.querySelectorAll('.de-panel').forEach((p) => p.classList.remove('is-visible'));
-        document.getElementById(id).classList.add('is-visible');
+        const painel = document.getElementById(id);
+        painel.classList.add('is-visible');
+    }
+
+    function rolarParaPainel(id) {
+        document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     document.getElementById('de-tbody').addEventListener('click', async (e) => {
@@ -1533,12 +1503,14 @@
             if (!DE_CAN_AUDITOR) { deToast('Você não tem permissão para auditoria fiscal.', 'err'); return; }
             mostrarPainel('de-panel-auditoria');
             await selecionarNota({ numero, documento_ref: documentoRef, chave_acesso: chaveAcesso, cnpj_emitente: cnpjEmitente, fornecedor });
+            rolarParaPainel('de-panel-auditoria');
         } else {
             if (!DE_CAN_LANCAMENTO) { deToast('Você não tem permissão para o fluxo de lançamento.', 'err'); return; }
             mostrarPainel('de-panel-lancamento');
             notaSelecionada = numero;
             try {
                 await carregarDetalhes({ numero, documento_ref: documentoRef, chave_acesso: chaveAcesso, cnpj_emitente: cnpjEmitente, fornecedor });
+                rolarParaPainel('de-panel-lancamento');
             } catch (erro) {
                 exibirFeedback('error', 'Falha ao abrir a nota', escapeHtml(erro.message || 'Não foi possível carregar o painel detalhado.'));
             }
@@ -1646,7 +1618,7 @@
 
     async function buscarPorChave() {
         const chave = document.getElementById('consyste-chave').value.trim();
-        if (!chave) return alert('Informe a chave de acesso.');
+        if (!chave) return showStatus('Informe a chave de acesso.', 'error');
         const modelo = getConsysteModeloSelecionado();
         await comBotaoCarregando('btn-consyste-chave', async () => {
             if (modelo === 'nfe') { showStatus('Baixando NF-e por chave...'); await importarPorChave(chave); return; }
@@ -1667,7 +1639,7 @@
 
     async function buscarPorNumero() {
         const numInput = document.getElementById('consyste-numero').value.trim();
-        if (!numInput) return alert('Informe o número da nota.');
+        if (!numInput) return showStatus('Informe o número da nota.', 'error');
         await comBotaoCarregando('btn-consyste-numero', async () => {
             showStatus('Consultando web service por número: ' + numInput);
             try {
@@ -1705,10 +1677,10 @@
 
     async function fazerUpload() {
         const input = document.getElementById('xmls');
-        if (input.files.length === 0) return alert('Selecione arquivos.');
+        if (input.files.length === 0) return showStatus('Selecione os arquivos XML.', 'error');
         const statusBox = document.getElementById('status');
         statusBox.style.display = 'block';
-        statusBox.innerText = 'Processando lote local...';
+        statusBox.innerText = 'Importando arquivos…';
         const formData = new FormData();
         for (const f of input.files) formData.append('xml', f);
         try {
@@ -1902,6 +1874,16 @@
         return 'b-pendente';
     }
 
+    // A tela mostrava o código interno ("NaoAuditado"). O valor cru continua
+    // em data-valor, que é o que a regra do liberarSelecionada lê.
+    const DE_ROTULOS_AUDITOR = {
+        NaoAuditado: 'Não auditada',
+        SemInconsistencia: 'Sem inconsistência',
+        ComInconsistencia: 'Com inconsistência',
+        PendenteDecisao: 'Aguardando decisão',
+    };
+    function rotuloAuditor(st) { return DE_ROTULOS_AUDITOR[st] || st; }
+
     function badgeDecisaoClass(st) {
         if (st === 'XML Aprovado') return 'b-dec-ok';
         if (st === 'XML Recusado') return 'b-dec-no';
@@ -1918,7 +1900,7 @@
             inputPedido.value = '';
             inputPedido.placeholder = remessaMarcada ? 'Não aplicável (NF de remessa)' : 'Não aplicável (material de cliente)';
         } else {
-            inputPedido.placeholder = 'Ex: OC-2026-0000; OC-2026-0001';
+            inputPedido.placeholder = 'Ex.: 12345 (vários: 12345; 12346)';
         }
     }
 
@@ -1938,10 +1920,11 @@
             document.getElementById('dNota').textContent = d.numero || '---';
             document.getElementById('dStatusFluxo').textContent = d.status_fluxo || '---';
             document.getElementById('dFornecedor').textContent = d.fornecedor || '---';
-            document.getElementById('dStatusAuditoria').textContent = d.auditor_status || 'NaoAuditado';
+            document.getElementById('dStatusAuditoria').dataset.valor = d.auditor_status || 'NaoAuditado';
+            document.getElementById('dStatusAuditoria').textContent = rotuloAuditor(d.auditor_status || 'NaoAuditado');
             document.getElementById('dStatusAuditoria').className = `badge ${badgeClass(d.auditor_status)}`;
             document.getElementById('dCnpjDestinatario').textContent = d.cnpj_destinatario || '---';
-            document.getElementById('dDecisaoFiscal').textContent = d.auditor_decisao || 'PendenteDecisao';
+            document.getElementById('dDecisaoFiscal').textContent = rotuloAuditor(d.auditor_decisao || 'PendenteDecisao');
             document.getElementById('dDecisaoFiscal').className = `badge ${badgeDecisaoClass(d.auditor_decisao)}`;
             document.getElementById('pedidoCompra').value = d.pedido_compra || '';
             document.getElementById('materialCliente').checked = !!d.material_cliente;
@@ -1959,15 +1942,20 @@
             const incBox = document.getElementById('inconsistenciasBox');
             const decisaoBox = document.getElementById('decisaoInconsistenciaBox');
             const inconsistencias = d.inconsistencias || [];
-            if (!inconsistencias.length) {
+            if (!inconsistencias.length && (d.auditor_status || 'NaoAuditado') === 'NaoAuditado') {
+                incBox.style.display = '';
+                incBox.className = 'inconsistencias is-neutro';
+                incBox.innerHTML = '<b>Resultado da auditoria</b><div class="de-inc-msg"><i class="fas fa-circle-info"></i> Ainda não auditada. Use "Executar auditoria".</div>';
+                decisaoBox.style.display = 'none';
+            } else if (!inconsistencias.length) {
                 incBox.style.display = '';
                 incBox.className = 'inconsistencias is-ok';
-                incBox.innerHTML = '<b>Resultado da Auditoria:</b><div class="de-inc-msg"><i class="fas fa-check-circle"></i> Nenhuma inconsistência detectada.</div>';
+                incBox.innerHTML = '<b>Resultado da auditoria</b><div class="de-inc-msg"><i class="fas fa-check-circle"></i> Nenhuma inconsistência encontrada.</div>';
                 decisaoBox.style.display = 'none';
             } else {
                 incBox.style.display = '';
                 incBox.className = 'inconsistencias';
-                incBox.innerHTML = '<b>Resultado da Auditoria:</b><div class="de-inc-msg"><i class="fas fa-triangle-exclamation"></i> Inconsistências detectadas. O card de diagnóstico aparece ao executar a auditoria.</div>';
+                incBox.innerHTML = '<b>Resultado da auditoria</b><div class="de-inc-msg"><i class="fas fa-triangle-exclamation"></i> O XML tem inconsistências. Use "Executar auditoria" para ver o detalhe.</div>';
                 decisaoBox.style.display = 'none';
             }
 
@@ -2580,11 +2568,15 @@
 
     async function retirarNotaDoAuditor() {
         if (!auditorNotaSelecionada) return toast('Selecione uma NF primeiro.', 'err');
-        const motivo = prompt(`Informe o motivo para excluir a NF ${auditorNotaSelecionada.numero} do Auditor XML (mín. 5 caracteres). Esta ação apaga definitivamente os dados importados desta NF:`, '');
+        const motivo = await window.eui.confirmar({
+            titulo: `Excluir a NF ${auditorNotaSelecionada.numero} do auditor`,
+            texto: 'Os dados importados desta nota são apagados. Para auditar de novo, será preciso reimportar o XML.',
+            botao: 'Excluir nota',
+            perigo: true,
+            campo: 'Motivo',
+        });
         if (motivo === null) return;
-        if (!motivo || motivo.trim().length < 5) { toast('Informe um motivo com no mínimo 5 caracteres.', 'err'); return; }
-        const confirmou = await confirmarAcao(`Excluir definitivamente a NF ${auditorNotaSelecionada.numero} do Auditor XML? Os dados importados serão apagados e será necessário reimportar o XML.`);
-        if (!confirmou) return;
+        if (motivo.trim().length < 5) { toast('Informe um motivo com no mínimo 5 caracteres.', 'err'); return; }
         try {
             const r = await fetchJson('/api/xml_auditor/retirar', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2602,7 +2594,7 @@
 
     async function liberarSelecionada() {
         if (!auditorNotaSelecionada) return toast('Selecione uma NF primeiro.', 'err');
-        const auditoriaStatus = (document.getElementById('dStatusAuditoria').textContent || '').trim();
+        const auditoriaStatus = (document.getElementById('dStatusAuditoria').dataset.valor || '').trim();
         if (auditoriaStatus === 'NaoAuditado') { abrirPendenciaObrigatoria('auditoria'); return; }
         const material_cliente = document.getElementById('materialCliente').checked;
         const remessa = document.getElementById('remessa').checked;
@@ -2822,17 +2814,17 @@
 
         body.innerHTML = `
             <section class="doc-card">
-                <h3>Máquina de estados</h3>
+                <h3>Etapas</h3>
                 <div class="doc-workflow">${workflow}</div>
             </section>
             <section class="doc-two-col">
                 <div class="doc-card">
-                    <h3>Pendências e exceções</h3>
+                    <h3>Pendências</h3>
                     <div class="doc-pendency-list">${pendencias}</div>
                     ${acaoExclusao}
                 </div>
                 <div class="doc-card">
-                    <h3>Governança e dados-chave</h3>
+                    <h3>Dados da nota</h3>
                     <div class="doc-summary-grid">
                         <div class="doc-summary-item"><label>Pedido de compra</label><strong>${escapeHtml(dados.pedido_compra || '---')}</strong></div>
                         <div class="doc-summary-item"><label>Importação</label><strong>${escapeHtml(dados.data_importacao || '---')}</strong></div>
@@ -3283,12 +3275,7 @@
 
         await carregarKpis();
 
-        if (!stage && !notaUrl) {
-            mostrarHub();
-            return;
-        }
-
-        const etapaInicial = DE_ETAPAS_VALIDAS.includes(stage) ? stage : 'importados_hoje';
+        const etapaInicial = DE_ETAPAS_VALIDAS.includes(stage) ? stage : (notaUrl ? 'importados_hoje' : DE_ETAPA_PADRAO);
         mostrarVistaEstagio(etapaInicial);
 
         if (notaUrl) {
