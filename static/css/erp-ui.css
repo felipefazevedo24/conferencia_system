@@ -326,13 +326,14 @@ button.eui-stat { text-align: left; font: inherit; color: inherit; width: 100%; 
  * Toast
  * -------------------------------------------------------------------------- */
 .eui-toast {
-    position: fixed; right: 20px; bottom: 20px; z-index: 200;
+    /* No alto: embaixo à direita ficam o botão e o balão da Bia. */
+    position: fixed; right: 20px; top: 20px; z-index: 11010;
     min-width: 260px; max-width: 420px;
     background: var(--eui-text); color: #fff;
     padding: 12px 16px; border-radius: var(--eui-radius);
     box-shadow: var(--eui-shadow-lg);
     font-size: 13px; font-weight: 500;
-    opacity: 0; transform: translateY(8px); pointer-events: none;
+    opacity: 0; transform: translateY(-8px); pointer-events: none;
     transition: opacity var(--eui-trans), transform var(--eui-trans);
 }
 .eui-toast.is-show { opacity: 1; transform: translateY(0); }
