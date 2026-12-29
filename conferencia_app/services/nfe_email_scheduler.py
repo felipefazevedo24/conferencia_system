@@ -10,7 +10,7 @@ Rule of thumb:
 from __future__ import annotations
 
 import threading
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from flask import Flask
@@ -37,9 +37,19 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
     """Um ciclo de verificacao + envio. Retorna resumo."""
     from .erp_nfe_emitidas_service import listar_nfes_emitidas_erp, normalizar_data_minima
     from .nfe_email_service import enviar_nfe_por_email, filtro_envio_nfe
-    from ..models import EmailNFEnviado
+    from ..models import EmailNFEnviado, NfeEmailTentativa
+    from ..extensions import db
 
     with app.app_context():
+        # Sem SMTP o envio sai sem gravar log, e o ciclo seguinte consultava
+        # todas as NFs no GRV de novo (nfe-emitida + cadastro em loop).
+        # Para antes de tocar no ERP.
+        if not (app.config.get("MAIL_SENDER") and app.config.get("MAIL_PASSWORD")):
+            msg = "SMTP nao configurado (MAIL_SENDER/MAIL_PASSWORD); ciclo nao consultou o ERP."
+            app.logger.warning("Scheduler NF-e: %s", msg)
+            _set_status(last_run=agora_br(), last_status="erro", last_message=msg)
+            return {"ok": False, "erro": msg}
+
         cutoff = (app.config.get("NFE_EMAIL_AUTO_DESDE") or "").strip()
         if not cutoff:
             cutoff = date.today().isoformat()
@@ -70,6 +80,11 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
             if row.numero_nf
         }
 
+        # NF que já foi tentada há menos de 1h e não gerou log fica de fora:
+        # só NF nova (ou falha antiga) gera consulta individual no GRV.
+        limite_retentativa = agora_br() - timedelta(hours=1)
+        tentativas = {t.numero_nf: t for t in NfeEmailTentativa.query.all()}
+
         enviadas = 0
         pendentes = 0
         ignoradas = 0
@@ -88,6 +103,15 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
                 ignoradas += 1
                 continue
             ja_processadas.add(numero)
+            tentativa = tentativas.get(numero)
+            if tentativa and tentativa.tentado_em > limite_retentativa:
+                ignoradas += 1
+                continue
+            if tentativa:
+                tentativa.tentado_em = agora_br()
+            else:
+                db.session.add(NfeEmailTentativa(numero_nf=numero, tentado_em=agora_br()))
+            db.session.commit()
 
             try:
                 resultado = enviar_nfe_por_email(

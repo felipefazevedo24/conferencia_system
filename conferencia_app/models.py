@@ -3367,6 +3367,20 @@ class EmailNFEnviado(db.Model):
     enviado_em = db.Column(db.DateTime)
 
 
+class NfeEmailTentativa(db.Model):
+    """Última vez que o envio automático tentou cada NF.
+
+    Sem isto, NF que saía sem log (ERP fora, NF não autorizada) era
+    reconsultada no GRV a cada ciclo, para sempre. Com a marca, o ciclo só
+    consulta NF nova e repete a que falhou no máximo uma vez por hora.
+    """
+    __tablename__ = "nfe_email_tentativa"
+
+    id = db.Column(db.Integer, primary_key=True)
+    numero_nf = db.Column(db.String(60), nullable=False, unique=True)
+    tentado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
 class EmailEntradaChapa(db.Model):
     """Log/idempotencia do aviso de NF de entrada de chapa/barra com lote."""
     __tablename__ = "email_entrada_chapa"
