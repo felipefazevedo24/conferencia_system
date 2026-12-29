@@ -65,6 +65,33 @@ def api_ptax():
     return jsonify({"ptax": ptax})
 
 
+@comex_custo_bp.route("/api/comex/simulador-custo/oc/<int:numero>", methods=["GET"])
+@permission_required(PERMISSION)
+def api_itens_da_oc(numero):
+    """Itens de material da OC do CPS para preencher o simulador. Mesma
+    consulta da PO do Comex: o preco da OC de importacao ja e em US$."""
+    from flask import current_app
+
+    from ..compras.services import compras_service
+    from ..services import comex_service
+
+    try:
+        linhas = compras_service.itens_ordem_compra(cod_ordem_compra=numero)
+    except Exception:
+        current_app.logger.warning("Simulador: falha ao buscar a OC %s no CPS", numero, exc_info=True)
+        return jsonify({"error": "Não consegui consultar o CPS agora. Tente de novo em instantes."}), 502
+    itens = [{
+        "codigo": i.get("codigo") or "",
+        "descricao": i.get("descricao") or "",
+        "ncm": svc.formatar_ncm(i.get("ncm")) or "",
+        "quantidade": i.get("quantidade"),
+        "valor_usd": i.get("valor_total"),
+    } for i in comex_service._mapear_itens_erp(linhas)]
+    if not itens:
+        return jsonify({"error": f"OC {numero} não encontrada no CPS ou sem itens de material."}), 404
+    return jsonify({"itens": itens, "sem_valor": sum(1 for i in itens if not i["valor_usd"])})
+
+
 def _simular(payload: dict):
     """(resultado, None) ou (None, resposta de erro 400) - o mesmo calculo
     serve a tela e o PDF."""

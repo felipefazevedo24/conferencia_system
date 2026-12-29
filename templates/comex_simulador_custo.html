@@ -77,6 +77,8 @@
             <datalist id="sc-ncm-lista"></datalist>
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" id="sc-btn-add"><i class="fas fa-plus"></i> Adicionar item</button>
+                <input class="eui-input" id="sc-oc" inputmode="numeric" placeholder="Nº da OC" aria-label="Número da OC do CPS" style="width:110px;height:32px;">
+                <button type="button" class="eui-btn eui-btn--subtle eui-btn--sm" id="sc-btn-oc"><i class="fas fa-file-import"></i> Puxar itens da OC</button>
                 <small style="color:var(--eui-muted);font-size:11.5px;align-self:center;">O peso só é usado no despachante, para ratear o frete (sem peso, rateia pelo valor).</small>
             </div>
         </div></div>
@@ -283,6 +285,29 @@
         if (b) { b.closest("tr").remove(); if (!$("sc-itens").children.length) adicionarItem(); }
     });
     $("sc-itens").addEventListener("input", (e) => { if (e.target.dataset.i === "ncm") atualizarAliquotaLinha(e.target.closest("tr")); });
+
+    // Itens da OC do CPS no lugar dos da tela (peso não vem: o cadastro do CPS não tem).
+    const numBR = (v) => (v == null || v === "" ? "" : String(+Number(v).toFixed(4)).replace(".", ","));
+    async function puxarOc() {
+        const oc = soDigitos($("sc-oc").value);
+        if (!oc) { toast("Informe o número da OC.", "error"); $("sc-oc").focus(); return; }
+        const preenchidos = [...$("sc-itens").children].filter((tr) => [...tr.querySelectorAll('[data-i]:not([data-i="quantidade"])')].some((el) => el.value.trim())).length;
+        if (preenchidos) {
+            const ok = await window.eui.confirmar({ titulo: "Trocar os itens?", texto: `Os ${preenchidos} item(ns) da tela saem e entram os da OC ${oc}.`, botao: "Trocar" });
+            if (ok === null) return;
+        }
+        const btn = $("sc-btn-oc");
+        btn.disabled = true;
+        try {
+            const r = await api(`/api/comex/simulador-custo/oc/${oc}`);
+            $("sc-itens").innerHTML = "";
+            r.itens.forEach((i) => adicionarItem({ ...i, quantidade: numBR(i.quantidade) || "1", valor_usd: numBR(i.valor_usd) }));
+            toast(`${r.itens.length} item(ns) da OC ${oc}.` + (r.sem_valor ? ` ${r.sem_valor} sem valor na OC: confira.` : ""), r.sem_valor ? "" : "success");
+        } catch (e) { toast(e.message, "error"); }
+        finally { btn.disabled = false; }
+    }
+    $("sc-btn-oc").addEventListener("click", puxarOc);
+    $("sc-oc").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); puxarOc(); } });
 
     // ── PTAX ───────────────────────────────────────────────────────────
     async function buscarPtax() {
