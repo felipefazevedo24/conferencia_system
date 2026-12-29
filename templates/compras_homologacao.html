@@ -18,47 +18,67 @@
     /* Tela cheia: a homologacao e' um formulario longo, sem a pagina de fundo
        aparecendo em volta. z-index acima da Bia (11001), que tapava o botao
        Fechar do rodape; o toast fica acima da janela. */
-    .hf-modal-backdrop { position: fixed; inset: 0; background: #fff; z-index: 11005; display: none; }
-    .hf-modal-backdrop.open { display: flex; }
-    .hf-modal { background: #fff; width: 100%; height: 100vh; height: 100dvh; overflow-y: auto; padding: 22px max(22px, calc((100% - 1400px) / 2)); padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
-    .hf-modal h3 { margin: 0 0 4px; font-size: 17px; }
-    .hf-modal-head { display: flex; align-items: flex-start; gap: 12px; }
-    .hf-modal-head h3 { flex: 1; min-width: 0; }
-    .hf-modal-x { border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--eui-muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+    .hf-modal-backdrop { position: fixed; inset: 0; z-index: 11005; display: none; background: var(--eui-bg, #f4f6f9); }
+    .hf-modal-backdrop.open { display: block; }
+    .hf-modal { height: 100vh; height: 100dvh; display: flex; flex-direction: column; color: var(--eui-text, #0f172a); }
+    .hf-top { display: flex; align-items: center; gap: 18px; padding: 14px 24px; padding-top: calc(14px + env(safe-area-inset-top, 0px)); background: var(--eui-surface, #fff); border-bottom: 1px solid var(--eui-border, #e5e7eb); }
+    .hf-top__tit { flex: 1; min-width: 0; }
+    .hf-top__eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--eui-primary, #2563eb); }
+    .hf-top h2 { margin: 2px 0 0; font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hf-modal-sub { font-size: 12.5px; color: var(--eui-muted); margin-top: 2px; }
+    .hf-modal-x { border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--eui-muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
     .hf-modal-x:hover { background: var(--eui-surface-2, #f1f5f9); color: var(--eui-text, #0f172a); }
-    .hf-modal-sub { font-size: 12.5px; color: var(--eui-muted); margin: 0 0 14px; }
-    .hf-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; position: sticky; bottom: -22px; background: #fff; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--eui-border, #e5e7eb); }
+    /* So' o meio rola: cabecalho (nota) e rodape (acoes) ficam sempre a' vista. */
+    .hf-layout { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: start; padding: 20px max(24px, calc((100% - 1280px) / 2)); }
+    .hf-indice { position: sticky; top: 0; display: grid; gap: 2px; }
+    .hf-indice__titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--eui-muted); padding: 0 10px 6px; }
+    .hf-indice a { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.3; color: var(--eui-text, #0f172a); text-decoration: none; }
+    .hf-indice a:hover { background: var(--eui-surface-2, #eef2f7); }
+    .hf-indice a.is-ativo { background: var(--eui-primary-soft, #e8f0fe); color: var(--eui-primary, #2563eb); font-weight: 700; }
+    .hf-indice__nome { flex: 1; min-width: 0; }
+    .hf-indice__prog { font-size: 11.5px; font-weight: 700; color: var(--eui-muted); white-space: nowrap; }
+    .hf-indice__prog.ok { color: var(--eui-success, #16a34a); }
+    .hf-main { min-width: 0; display: grid; gap: 14px; }
+    #hf-avisos, #hf-corpo { display: grid; gap: 14px; }
+    #hf-avisos { gap: 8px; }
+    #hf-avisos:empty { display: none; }
+    .hf-foot { display: flex; align-items: center; gap: 10px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--eui-surface, #fff); border-top: 1px solid var(--eui-border, #e5e7eb); }
+    .hf-foot__info { flex: 1; min-width: 0; font-size: 13px; color: var(--eui-muted); }
+    .hf-foot__info b { color: var(--eui-warning-text, #92400e); }
+    .hf-foot__acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 900px) { .hf-layout { grid-template-columns: 1fr; padding: 14px; } .hf-indice { display: none; } .hf-top, .hf-foot { padding-left: 14px; padding-right: 14px; } }
 
-    .hf-secao { border: 1px solid var(--eui-border, #e5e7eb); border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+    .hf-secao { border: 1px solid var(--eui-border, #e5e7eb); border-radius: 10px; overflow: hidden; background: var(--eui-surface, #fff); scroll-margin-top: 8px; }
     .hf-secao-head { background: var(--eui-surface-2, #f8fafc); padding: 10px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--eui-border, #e5e7eb); }
-    .hf-secao-titulo { font-weight: 700; font-size: 13.5px; }
+    .hf-secao-titulo { font-weight: 700; font-size: 14px; }
     .hf-secao-peso { font-size: 11px; font-weight: 700; color: var(--eui-muted); background: #fff; border: 1px solid var(--eui-border, #e5e7eb); border-radius: 999px; padding: 2px 9px; }
     .hf-secao-prog { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--eui-muted); }
     .hf-secao-body { padding: 6px 0; }
 
-    .hf-item { display: grid; grid-template-columns: 26px 1fr 210px 210px; gap: 10px; align-items: start; padding: 8px 14px; border-bottom: 1px solid #f1f5f9; }
+    .hf-item { display: grid; grid-template-columns: 26px 1fr 210px 210px; gap: 10px; align-items: start; padding: 8px 14px; border-bottom: 1px solid var(--eui-border, #f1f5f9); }
     .hf-item:last-child { border-bottom: none; }
-    .hf-item.sem-resposta { background: #fffbeb; }
+    .hf-item.sem-resposta { background: rgba(245, 158, 11, .07); }
     .hf-item-num { font-size: 12px; font-weight: 700; color: var(--eui-muted); padding-top: 6px; }
     .hf-item-texto { font-size: 12.5px; line-height: 1.45; padding-top: 4px; }
     /* Resposta em lista suspensa; a cor segue a resposta escolhida. */
-    .hf-resp { width: 100%; font-size: 12px; font-weight: 600; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; background: #fff; cursor: pointer; }
+    .hf-resp { width: 100%; font-size: 12px; font-weight: 600; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; background: var(--eui-surface, #fff); color: inherit; cursor: pointer; }
     .hf-resp:disabled { cursor: default; }
     .hf-resp.sel { background: #dcfce7; border-color: #16a34a; color: #166534; }
     .hf-resp.sel.neg { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
     .hf-resp.sel.meio { background: #fef3c7; border-color: #b45309; color: #92400e; }
     .hf-resp.sel.na { background: #f1f5f9; border-color: #64748b; color: #475569; }
-    .hf-resp option { background: #fff; color: #0f172a; }
-    .hf-item textarea { width: 100%; min-height: 32px; font-size: 12px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; resize: vertical; }
+    .hf-resp option { background: var(--eui-surface, #fff); color: var(--eui-text, #0f172a); }
+    .hf-item textarea { width: 100%; min-height: 32px; font-size: 12px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; resize: vertical; background: var(--eui-surface, #fff); color: inherit; }
 
-    .hf-nota { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--eui-surface-2, #f8fafc); border: 1px solid var(--eui-border, #e5e7eb); border-radius: 10px; padding: 12px 16px; margin: 4px 0 14px; }
-    .hf-nota-valor { font-size: 26px; font-weight: 800; line-height: 1; }
+    .hf-nota { display: flex; align-items: center; gap: 12px; cursor: default; }
+    .hf-nota-valor { font-size: 22px; font-weight: 800; line-height: 1; }
     .hf-nota-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--eui-muted); font-weight: 700; }
     .hf-classe { font-size: 12.5px; font-weight: 800; border-radius: 999px; padding: 4px 12px; }
     .hf-classe.aprovado { background: #dcfce7; color: #166534; }
     .hf-classe.ressalvas { background: #fef3c7; color: #92400e; }
     .hf-classe.reprovado { background: #fee2e2; color: #991b1b; }
     .hf-classe.analise { background: #e0e7ff; color: #3730a3; }
+    .hf-classe.neutro { background: var(--eui-surface-2, #f1f5f9); color: var(--eui-muted); }
 
     .hf-badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
     .hf-badge.rascunho { background: #f1f5f9; color: #475569; }
@@ -74,10 +94,17 @@
     .hf-val.a_vencer { background: #fef3c7; color: #92400e; }
     .hf-val.vencido { background: #fee2e2; color: #991b1b; }
 
-    .hf-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .hf-field label { display: block; font-size: 11px; font-weight: 700; color: var(--eui-muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: .02em; }
-    .hf-field input, .hf-field textarea, .hf-field select { width: 100%; font-size: 12.5px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 6px 8px; }
+    /* 6 colunas: campo comum ocupa 2 (3 por linha); s3/s4 alargam. */
+    .hf-form-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 14px; }
+    .hf-field { grid-column: span 2; min-width: 0; }
+    .hf-field.s3 { grid-column: span 3; }
+    .hf-field.s4 { grid-column: span 4; }
+    /* text-transform/letter-spacing: o "label {}" global do ui_erp.css deixava tudo em caixa alta. */
+    .hf-field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--eui-text, #0f172a); margin-bottom: 4px; text-transform: none; letter-spacing: normal; }
+    .hf-field input, .hf-field textarea, .hf-field select { width: 100%; font-size: 13px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 8px; padding: 8px 10px; background: var(--eui-surface, #fff); color: inherit; }
+    .hf-field input:disabled, .hf-field textarea:disabled, .hf-field select:disabled { background: var(--eui-surface-2, #f8fafc); }
     .hf-field.wide { grid-column: 1 / -1; }
+    @media (max-width: 900px) { .hf-form-grid { grid-template-columns: 1fr 1fr; } .hf-field, .hf-field.s3, .hf-field.s4 { grid-column: span 2; } }
 
     .hf-fotos { display: flex; flex-wrap: wrap; gap: 10px; }
     .hf-foto { border: 1px solid var(--eui-border, #e5e7eb); border-radius: 8px; padding: 6px; width: 160px; }
@@ -92,7 +119,7 @@
     .hf-resp-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
     .hf-resp-tab th { text-align: left; font-size: 10.5px; text-transform: uppercase; color: var(--eui-muted); padding: 6px 8px; }
     .hf-resp-tab td { padding: 4px 6px; }
-    .hf-resp-tab input { width: 100%; font-size: 12px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; }
+    .hf-resp-tab input { width: 100%; font-size: 12px; font-family: inherit; border: 1px solid var(--eui-border, #d1d5db); border-radius: 6px; padding: 5px 7px; background: var(--eui-surface, #fff); color: inherit; }
     .hf-dispensado { padding: 12px 14px; font-size: 12.5px; color: #065f46; background: #ecfdf5; }
     .hf-plano-item { display: grid; grid-template-columns: 1fr 260px 140px; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; align-items: start; }
     .hf-plano-item:last-child { border-bottom: none; }
@@ -104,7 +131,9 @@
     .hf-plano-st.aceito { background: #dcfce7; color: #166534; }
     .hf-plano-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
     @media (max-width: 900px) { .hf-plano-item { grid-template-columns: 1fr; } }
-    .hf-aviso { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 10px 13px; font-size: 12.5px; margin-bottom: 12px; }
+    .hf-aviso { background: var(--eui-surface, #fff); border: 1px solid var(--eui-border, #e5e7eb); border-left: 4px solid var(--eui-warning, #d97706); color: var(--eui-text, #0f172a); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+    .hf-aviso.ok { border-left-color: var(--eui-success, #16a34a); }
+    .hf-aviso.info { border-left-color: var(--eui-info, #0284c7); }
 </style>
 {% endblock %}
 
@@ -166,15 +195,26 @@
 
 <div class="hf-modal-backdrop" id="hf-modal">
     <div class="hf-modal">
-        <div class="hf-modal-head">
-            <h3><i class="fas fa-clipboard-check"></i> <span id="hf-modal-titulo">Nova homologação</span></h3>
+        <header class="hf-top">
+            <div class="hf-top__tit">
+                <div class="hf-top__eyebrow">Homologação de fornecedor</div>
+                <h2 id="hf-modal-titulo">Nova homologação</h2>
+                <div class="hf-modal-sub" id="hf-modal-sub"></div>
+            </div>
+            <div class="hf-nota" id="hf-nota-box"></div>
             <button type="button" class="hf-modal-x" id="hf-modal-x" title="Fechar" aria-label="Fechar"><i class="fas fa-xmark"></i></button>
+        </header>
+        <div class="hf-layout" id="hf-layout">
+            <nav class="hf-indice" id="hf-indice" aria-label="Seções do formulário"></nav>
+            <div class="hf-main">
+                <div id="hf-avisos"></div>
+                <div id="hf-corpo"></div>
+            </div>
         </div>
-        <p class="hf-modal-sub" id="hf-modal-sub"></p>
-        <div id="hf-avisos"></div>
-        <div class="hf-nota" id="hf-nota-box"></div>
-        <div id="hf-corpo"></div>
-        <div class="hf-modal-foot" id="hf-acoes"></div>
+        <footer class="hf-foot">
+            <div class="hf-foot__info" id="hf-foot-info"></div>
+            <div class="hf-foot__acoes" id="hf-acoes"></div>
+        </footer>
     </div>
 </div>
 {% endblock %}
@@ -283,11 +323,13 @@
         desenhar(atual.razao_social || "Homologação");
     }
 
+    // CNPJ primeiro: a busca preenche razao social, endereco etc.
     const CAMPOS = [
-        ["razao_social", "Razão Social *", "wide"], ["cnpj", "CNPJ"], ["nome_fantasia", "Nome Fantasia"],
-        ["inscricao_estadual", "Inscrição Estadual"], ["endereco", "Endereço", "wide"], ["cidade_estado", "Cidade/Estado"],
-        ["contato_principal", "Contato Principal"], ["telefone", "Telefone"], ["email", "E-mail"], ["website", "Website"],
-        ["categoria_compra", "Categoria de Compra"],
+        ["cnpj", "CNPJ"], ["razao_social", "Razão social *", "s4"],
+        ["nome_fantasia", "Nome fantasia", "s3"], ["inscricao_estadual", "Inscrição estadual", "s3"],
+        ["endereco", "Endereço", "s4"], ["cidade_estado", "Cidade/UF"],
+        ["contato_principal", "Contato principal"], ["telefone", "Telefone"], ["email", "E-mail"],
+        ["website", "Site"], ["categoria_compra", "Categoria de compra"],
     ];
 
     // Rev. 04: ISO 9001 declarado E certificado anexado dispensa o questionario.
@@ -323,12 +365,12 @@
         const resp = (atual.responsaveis || []).map((r) => `<tr><td style="font-weight:700; white-space:nowrap;">${esc(r.setor)}</td>` +
             ["nome", "cargo", "telefone", "email"].map((c) => `<td><input data-resp-setor="${esc(r.setor)}" data-resp-campo="${c}" value="${esc(r[c] || "")}" ${dis}></td>`).join("") + `</tr>`).join("");
         const iso = atual.iso9001_certificado;
-        return `<div class="hf-secao"><div class="hf-secao-head"><span class="hf-secao-titulo">Responsáveis do Fornecedor</span></div>
+        return `<div class="hf-secao" data-curto="Responsáveis"><div class="hf-secao-head"><span class="hf-secao-titulo">Responsáveis do fornecedor</span></div>
                 <div class="hf-secao-body" style="padding:6px 8px; overflow-x:auto;"><table class="hf-resp-tab">
                 <thead><tr><th>Setor/Processo</th><th>Nome</th><th>Cargo</th><th>Telefone</th><th>E-mail</th></tr></thead><tbody>${resp}</tbody></table></div></div>
-            <div class="hf-secao"><div class="hf-secao-head"><span class="hf-secao-titulo">Sistema de Gestão da Qualidade Certificado ISO 9001</span></div>
+            <div class="hf-secao" data-curto="ISO 9001"><div class="hf-secao-head"><span class="hf-secao-titulo">Sistema de Gestão da Qualidade Certificado ISO 9001</span></div>
                 <div class="hf-secao-body" style="padding:10px 14px;"><div class="hf-form-grid" style="margin-bottom:6px;">
-                    <div class="hf-field"><label>Possui ISO 9001 vigente?</label>
+                    <div class="hf-field s3"><label>Possui ISO 9001 vigente?</label>
                         <select data-iso="certificado" ${dis}><option value="">Selecione…</option>
                         <option value="sim" ${iso === true ? "selected" : ""}>Sim — anexar o certificado e não responder o questionário</option>
                         <option value="nao" ${iso === false ? "selected" : ""}>Não — responder o questionário</option></select></div>
@@ -342,12 +384,12 @@
     function blocoUsoColumbia(ed) {
         const dis = ed ? "" : "disabled";
         const sn = (campo) => `<select data-campo="${campo}" ${dis}><option value="">—</option>${["Sim", "Não"].map((v) => `<option ${atual[campo] === v ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-        return `<div class="hf-secao"><div class="hf-secao-head"><span class="hf-secao-titulo">Para uso exclusivo da Columbia</span></div>
+        return `<div class="hf-secao" data-curto="Uso da Columbia"><div class="hf-secao-head"><span class="hf-secao-titulo">Para uso exclusivo da Columbia</span></div>
             <div class="hf-secao-body" style="padding:10px 14px;"><div class="hf-form-grid" style="margin-bottom:0;">
                 <div class="hf-field"><label>É necessária aprovação por amostra?</label>${sn("amostra_necessaria")}</div>
-                <div class="hf-field"><label>Observação</label><input data-campo="amostra_obs" value="${esc(atual.amostra_obs || "")}" ${dis}></div>
+                <div class="hf-field s4"><label>Observação</label><input data-campo="amostra_obs" value="${esc(atual.amostra_obs || "")}" ${dis}></div>
                 <div class="hf-field"><label>É necessária visita técnica?</label>${sn("visita_necessaria")}</div>
-                <div class="hf-field"><label>Observação</label><input data-campo="visita_obs" value="${esc(atual.visita_obs || "")}" ${dis}></div>
+                <div class="hf-field s4"><label>Observação</label><input data-campo="visita_obs" value="${esc(atual.visita_obs || "")}" ${dis}></div>
                 <div class="hf-field wide"><label>Resultado da visita técnica</label><textarea data-campo="resultado_auditoria" rows="2" ${dis}>${esc(atual.resultado_auditoria || "")}</textarea></div>
             </div></div></div>`;
     }
@@ -456,6 +498,12 @@
         };
     }
 
+    // E-mail nao saiu: mostra o link pra copiar e mandar por fora.
+    async function mostrarLink(link) {
+        const ok = await eui.confirmar({ titulo: "E-mail não enviado", texto: "Copie o link e envie ao fornecedor.", campo: "Link", valor: link, opcional: true, botao: "Copiar link" });
+        if (ok !== null && navigator.clipboard) navigator.clipboard.writeText(link).then(() => toast("Link copiado.", "success"), () => {});
+    }
+
     async function acaoPlano(btn) {
         const p = atual.plano_acao;
         const act = btn.dataset.planoAct;
@@ -464,21 +512,21 @@
         try {
             let r;
             if (act === "gerar") {
-                if ((p.relatorio || "").trim() && !confirm("Gerar de novo substitui o relatório, as ações e os prazos já preenchidos. Continuar?")) return;
+                if ((p.relatorio || "").trim() && await eui.confirmar({ titulo: "Gerar o relatório de novo", texto: "Substitui o relatório, as ações e os prazos já preenchidos.", botao: "Gerar de novo" }) === null) return;
                 toast("Gerando o relatório…", "");
                 r = await api(`${base}/gerar`, { method: "POST" });
             } else if (act === "salvar") {
                 r = await api(base, { method: "PUT", body: JSON.stringify(coletarPlano()) });
             } else if (act === "enviar") {
                 if (p.status === "Rascunho") await api(base, { method: "PUT", body: JSON.stringify(coletarPlano()) });
-                const email = prompt("E-mail do fornecedor que vai receber o plano de ação:", p.email || atual.email || "");
+                const email = await eui.confirmar({ titulo: "Enviar plano de ação", texto: "E-mail do fornecedor que vai receber o plano de ação.", campo: "E-mail", valor: p.email || atual.email || "", botao: "Enviar" });
                 if (email === null) return;
                 r = await api(`${base}/enviar`, { method: "POST", body: JSON.stringify({ email }) });
-                if (!r.email_enviado) prompt("Copie o link e envie ao fornecedor:", r.link);
+                if (!r.email_enviado) await mostrarLink(r.link);
             } else if (act === "aceitar") {
                 r = await api(`${base}/itens/${btn.dataset.item}/aceitar`, { method: "POST" });
             } else if (act === "recusar") {
-                const motivo = prompt("Motivo da recusa (o fornecedor vai ver):");
+                const motivo = await eui.confirmar({ titulo: "Recusar ação", texto: "O fornecedor vai ver o motivo.", campo: "Motivo", opcional: true, botao: "Recusar", perigo: true });
                 if (motivo === null) return;
                 r = await api(`${base}/itens/${btn.dataset.item}/recusar`, { method: "POST", body: JSON.stringify({ motivo }) });
             }
@@ -505,10 +553,13 @@
             : "Preencha os dados e responda todos os itens para enviar à aprovação.";
 
         const faltando = (atual.secoes || []).filter((s) => !secaoDispensada(s)).reduce((n, s) => n + s.itens.filter((i) => !i.resposta).length, 0);
-        $("hf-avisos").innerHTML = (ed && faltando)
-            ? `<div class="hf-aviso"><i class="fas fa-circle-info"></i> Faltam <b>${faltando}</b> item(ns) sem resposta — o envio para aprovação só é liberado com o formulário completo.</div>` : "";
+        // O que falta vai no rodape, junto do botao que depende disso.
+        $("hf-foot-info").innerHTML = !ed ? ""
+            : faltando ? `Faltam <b>${faltando}</b> respostas para enviar à aprovação.`
+            : '<i class="fas fa-circle-check" style="color:var(--eui-success,#16a34a);"></i> Todas as perguntas respondidas.';
+        $("hf-avisos").innerHTML = "";
         if (ed && !atual.id && rev04()) {
-            $("hf-avisos").innerHTML += '<div class="hf-aviso"><i class="fas fa-paperclip"></i> Salve o rascunho para poder anexar as evidências (cópias dos documentos, certificado ISO 9001).</div>';
+            $("hf-avisos").innerHTML += '<div class="hf-aviso info"><i class="fas fa-paperclip"></i> Salve o rascunho para anexar os documentos e o certificado ISO 9001.</div>';
         }
         const cv = atual.convite;
         if (atual.status === "Com fornecedor" && cv) {
@@ -516,10 +567,10 @@
                 ? `<div class="hf-aviso"><i class="fas fa-clock"></i> O link enviado para <b>${esc(cv.email)}</b> <b>expirou</b> em ${esc(cv.expira_em)} sem resposta. Reenvie o link ou cancele o envio para editar.</div>`
                 : `<div class="hf-aviso"><i class="fas fa-envelope-open-text"></i> Aguardando o fornecedor responder a autoavaliação. Link enviado para <b>${esc(cv.email)}</b> em ${esc(cv.enviado_em)} por ${esc(cv.enviado_por || "—")}, válido até ${esc(cv.expira_em)}. Para editar, cancele o envio.</div>`;
         } else if (ed && cv && cv.situacao === "respondido") {
-            $("hf-avisos").innerHTML += `<div class="hf-aviso" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;"><i class="fas fa-circle-check"></i> Autoavaliação respondida pelo fornecedor (${esc(cv.email)}) em ${esc(cv.respondido_em)}${cv.respondido_por ? ` — envio feito por <b>${esc(cv.respondido_por)}</b> no lugar do fornecedor` : ""}. Revise as respostas e as evidências antes de enviar para aprovação.</div>`;
+            $("hf-avisos").innerHTML += `<div class="hf-aviso ok"><i class="fas fa-circle-check"></i> Autoavaliação respondida pelo fornecedor (${esc(cv.email)}) em ${esc(cv.respondido_em)}${cv.respondido_por ? ` — envio feito por <b>${esc(cv.respondido_por)}</b> no lugar do fornecedor` : ""}. Revise as respostas e as evidências antes de enviar para aprovação.</div>`;
         }
         if (atual.status === "Validação financeira") {
-            $("hf-avisos").innerHTML += `<div class="hf-aviso" style="background:#ecfeff;border-color:#a5f3fc;color:#155e75;"><i class="fas fa-coins"></i> Aguardando o parecer do <b>Financeiro</b>. Depois de aprovada, segue para a aprovação do gestor; se reprovada, volta para Compras.</div>`;
+            $("hf-avisos").innerHTML += `<div class="hf-aviso info"><i class="fas fa-coins"></i> Aguardando o parecer do <b>Financeiro</b>. Depois de aprovada, segue para a aprovação do gestor; se reprovada, volta para Compras.</div>`;
         }
         if (atual.justificativa_decisao) {
             $("hf-avisos").innerHTML += `<div class="hf-aviso"><b>Justificativa:</b> ${esc(atual.justificativa_decisao)}</div>`;
@@ -527,7 +578,10 @@
 
         desenharNota();
 
-        let html = `<div class="hf-form-grid">` + CAMPOS.map(([k, rot, cls]) => k === "cnpj" ? `
+        const dadosOk = !!((atual.razao_social || "").trim() && (atual.cnpj || "").trim());
+        let html = `<div class="hf-secao" data-curto="Dados do fornecedor" ${dadosOk ? 'data-prog="ok" data-ok="1"' : ""}>
+            <div class="hf-secao-head"><span class="hf-secao-titulo">Dados do fornecedor</span></div>
+            <div class="hf-secao-body" style="padding:14px 16px;"><div class="hf-form-grid">` + CAMPOS.map(([k, rot, cls]) => k === "cnpj" ? `
             <div class="hf-field ${cls || ""}"><label>${rot}</label>
                 <div style="display:flex; gap:6px;">
                     <input data-campo="cnpj" value="${esc(atual.cnpj || "")}" placeholder="Digite e saia do campo" inputmode="numeric" style="flex:1; min-width:0;" ${ed ? "" : "disabled"}>
@@ -535,10 +589,10 @@
                 </div></div>` : `
             <div class="hf-field ${cls || ""}"><label>${rot}</label>
                 <input data-campo="${k}" value="${esc(atual[k] || "")}" ${ed ? "" : "disabled"}></div>`).join("") + `
-            <div class="hf-field"><label>Validade (meses)</label><input type="number" min="1" max="120" data-campo="validade_meses" value="${atual.validade_meses || 12}" ${ed ? "" : "disabled"}></div>
+            <div class="hf-field"><label>Validade da homologação (meses)</label><input type="number" min="1" max="120" data-campo="validade_meses" value="${atual.validade_meses || 12}" ${ed ? "" : "disabled"}></div>
             <div class="hf-field wide"><label>${rev04() ? "Seguimento / Descrição do Produto/Serviço" : "Descrição do Produto/Serviço"}</label><textarea data-campo="descricao_produto_servico" rows="2" ${ed ? "" : "disabled"}>${esc(atual.descricao_produto_servico || "")}</textarea></div>
             ${rev04() ? "" : `<div class="hf-field wide"><label>Resultado da Auditoria</label><textarea data-campo="resultado_auditoria" rows="2" ${ed ? "" : "disabled"}>${esc(atual.resultado_auditoria || "")}</textarea></div>`}
-        </div>`;
+        </div></div></div>`;
 
         if (rev04()) html += blocoRev04(ed);
 
@@ -550,10 +604,10 @@
                     <span class="hf-secao-prog">${resp}/${s.itens.length} respondidos</span>
                 </div>`;
             if (secaoDispensada(s)) {
-                html += `<div class="hf-secao">${cab}<div class="hf-dispensado"><i class="fas fa-certificate"></i> Dispensado: ISO 9001 vigente com certificado anexado — a nota sai só dos documentos.</div></div>`;
+                html += `<div class="hf-secao" data-prog="ok" data-ok="1">${cab}<div class="hf-dispensado"><i class="fas fa-certificate"></i> Dispensado: ISO 9001 vigente com certificado anexado — a nota sai só dos documentos.</div></div>`;
                 return;
             }
-            html += `<div class="hf-secao">${cab}
+            html += `<div class="hf-secao" data-prog="${resp}/${s.itens.length}" ${resp === s.itens.length ? 'data-ok="1"' : ""}>${cab}
                 <div class="hf-secao-body">` + s.itens.map((it) => `
                     <div class="hf-item ${it.resposta ? "" : "sem-resposta"}">
                         <div class="hf-item-num">${it.item}</div>
@@ -571,13 +625,14 @@
         });
 
         if (rev04()) html += blocoUsoColumbia(ed);
-        html += `<div class="hf-form-grid">
+        html += `<div class="hf-secao" data-curto="Conclusão"><div class="hf-secao-head"><span class="hf-secao-titulo">Conclusão</span></div>
+            <div class="hf-secao-body" style="padding:14px 16px;"><div class="hf-form-grid">
             ${rev04() ? "" : `<div class="hf-field wide"><label>Obs. Conformidade Legal</label><textarea data-campo="obs_conformidade_legal" rows="2" ${ed ? "" : "disabled"}>${esc(atual.obs_conformidade_legal || "")}</textarea></div>`}
             <div class="hf-field wide"><label>Comentário final</label><textarea data-campo="comentario" rows="2" ${ed ? "" : "disabled"}>${esc(atual.comentario || "")}</textarea></div>
-        </div>`;
+        </div></div></div>`;
 
         if (atual.id) {
-            html += `<div class="hf-secao"><div class="hf-secao-head"><span class="hf-secao-titulo">Fotos da visita</span>
+            html += `<div class="hf-secao" data-curto="Fotos da visita"><div class="hf-secao-head"><span class="hf-secao-titulo">Fotos da visita</span>
                 ${ed ? '<input type="file" id="hf-foto-input" accept="image/*" style="margin-left:auto; font-size:12px;">' : ""}</div>
                 <div class="hf-secao-body" style="padding:12px 14px;"><div class="hf-fotos">` +
                 ((atual.fotos || []).map((f) => `<div class="hf-foto">
@@ -600,8 +655,11 @@
         }
 
         $("hf-corpo").innerHTML = html;
+        desenharIndice();
         desenharAcoes();
         $("hf-modal").classList.add("open");
+        // So' da' pra medir as secoes com a janela ja' visivel.
+        requestAnimationFrame(marcarIndice);
 
         const inp = $("hf-foto-input");
         if (inp) inp.addEventListener("change", enviarFoto);
@@ -637,49 +695,94 @@
         const n = notaLocal();
         const f = atual.formulario || {};
         const faixa = (f.faixas || []).find((x) => x.minimo == null || (x.estrito ? n > x.minimo : n >= x.minimo)) || {};
-        const classe = atual.status === "Com fornecedor" ? "Em análise" : (faixa.classificacao || "—");
-        $("hf-nota-box").innerHTML = `
-            <div><div class="hf-nota-label">Nota</div><div class="hf-nota-valor">${pct(n)}</div></div>
-            <span class="hf-classe ${SLUG_CLASSE[classe] || ""}">${esc(classe)}</span>
-            <div style="font-size:11.5px; color:var(--eui-muted); margin-left:auto;">
-                ${esc(f.texto_faixas || "")}${f.codigo ? ` · ${esc(f.codigo)}${f.revisao ? " rev. " + esc(f.revisao) : ""}` : ""}
-            </div>`;
+        // Sem nenhuma resposta a nota calculada e' 0% = "Desqualificado", o
+        // que assusta num cadastro que mal comecou: mostra neutro.
+        const respondidas = (atual.secoes || []).some((s) => secaoDispensada(s) || s.itens.some((i) => i.resposta));
+        const classe = !respondidas ? "Sem respostas" : atual.status === "Com fornecedor" ? "Em análise" : (faixa.classificacao || "—");
+        const box = $("hf-nota-box");
+        box.title = `${f.texto_faixas || ""}${f.codigo ? ` · ${f.codigo}${f.revisao ? " rev. " + f.revisao : ""}` : ""}`;
+        box.innerHTML = `
+            <div><div class="hf-nota-label">Nota</div><div class="hf-nota-valor">${respondidas ? pct(n) : "—"}</div></div>
+            <span class="hf-classe ${respondidas ? (SLUG_CLASSE[classe] || "") : "neutro"}">${esc(classe)}</span>`;
     }
 
+    // Uma acao principal a' vista; o resto no menu "Mais" (docs/UI_PADRAO.md).
     function desenharAcoes() {
         const ed = PODE_COMPRAS && atual.status === "Rascunho";
-        let b = "";
-        if (ed) b += `<button class="eui-btn eui-btn--primary" data-act="salvar"><i class="fas fa-floppy-disk"></i> Salvar</button>`;
-        if (ed) b += `<button class="eui-btn eui-btn--subtle" data-act="salvar-fechar"><i class="fas fa-floppy-disk"></i> Salvar e fechar</button>`;
-        if (ed) b += `<button class="eui-btn eui-btn--subtle" data-act="fornecedor"><i class="fas fa-envelope"></i> Enviar ao fornecedor</button>`;
-        if (ed && atual.id) b += `<button class="eui-btn eui-btn--success" data-act="enviar"><i class="fas fa-paper-plane"></i> Enviar para aprovação</button>`;
+        const vis = [], menu = [];
+        const B = (act, ic, txt, cls) => `<button type="button" class="eui-btn ${cls}" data-act="${act}"><i class="fas ${ic}"></i> ${txt}</button>`;
+        const M = (act, ic, txt, perigo) => `<button type="button" data-act="${act}"${perigo ? ' class="is-danger"' : ""}><i class="fas ${ic}"></i> ${txt}</button>`;
+        if (ed) {
+            menu.push(M("salvar-fechar", "fa-floppy-disk", "Salvar e fechar"));
+            menu.push(M("fornecedor", "fa-envelope", "Enviar ao fornecedor preencher"));
+            if (atual.id) {
+                vis.push(B("salvar", "fa-floppy-disk", "Salvar", "eui-btn--subtle"));
+                vis.push(B("enviar", "fa-paper-plane", "Enviar para aprovação", "eui-btn--primary"));
+            } else {
+                vis.push(B("salvar", "fa-floppy-disk", "Salvar rascunho", "eui-btn--primary"));
+            }
+        }
         if (atual.status === "Validação financeira") {
             if (PODE_FINANCEIRO) {
-                b += `<button class="eui-btn eui-btn--primary" data-act="fin-salvar"><i class="fas fa-floppy-disk"></i> Salvar parecer</button>`;
-                b += `<button class="eui-btn eui-btn--success" data-act="fin-aprovar"><i class="fas fa-circle-check"></i> Aprovar (Financeiro)</button>`;
-                b += `<button class="eui-btn eui-btn--danger" data-act="fin-reprovar"><i class="fas fa-ban"></i> Reprovar (Financeiro)</button>`;
+                menu.push(M("fin-salvar", "fa-floppy-disk", "Salvar parecer"));
+                menu.push(M("fin-reprovar", "fa-ban", "Reprovar (Financeiro)", true));
+                vis.push(B("fin-aprovar", "fa-circle-check", "Aprovar (Financeiro)", "eui-btn--primary"));
             }
-            if (PODE_COMPRAS) b += `<button class="eui-btn eui-btn--subtle" data-act="devolver"><i class="fas fa-rotate-left"></i> Recolher envio</button>`;
+            if (PODE_COMPRAS) menu.push(M("devolver", "fa-rotate-left", "Recolher envio"));
         }
         if (PODE_COMPRAS && atual.status === "Com fornecedor") {
-            b += `<button class="eui-btn eui-btn--success" data-act="concluir-fornecedor"><i class="fas fa-paper-plane"></i> Enviar pelo fornecedor</button>`;
-            b += `<button class="eui-btn eui-btn--primary" data-act="fornecedor"><i class="fas fa-envelope"></i> Reenviar link</button>`;
-            b += `<button class="eui-btn eui-btn--subtle" data-act="cancelar-fornecedor"><i class="fas fa-link-slash"></i> Cancelar envio</button>`;
+            menu.push(M("concluir-fornecedor", "fa-paper-plane", "Enviar no lugar do fornecedor"));
+            menu.push(M("cancelar-fornecedor", "fa-link-slash", "Cancelar envio", true));
+            vis.push(B("fornecedor", "fa-envelope", "Reenviar link", "eui-btn--primary"));
         }
         if (PODE_COMPRAS && atual.status === "Em aprovação") {
-            b += `<button class="eui-btn eui-btn--success" data-act="homologar"><i class="fas fa-circle-check"></i> Homologar</button>`;
-            b += `<button class="eui-btn eui-btn--danger" data-act="reprovar"><i class="fas fa-ban"></i> Reprovar</button>`;
-            b += `<button class="eui-btn eui-btn--subtle" data-act="devolver"><i class="fas fa-rotate-left"></i> Devolver</button>`;
+            menu.push(M("devolver", "fa-rotate-left", "Devolver para Compras"));
+            menu.push(M("reprovar", "fa-ban", "Reprovar", true));
+            vis.push(B("homologar", "fa-circle-check", "Homologar", "eui-btn--primary"));
         }
         if (PODE_COMPRAS && ["Homologado", "Reprovado"].includes(atual.status)) {
-            b += `<button class="eui-btn eui-btn--subtle" data-act="reabrir"><i class="fas fa-rotate-left"></i> Reabrir</button>`;
+            menu.push(M("reabrir", "fa-rotate-left", "Reabrir como rascunho"));
         }
-        if (atual.id) b += `<a class="eui-btn eui-btn--subtle" href="/api/compras/homologacao/${atual.id}/pdf" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> PDF</a>`;
+        if (atual.id) menu.push(M("pdf", "fa-file-pdf", "Baixar PDF"));
         // Homologado nao exclui (registro de auditoria): reabre e reprova antes.
-        if (IS_ADMIN && atual.id && atual.status !== "Homologado") b += `<button class="eui-btn eui-btn--danger" data-act="excluir"><i class="fas fa-trash"></i> Excluir</button>`;
-        b += `<button class="eui-btn eui-btn--ghost" data-act="fechar">Fechar</button>`;
-        $("hf-acoes").innerHTML = b;
+        if (IS_ADMIN && atual.id && atual.status !== "Homologado") {
+            menu.push('<div class="eui-kebab__divider"></div>');
+            menu.push(M("excluir", "fa-trash", "Excluir", true));
+        }
+        if (!vis.length) vis.push(B("fechar", "fa-xmark", "Fechar", "eui-btn--subtle"));
+        const mais = menu.length
+            ? `<div class="eui-kebab"><button type="button" class="eui-btn eui-btn--ghost" data-eui-kebab title="Mais ações"><i class="fas fa-ellipsis-vertical"></i> Mais</button><div class="eui-kebab__menu">${menu.join("")}</div></div>`
+            : "";
+        $("hf-acoes").innerHTML = mais + vis.join("");
     }
+
+    // Indice lateral: uma entrada por secao desenhada, com o progresso dela.
+    function desenharIndice() {
+        const secs = [...$("hf-corpo").querySelectorAll(":scope > .hf-secao")];
+        $("hf-indice").innerHTML = '<div class="hf-indice__titulo">Seções</div>' + secs.map((sec, i) => {
+            if (!sec.id) sec.id = "hf-sec-" + i;
+            const nome = sec.dataset.curto || (sec.querySelector(".hf-secao-titulo") || {}).textContent || "";
+            const prog = sec.dataset.prog || "";
+            const marca = sec.dataset.ok ? '<i class="fas fa-check"></i>' : esc(prog);
+            return `<a href="#${sec.id}" data-ir="${sec.id}"><span class="hf-indice__nome">${esc(nome.trim())}</span>${prog ? `<span class="hf-indice__prog ${sec.dataset.ok ? "ok" : ""}">${marca}</span>` : ""}</a>`;
+        }).join("");
+        marcarIndice();
+    }
+    function marcarIndice() {
+        const topo = $("hf-layout").getBoundingClientRect().top + 90;
+        let ativo = null;
+        $("hf-corpo").querySelectorAll(":scope > .hf-secao").forEach((sec) => { if (sec.getBoundingClientRect().top <= topo) ativo = sec.id; });
+        if (!ativo) { const prim = $("hf-corpo").querySelector(":scope > .hf-secao"); ativo = prim && prim.id; }
+        $("hf-indice").querySelectorAll("a").forEach((a) => a.classList.toggle("is-ativo", a.dataset.ir === ativo));
+    }
+    $("hf-layout").addEventListener("scroll", marcarIndice, { passive: true });
+    $("hf-indice").addEventListener("click", (e) => {
+        const a = e.target.closest("[data-ir]");
+        if (!a) return;
+        e.preventDefault();
+        const alvo = document.getElementById(a.dataset.ir);
+        if (alvo) alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
 
     function coletar() {
         const corpo = $("hf-corpo");
@@ -819,7 +922,7 @@
     }
 
     async function removerAnexoFinanceiro(id) {
-        if (!confirm("Remover este anexo?")) return;
+        if (await eui.confirmar({ titulo: "Remover anexo", botao: "Remover", perigo: true }) === null) return;
         try {
             await api(`/api/compras/homologacao/${atual.id}/financeiro`, { method: "PUT", body: JSON.stringify(coletarFinanceiro()) });
             const d = await api(`/api/compras/homologacao/financeiro/anexos/${id}`, { method: "DELETE" });
@@ -830,7 +933,7 @@
     }
 
     async function removerEvidencia(id) {
-        if (!confirm("Remover esta evidência?")) return;
+        if (await eui.confirmar({ titulo: "Remover evidência", botao: "Remover", perigo: true }) === null) return;
         try {
             await api(`/api/compras/homologacao/${atual.id}`, { method: "PUT", body: JSON.stringify(coletar()) });
             const d = await api(`/api/compras/homologacao/evidencias/${id}`, { method: "DELETE" });
@@ -865,6 +968,7 @@
         if (!btn) return;
         const act = btn.dataset.act;
         if (act === "fechar") { $("hf-modal").classList.remove("open"); return; }
+        if (act === "pdf") { window.open(`/api/compras/homologacao/${atual.id}/pdf`, "_blank", "noopener"); return; }
         btn.disabled = true;
         try {
             if (act === "salvar" || act === "salvar-fechar") {
@@ -890,18 +994,18 @@
                     atual = salvo.homologacao;
                 }
                 const sugestao = (atual.convite && atual.status === "Com fornecedor") ? atual.convite.email : (atual.email || "");
-                const email = prompt("E-mail do fornecedor que vai receber o link da autoavaliação:\n(o e-mail do cartão CNPJ às vezes é do contador - confira)", sugestao);
+                const email = await eui.confirmar({ titulo: "Enviar ao fornecedor", texto: "E-mail que vai receber o link da autoavaliação. O e-mail do cartão CNPJ às vezes é do contador: confira.", campo: "E-mail", valor: sugestao, botao: "Enviar link" });
                 if (email === null) { desenhar(atual.razao_social || "Homologação"); carregar(); return; }
                 const r = await api(`/api/compras/homologacao/${atual.id}/enviar-fornecedor`, { method: "POST", body: JSON.stringify({ email }) });
                 atual = r.homologacao;
                 toast(r.message, r.email_enviado ? "success" : "error");
-                if (!r.email_enviado) prompt("Copie o link e envie ao fornecedor:", r.link);
+                if (!r.email_enviado) await mostrarLink(r.link);
             } else if (act === "concluir-fornecedor") {
-                if (!confirm("Enviar a autoavaliação no lugar do fornecedor, com as respostas e evidências que ele já gravou? O link dele deixa de funcionar e a homologação volta para rascunho, para você revisar e enviar para aprovação.")) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Enviar no lugar do fornecedor", texto: "Usa as respostas e evidências que ele já gravou. O link dele deixa de funcionar e a homologação volta para rascunho, para você revisar e enviar para aprovação.", botao: "Enviar" }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/concluir-fornecedor`, { method: "POST" });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "cancelar-fornecedor") {
-                if (!confirm("Cancelar o envio? O link do fornecedor deixa de funcionar e a homologação volta para rascunho.")) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Cancelar envio", texto: "O link do fornecedor deixa de funcionar e a homologação volta para rascunho.", botao: "Cancelar envio", perigo: true }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/cancelar-fornecedor`, { method: "POST" });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "enviar") {
@@ -909,45 +1013,43 @@
                 const r = await api(`/api/compras/homologacao/${atual.id}/enviar`, { method: "POST" });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "homologar") {
-                const just = prompt("Observação da aprovação (opcional):");
-                if (just === null) { btn.disabled = false; return; }
+                const just = await eui.confirmar({ titulo: "Homologar fornecedor", texto: "Observação da aprovação (opcional).", campo: "Observação", opcional: true, botao: "Homologar" });
+                if (just === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/homologar`, { method: "POST", body: JSON.stringify({ justificativa: just }) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "reprovar") {
-                const just = prompt("Motivo da reprovação (obrigatório):");
-                if (just === null) { btn.disabled = false; return; }
+                const just = await eui.confirmar({ titulo: "Reprovar fornecedor", campo: "Motivo da reprovação", botao: "Reprovar", perigo: true });
+                if (just === null) return;
                 if (!just.trim()) { toast("Informe o motivo da reprovação.", "error"); btn.disabled = false; return; }
                 const r = await api(`/api/compras/homologacao/${atual.id}/reprovar`, { method: "POST", body: JSON.stringify({ justificativa: just }) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "devolver") {
-                const motivo = prompt("Motivo da devolução (opcional):");
-                if (motivo === null) { btn.disabled = false; return; }
+                const motivo = await eui.confirmar({ titulo: "Devolver", texto: "Motivo da devolução (opcional).", campo: "Motivo", opcional: true, botao: "Devolver" });
+                if (motivo === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/devolver`, { method: "POST", body: JSON.stringify({ motivo }) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "fin-salvar") {
                 const r = await api(`/api/compras/homologacao/${atual.id}/financeiro`, { method: "PUT", body: JSON.stringify(coletarFinanceiro()) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "fin-aprovar") {
-                if (!confirm("Aprovar a validação financeira? A homologação segue para a aprovação do gestor.")) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Aprovar validação financeira", texto: "A homologação segue para a aprovação do gestor.", botao: "Aprovar" }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/financeiro/aprovar`, { method: "POST", body: JSON.stringify(coletarFinanceiro()) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "fin-reprovar") {
                 const dados = coletarFinanceiro();
                 if (!(dados.observacao || "").trim()) { toast("Informe o motivo da reprovação no campo Parecer / observação.", "error"); btn.disabled = false; return; }
-                if (!confirm("Reprovar a validação financeira? A homologação volta para Compras (Rascunho) com o seu parecer.")) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Reprovar validação financeira", texto: "A homologação volta para Compras (rascunho) com o seu parecer.", botao: "Reprovar", perigo: true }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/financeiro/reprovar`, { method: "POST", body: JSON.stringify(dados) });
                 atual = r.homologacao; toast(r.message, "success");
             } else if (act === "excluir") {
-                if (!confirm(`Excluir DEFINITIVAMENTE a homologação de ${atual.razao_social || "este fornecedor"}?
-
-Respostas, evidências, fotos e plano de ação serão apagados. Não dá para desfazer.`)) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Excluir homologação", texto: `Respostas, evidências, fotos e plano de ação de ${atual.razao_social || "este fornecedor"} serão apagados. Não dá para desfazer.`, botao: "Excluir", perigo: true }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}`, { method: "DELETE" });
                 toast(r.message, "success");
                 $("hf-modal").classList.remove("open");
                 carregar();
                 return;
             } else if (act === "reabrir") {
-                if (!confirm("Reabrir como rascunho? A decisão atual será desfeita.")) { btn.disabled = false; return; }
+                if (await eui.confirmar({ titulo: "Reabrir como rascunho", texto: "A decisão atual será desfeita.", botao: "Reabrir" }) === null) return;
                 const r = await api(`/api/compras/homologacao/${atual.id}/reabrir`, { method: "POST" });
                 atual = r.homologacao; toast(r.message, "success");
             }
@@ -976,7 +1078,7 @@ Respostas, evidências, fotos e plano de ação serão apagados. Não dá para d
     }
 
     async function removerFoto(id) {
-        if (!confirm("Remover essa foto?")) return;
+        if (await eui.confirmar({ titulo: "Remover foto", botao: "Remover", perigo: true }) === null) return;
         try {
             await api(`/api/compras/homologacao/fotos/${id}`, { method: "DELETE" });
             await abrir(atual.id);
@@ -987,6 +1089,10 @@ Respostas, evidências, fotos e plano de ação serão apagados. Não dá para d
         const a = e.target.closest("[data-abrir]");
         if (a) { e.preventDefault(); abrir(a.dataset.abrir).catch((err) => toast(err.message, "error")); }
     });
+    // No <body>: dentro do conteudo, um ancestral com transform prendia o
+    // "fixed" a' area do conteudo e a lista aparecia por tras da janela.
+    document.body.appendChild($("hf-modal"));
+    document.body.appendChild($("hf-toast"));
     $("hf-btn-novo").addEventListener("click", () => abrirNovo().catch((e) => toast(e.message, "error")));
     if (!PODE_COMPRAS) $("hf-btn-novo").style.display = "none";
     // A janela so' fecha pelos botoes (Fechar, Salvar e fechar, X). Clicar no

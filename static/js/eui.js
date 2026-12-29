@@ -2,8 +2,9 @@
  * Carregado pelo base.html em todas as telas. Expõe window.eui:
  *
  *   eui.toast("Salvo.")                      // verde; "error" / "warning" no 2º arg
- *   await eui.confirmar({ titulo, texto, botao, perigo, campo })
+ *   await eui.confirmar({ titulo, texto, botao, perigo, campo, valor, opcional })
  *        -> "" (ou o texto digitado, se campo) ao confirmar; null ao voltar
+ *        valor: texto inicial do campo; opcional: aceita o campo vazio
  *
  * E liga sozinho, sem código na tela:
  *   - menu ⋮:  <div class="eui-kebab"><button data-eui-kebab>…</button><div class="eui-kebab__menu">…</div></div>
@@ -59,7 +60,7 @@
             confDlg.querySelector("#eui-conf-texto").textContent = o.texto || "";
             confDlg.querySelector("#eui-conf-erro").textContent = "";
             campo.hidden = !o.campo;
-            campo.value = "";
+            campo.value = o.valor || "";
             campo.placeholder = o.campo || "";
             sim.textContent = o.botao || "Confirmar";
             sim.className = "eui-btn " + (o.perigo ? "eui-btn--danger" : "eui-btn--primary");
@@ -72,7 +73,7 @@
                 resolve(valor);
             };
             sim.onclick = () => {
-                if (o.campo && !campo.value.trim()) {
+                if (o.campo && !o.opcional && !campo.value.trim()) {
                     confDlg.querySelector("#eui-conf-erro").textContent = "Preencha " + o.campo.toLowerCase() + ".";
                     campo.focus();
                     return;
