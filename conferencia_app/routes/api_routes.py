@@ -28,6 +28,7 @@ from ..auth import (
     get_permission_catalog,
     has_permission,
     is_admin_role,
+    is_admin_session,
     listar_cargos,
     login_required,
     permission_required,
@@ -5817,7 +5818,8 @@ def buscar_itens(nota):
                 "id": item.id,
                 "codigo": item.codigo_grv or item.codigo,
                 "descricao": item.descricao,
-                "qtd_esperada": item.qtd_real,
+                # Conferência cega: a quantidade da NF NÃO vai para o navegador
+                # (ficava no HTML e dava para ver no F12). Quem compara é o /validar.
                 "unidade": item.unidade_comercial or "UN",
                 "pedido_compra": item.pedido_compra or "",
                 "qtd_chapas_und": item.qtd_chapas_und,
@@ -5992,6 +5994,7 @@ def validar():
     chapas_itens = dados.get("chapas_itens", {})
     checklist_payload = dados.get("checklist", {})
     forcar_pendencia = dados.get("forcar_pendencia") is True
+    observacao_pendencia = str(dados.get("observacao_pendencia") or "").strip()
 
     query_itens = ItemNota.query.filter_by(numero_nota=numero_nota, status="Pendente")
     query_itens = _filtrar_query_por_identidade_nf(query_itens, chave_acesso=chave_acesso, documento_ref=documento_ref)
@@ -6007,6 +6010,30 @@ def validar():
         except ValueError as exc:
             return jsonify({"sucesso": False, "msg": str(exc)}), 409
     peca_kg_ids = chapa_oxicorte_svc.identificar_pecas_em_kg(itens_db)
+
+    # Conferência cega: validações que já não bateram NESTA conferência (desde
+    # que ela foi aberta). Na 1ª o conferente só ouve "reconte"; da 2ª em
+    # diante pode registrar a pendência. Contado aqui, antes de gravar a
+    # tentativa atual, e no banco, para recarregar a página não zerar.
+    inicio_conf = min((i.inicio_conferencia for i in itens_db if i.inicio_conferencia), default=None)
+    q_falhas = db.session.query(func.count(func.distinct(LogTentativaConferencia.tentativa_numero))).filter(
+        LogTentativaConferencia.item_id.in_([i.id for i in itens_db]),
+        LogTentativaConferencia.status_item == "DIVERGÊNCIA",
+    )
+    if inicio_conf:
+        q_falhas = q_falhas.filter(LogTentativaConferencia.data >= inicio_conf)
+    falhas_anteriores = int(q_falhas.scalar() or 0)
+    if forcar_pendencia and falhas_anteriores >= 1:
+        # O conferente não sabe quais itens divergiram: o motivo geral vale
+        # para todos. Preenchido antes do laço, que grava o LogDivergencia.
+        # Cópia: o load_default={} do schema é o mesmo objeto entre requisições.
+        motivos_itens = dict(motivos_itens)
+        motivo_geral = "Contagem diferente da NF na conferência cega"
+        if observacao_pendencia:
+            motivo_geral = f"{motivo_geral}: {observacao_pendencia}"
+        for item in itens_db:
+            if not _compose_motivo_pendencia(item.id, motivos_itens, motivos_tipos, motivos_observacoes):
+                motivos_itens[str(item.id)] = motivo_geral
 
     resultado_itens = []
     erros = []
@@ -6237,6 +6264,9 @@ def validar():
             )
 
     if forcar_pendencia and divergencias_ids:
+        if falhas_anteriores < 1:
+            db.session.rollback()
+            return jsonify({"sucesso": False, "msg": "Reconte os itens e valide de novo antes de registrar a pendência."}), 400
         motivos_resolvidos = {
             item_id: _compose_motivo_pendencia(item_id, motivos_itens, motivos_tipos, motivos_observacoes)
             for item_id in divergencias_ids
@@ -6327,7 +6357,13 @@ def validar():
             "divergencias": total_divergencias,
             "tentativa": tentativa_numero,
         },
+        "pode_registrar_pendencia": bool(erros) and falhas_anteriores >= 1,
     }
+    if erros and not is_admin_session():
+        # Conferência cega: quem não é admin não fica sabendo quais itens (nem
+        # quantos) divergiram, nem pela resposta da API.
+        payload["itens"] = []
+        payload["resumo"] = {"nota": numero_nota, "tentativa": tentativa_numero}
 
     if enderecamento_ids:
         payload["enderecamento_ids"] = enderecamento_ids

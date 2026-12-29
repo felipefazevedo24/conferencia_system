@@ -34,6 +34,7 @@ class ValidarSchema(Schema):
     chapas_itens = fields.Dict(required=False, load_default={})
     checklist = fields.Dict(required=False, load_default={})
     forcar_pendencia = fields.Bool(required=False, load_default=False)
+    observacao_pendencia = fields.Str(required=False, load_default="", validate=validate.Length(max=500))
 
 
 class DevolverMaterialSchema(Schema):

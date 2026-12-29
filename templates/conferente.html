@@ -811,6 +811,53 @@
         [data-theme="escuro"] .rc-hist-tipo--danger { background: var(--eui-danger-soft); color: var(--eui-danger-soft-text); }
         [data-theme="escuro"] .rc-hist-tipo--success { background: var(--eui-success-soft); color: var(--eui-success-soft-text); }
         [data-theme="escuro"] .ce-dropdown-menu { background: var(--eui-surface); border-color: var(--eui-border); }
+
+        /* ===== Redesenho 12/2026 ===== */
+        /* Conferência cega: linha contada fica neutra (verde parecia "bateu") */
+        tr.contado { background-color: transparent !important; }
+        .container-erp .erp-table tr.contado td { background: var(--eui-primary-soft) !important; }
+        tr.contado .status-indicator { background-color: var(--eui-primary) !important; box-shadow: 0 0 0 1px var(--eui-primary) !important; }
+        [data-theme="escuro"] .container-erp .erp-table tr.contado td,
+        [data-theme="escuro"] .container-erp .erp-table tr.contado:hover td { background: rgba(59, 147, 245, 0.10) !important; }
+
+        /* Fila com abas */
+        .rc-fila-card { padding: 0 !important; overflow: visible; }
+        #dashboard-resumo.eui-tabs { margin: 0 !important; }
+        .rc-fila-card .eui-filterbar { justify-content: space-between; }
+        .rc-fila-sub { font-size: 12.5px; color: var(--eui-muted); }
+        .rc-fila-busca { position: relative; width: 320px; max-width: 100%; }
+        .rc-fila-busca i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--eui-muted); font-size: 13px; pointer-events: none; }
+        .rc-fila-busca input { width: 100%; padding-left: 34px; }
+        .rc-fila-card .erp-table th { background: transparent; }
+        #receb-enderecamento-painel { padding: 16px; }
+        .rc-kebab-cab .eui-kebab__menu { right: 0; left: auto; min-width: 240px; }
+        .rc-kebab-cab .eui-badge { margin-left: auto; }
+
+        /* Logs da nota: linha do tempo agrupada por dia */
+        .rc-hist-card { padding: 0 !important; }
+        .rc-hist-card .eui-card__head { padding: 16px 20px; }
+        .rc-hist-card .eui-card__body { padding: 4px 20px 16px; }
+        .rc-historico { display: block; max-height: 460px; overflow-y: auto; margin: 0; padding: 0 4px 0 0; gap: 0; }
+        .rc-tl-dia { position: sticky; top: 0; z-index: 1; background: var(--eui-surface); font-size: 12px; font-weight: 700; color: var(--eui-muted); padding: 12px 0 6px; }
+        .rc-tl { list-style: none; margin: 0; padding: 0; }
+        .rc-tl li { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; padding: 7px 0; }
+        .rc-tl li::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: -8px; width: 2px; background: var(--eui-border); }
+        .rc-tl li:last-child::before { display: none; }
+        .rc-tl__ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--eui-primary-soft); color: var(--eui-primary); position: relative; z-index: 1; }
+        .rc-tl__ico.is-danger { background: var(--eui-danger-soft); color: var(--eui-danger); }
+        .rc-tl__ico.is-success { background: var(--eui-success-soft); color: var(--eui-success); }
+        .rc-tl__ico.is-muted { background: var(--eui-surface-3); color: var(--eui-muted); }
+        .rc-tl__tipo { font-size: 12px; font-weight: 700; color: var(--eui-muted); }
+        .rc-tl__desc { font-size: 13.5px; font-weight: 500; color: var(--eui-text); margin-top: 1px; }
+        .rc-tl li.is-muted .rc-tl__desc { color: var(--eui-muted); font-size: 12.5px; }
+        .rc-tl__hora { font-variant-numeric: tabular-nums; font-weight: 500; }
+        .rc-hist-empty { color: var(--eui-muted); }
+
+        /* Resultado da validação */
+        .rc-pend-obs { width: 100%; min-height: 80px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--eui-border-strong, #cbd5e1); border-radius: 8px; font: inherit; font-size: 13px; background: var(--eui-surface); color: var(--eui-text); resize: vertical; }
+        #modal-resultado .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+        #modal-resultado .form-label { text-transform: none; letter-spacing: normal; font-size: 12.5px; }
+        .rc-pend-msg { min-height: 18px; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--eui-danger); }
     </style>
 {% endblock %}
 
@@ -822,112 +869,56 @@
         <header class="eui-page-header">
             <div>
                 <div class="eui-page-header__eyebrow">Logística · Recebimento</div>
-                <h1 class="eui-page-header__title"><i class="fas fa-box-open"></i> Conferência de Recebimento</h1>
-                <p class="eui-page-header__sub">Confronto físico do material a receber. Conferência cega — a quantidade esperada não é exibida.</p>
+                <h1 class="eui-page-header__title">Conferência de recebimento</h1>
+                <p class="eui-page-header__sub">Contagem física do material que chegou. A quantidade da NF não aparece para quem conta.</p>
+            </div>
+            <div class="eui-kebab rc-kebab-cab">
+                <button type="button" class="eui-btn eui-btn--ghost" data-eui-kebab aria-label="Mais ações"><i class="fas fa-ellipsis-vertical"></i> Ações</button>
+                <div class="eui-kebab__menu">
+                    <button type="button" onclick="carregarNotas()"><i class="fas fa-rotate"></i> Atualizar lista</button>
+                    <button type="button" onclick="abrirConsultaOcorrencias()"><i class="fas fa-clock-rotate-left"></i> Livro de ocorrências</button>
+                    {% if session.get('role') == 'Admin' %}
+                    <button type="button" onclick="abrirModalDevolucoesPendentes()"><i class="fas fa-rotate-left"></i> Devoluções para aprovar <span class="eui-badge eui-badge--danger" id="dash-devolucao-pendente">0</span></button>
+                    {% endif %}
+                </div>
             </div>
         </header>
 
-        <!-- KPIs / FLUXOS CLICÁVEIS (mesmo padrão da Conferência de Expedição) -->
-        <div class="eui-stats" id="dashboard-resumo" style="margin-bottom:18px;">
-            <div class="eui-stat is-clickable" data-filter="pendente" onclick="aplicarFiltroReceb('pendente', this)">
-                <div class="eui-stat__icon eui-stat__icon--warning"><i class="fas fa-inbox"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Pendentes de conferência</div>
-                    <div class="eui-stat__value" id="dash-pendentes">0</div>
-                    <div class="eui-stat__hint">Aguardando contagem física</div>
-                </div>
-            </div>
-            <div class="eui-stat is-clickable" data-filter="conferido" onclick="aplicarFiltroReceb('conferido', this)">
-                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-clipboard-check"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Conferido / Ag. Lançamento</div>
-                    <div class="eui-stat__value" id="dash-conferido">0</div>
-                    <div class="eui-stat__hint">Conferidas sem divergência</div>
-                </div>
-            </div>
-            {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
-            <button type="button" class="eui-stat is-clickable" data-filter="enderecamento" onclick="aplicarFiltroReceb('enderecamento', this)" style="text-align:left; color:inherit; font:inherit;">
-                <div class="eui-stat__icon eui-stat__icon--info"><i class="fas fa-map-marker-alt"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Endereçamento</div>
-                    <div class="eui-stat__value" id="dash-enderecamento">—</div>
-                    <div class="eui-stat__hint">Materiais aguardando endereçamento</div>
-                </div>
-            </button>
-            {% endif %}
-            <div class="eui-stat is-clickable" data-filter="divergencia" onclick="aplicarFiltroReceb('divergencia', this)">
-                <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-triangle-exclamation"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Com divergência</div>
-                    <div class="eui-stat__value" id="dash-divergencia">0</div>
-                    <div class="eui-stat__hint">Conferidas com pendência</div>
-                </div>
-            </div>
-            <div class="eui-stat is-clickable" data-filter="lancado" onclick="aplicarFiltroReceb('lancado', this)">
-                <div class="eui-stat__icon eui-stat__icon--success"><i class="fas fa-check-circle"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Lançadas</div>
-                    <div class="eui-stat__value" id="dash-lancado">0</div>
-                    <div class="eui-stat__hint">Lançadas no ERP</div>
-                </div>
-            </div>
-            {% if session.get('role') == 'Admin' %}
-            <div class="eui-stat is-clickable" data-filter="devolucao" onclick="abrirModalDevolucoesPendentes()">
-                <div class="eui-stat__icon eui-stat__icon--danger"><i class="fas fa-rotate-left"></i></div>
-                <div class="eui-stat__body">
-                    <div class="eui-stat__label">Devoluções p/ aprovar</div>
-                    <div class="eui-stat__value" id="dash-devolucao-pendente">0</div>
-                    <div class="eui-stat__hint">Recusa total aguardando decisão admin</div>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-
-        {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
-        <section id="receb-enderecamento-painel" class="hidden" aria-label="Endereçamento do recebimento">
-            {% include 'recebimento_enderecamento_painel.html' %}
-        </section>
-        {% endif %}
-        <div id="receb-notas-painel">
-        <div class="eui-toolbar ce-toolbar-actions" style="justify-content:space-between; gap:12px; flex-wrap:wrap;">
-            <div class="ce-search" style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px; max-width:420px;">
-                <div class="eui-input-group" style="flex:1; position:relative;">
-                    <i class="fas fa-magnifying-glass" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--eui-text-muted, #8a94a6); font-size:13px; pointer-events:none;"></i>
-                    <input id="filtro-nota-pendente" class="eui-input" placeholder="Buscar por NF ou fornecedor..." oninput="agendarBuscaNotas()" autocomplete="off" style="width:100%; padding-left:34px;" />
-                </div>
-                <button class="eui-btn eui-btn--ghost hidden" id="receb-btn-limpar-busca" onclick="limparBuscaReceb()" title="Limpar busca"><i class="fas fa-xmark"></i></button>
-            </div>
-            <div style="position:relative;">
-                <button class="eui-btn eui-btn--ghost" type="button" onclick="toggleMenuReceb(event)"><i class="fas fa-ellipsis-vertical"></i> Ações</button>
-                <div class="ce-dropdown-menu" id="receb-toolbar-menu">
-                    <button class="eui-btn eui-btn--ghost" type="button" onclick="fecharMenuReceb(); carregarNotas();"><i class="fas fa-rotate"></i> Atualizar</button>
-                    <button class="eui-btn eui-btn--ghost" type="button" onclick="fecharMenuReceb(); abrirConsultaOcorrencias();"><i class="fas fa-clock-rotate-left"></i> Livro de ocorrências</button>
-                </div>
-            </div>
-        </div>
-
         <div id="msg-lock" style="display:none; margin-bottom:20px; border-radius:10px;" class="alert-pendencia"></div>
 
-        <div class="eui-card">
-            <div class="eui-card__head">
-                <div>
-                    <h2 class="eui-card__title"><i class="fas fa-list-check"></i> Conferências de recebimento</h2>
-                    <p class="eui-card__sub" id="notas-subtitulo">Fila operacional das NF-es no recebimento.</p>
+        <div class="eui-card rc-fila-card">
+            <nav class="eui-tabs" id="dashboard-resumo" role="tablist">
+                <button type="button" class="eui-tab is-active" data-filter="pendente" role="tab" onclick="aplicarFiltroReceb('pendente', this)">Para conferir <span class="eui-badge eui-badge--warning" id="dash-pendentes">0</span></button>
+                <button type="button" class="eui-tab" data-filter="conferido" role="tab" onclick="aplicarFiltroReceb('conferido', this)">Aguardando lançamento <span class="eui-badge eui-badge--info" id="dash-conferido">0</span></button>
+                <button type="button" class="eui-tab" data-filter="divergencia" role="tab" onclick="aplicarFiltroReceb('divergencia', this)">Com divergência <span class="eui-badge eui-badge--danger" id="dash-divergencia">0</span></button>
+                <button type="button" class="eui-tab" data-filter="lancado" role="tab" onclick="aplicarFiltroReceb('lancado', this)">Lançadas <span class="eui-badge eui-badge--neutral" id="dash-lancado">0</span></button>
+                {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
+                <button type="button" class="eui-tab" data-filter="enderecamento" role="tab" onclick="aplicarFiltroReceb('enderecamento', this)">Endereçamento <span class="eui-badge eui-badge--neutral" id="dash-enderecamento">—</span></button>
+                {% endif %}
+            </nav>
+
+            <div id="receb-notas-painel">
+                <div class="eui-filterbar">
+                    <span class="rc-fila-sub" id="notas-subtitulo">NFs aguardando a contagem física.</span>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <div class="rc-fila-busca">
+                            <i class="fas fa-magnifying-glass"></i>
+                            <input id="filtro-nota-pendente" class="eui-input" type="search" placeholder="NF ou fornecedor…" oninput="agendarBuscaNotas()" autocomplete="off" />
+                        </div>
+                        <button class="eui-btn eui-btn--ghost hidden" id="receb-btn-limpar-busca" onclick="limparBuscaReceb()" title="Limpar busca"><i class="fas fa-xmark"></i></button>
+                    </div>
                 </div>
-                <button class="eui-btn eui-btn--subtle eui-btn--sm hidden" id="notas-btn-limpar-filtro" onclick="aplicarFiltroReceb(null, null)"><i class="fas fa-filter-circle-xmark"></i> Limpar filtro</button>
-            </div>
-            <div class="eui-card__body eui-card__body--tight">
                 <div class="ce-table-wrap">
                     <table class="erp-table ce-table rc-table">
                         <thead>
                             <tr>
-                                <th width="120">ID Conferência</th>
-                                <th width="120">NF-e</th>
+                                <th width="120">Conferência</th>
+                                <th width="120">NF</th>
                                 <th class="rc-col-forn">Fornecedor</th>
-                                <th width="160">Referência</th>
+                                <th width="160">Pedido</th>
                                 <th width="150">Recebida em</th>
-                                <th class="rc-col-fit">Status</th>
-                                <th class="rc-col-fit" style="text-align:right;">Ação</th>
+                                <th class="rc-col-fit">Situação</th>
+                                <th class="rc-col-fit" style="text-align:right;"></th>
                             </tr>
                         </thead>
                         <tbody id="notas-tbody">
@@ -936,7 +927,12 @@
                     </table>
                 </div>
             </div>
-        </div>
+
+            {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
+            <section id="receb-enderecamento-painel" class="hidden" aria-label="Endereçamento do recebimento">
+                {% include 'recebimento_enderecamento_painel.html' %}
+            </section>
+            {% endif %}
         </div>
     </div>
 
@@ -965,7 +961,7 @@
             <div class="eui-card__head">
                 <div>
                     <h2 class="eui-card__title"><i class="fas fa-clipboard-list"></i> Itens da conferência</h2>
-                    <p class="eui-card__sub" id="conf-itens-subtitulo">Conferência cega — informe a contagem física de cada item.</p>
+                    <p class="eui-card__sub" id="conf-itens-subtitulo">Conte cada item e digite a quantidade. O Sync só diz se bateu quando você validar.</p>
                 </div>
             </div>
             <div class="eui-card__body eui-card__body--tight">
@@ -973,12 +969,12 @@
                     <table class="erp-table ce-table">
                         <thead>
                             <tr>
-                                <th width="50" style="text-align: center;">Status</th>
-                                <th width="160">Part Number</th>
-                                <th>Descrição do Material</th>
-                                <th width="100" style="text-align: center;">U.M</th>
-                                <th width="160" style="text-align: center;">Contagem Física</th>
-                                <th width="160" style="text-align: center;">Fator Conv.</th>
+                                <th width="50" style="text-align: center;"></th>
+                                <th width="160">Código</th>
+                                <th>Descrição</th>
+                                <th width="100" style="text-align: center;">Unidade</th>
+                                <th width="160" style="text-align: center;">Contagem física</th>
+                                <th width="160" style="text-align: center;">Conversão</th>
                             </tr>
                         </thead>
                         <tbody id="itens-container"></tbody>
@@ -1004,18 +1000,24 @@
                 </div>
                 <button class="eui-btn eui-btn--subtle" id="btn-sair-conferencia" onclick="cancelarConferencia()">Sair sem salvar</button>
                 <button class="eui-btn eui-btn--success" id="btn-finalizar" onclick="validar()" disabled>
-                    <i class="fas fa-check-double"></i> Validar Conferência
+                    <i class="fas fa-check-double"></i> Validar conferência
                 </button>
             </div>
         </div>
 
+        {% if session.get('role') == 'Admin' %}
         <div class="eui-card rc-hist-card">
-            <div class="rc-hist-head">
-                <h3><i class="fas fa-clock-rotate-left"></i> Logs da nota</h3>
-                <span class="rc-hist-sub">Trilha de eventos desta NF: importação, conferência, divergências, lançamento e ocorrências.</span>
+            <div class="eui-card__head">
+                <div>
+                    <h2 class="eui-card__title">Histórico da nota</h2>
+                    <p class="eui-card__sub">Importação, conferência, divergências e lançamento. Só administradores veem.</p>
+                </div>
             </div>
-            <div id="rc-hist-lista" class="rc-historico"></div>
+            <div class="eui-card__body">
+                <div id="rc-hist-lista" class="rc-historico"></div>
+            </div>
         </div>
+        {% endif %}
       </div>
     </div>
 </section>
@@ -1068,27 +1070,14 @@
         <div class="modal-head"><span>Resultado da validação</span></div>
         <div class="modal-body" id="modal-conteudo"></div>
         <div class="modal-foot">
-            <button class="btn-sap" onclick="document.getElementById('modal-resultado').style.display='none'">Corrigir</button>
-            <button id="btn-recontar" class="btn-sap btn-primary" style="display:none" onclick="document.getElementById('modal-resultado').style.display='none'">Recontar Itens</button>
-            <button id="btn-gravar-pendencia" class="btn-sap btn-warning" style="display:none" onclick="prepararModalJustificativa()">Aceitar com Pendência</button>
+            <button class="btn-sap" onclick="document.getElementById('modal-resultado').style.display='none'">Voltar</button>
+            <button id="btn-recontar" class="btn-sap btn-primary" style="display:none" onclick="document.getElementById('modal-resultado').style.display='none'">Recontar</button>
+            <button id="btn-gravar-pendencia" class="btn-sap btn-warning" style="display:none" onclick="confirmarPendencia()">Registrar pendência</button>
             <button id="btn-efetivar-ok" class="btn-sap btn-success" style="display:none" onclick="efetivarGravacaoFinal()">Confirmar recebimento</button>
         </div>
     </div>
 </div>
 
-<div id="modal-motivo" class="modal-overlay" style="z-index: 3000;">
-    <div class="modal-sap" style="max-width: 550px;">
-        <div class="modal-head"><span id="titulo-motivo">JUSTIFICATIVA DE DIVERGÊNCIA</span></div>
-        <div class="modal-body">
-            <div id="lista-itens-divergentes" style="max-height: 300px; overflow-y: auto;"></div>
-            <div id="pendencia-feedback" style="margin-top:12px; color:var(--danger-erp); font-weight:700;"></div>
-        </div>
-        <div class="modal-foot">
-            <button class="btn-sap btn-secondary" onclick="document.getElementById('modal-motivo').style.display='none'">Voltar</button>
-            <button id="btn-confirmar-motivo" class="btn-sap btn-success">Efetivar Registro</button>
-        </div>
-    </div>
-</div>
 
 <div id="modal-devolucao" class="modal-overlay" style="z-index: 3200;">
     <div class="modal-sap" style="max-width: 620px;">
@@ -1300,7 +1289,7 @@
     let fornecedorSel = "";
     let notasPendentesCache = [];
     let metricasReceb = { pendente: 0, conferido: 0, divergencia: 0, lancado: 0 };
-    let filtroReceb = null;
+    let filtroReceb = 'pendente';
     let buscaRecebTimer = null;
     let dadosHistoricoCache = []; 
     let ultimosDadosValidacao = null;
@@ -1310,7 +1299,6 @@
     let heartbeatTimer = null;
     let modoVisualizacao = false;
     let lockAtivo = false;
-    const motivosPadrao = ['Falta de item', 'Sobra de item', 'Item divergente do comprado', 'Avaria'];
     const canReverter = "{{ '1' if session.get('role') in ['Admin', 'Fiscal'] else '0' }}" === "1";
     const isAdminReceb = "{{ '1' if session.get('role') == 'Admin' else '0' }}" === "1";
     let devolucoesPendentesCache = [];
@@ -1557,32 +1545,15 @@
         return pendentes;
     }
 
-    function formatarFaixaTolerancia(qtdEsperada, unidade) {
-        if (!unidadeTemTolerancia(unidade)) return '';
-        const esperada = Number(qtdEsperada || 0);
-        const margem = esperada * 0.02;
-        const minimo = esperada - margem;
-        const maximo = esperada + margem;
-        return `Faixa 2%: ${minimo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} a ${maximo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
-    }
-
-    function obterEstadoContagem(qtdDigitada, qtdEsperada, unidade, fator) {
+    // Conferência cega: a tela não sabe a quantidade da NF e não compara nada
+    // durante a digitação (antes pintava de verde/vermelho e entregava o
+    // número). Quem compara é o /validar, no servidor.
+    function obterEstadoContagem(qtdDigitada) {
         const valorInformado = Number(String(qtdDigitada || '').replace(',', '.'));
-        // KG/MM: conferência silenciosa. Sempre há variação de peso; o Sync
-        // aceita a diferença e NÃO sinaliza nada (nem cor, nem mensagem) para o
-        // conferente, em nenhum momento. A análise de diferença fica só no
-        // histórico, visível apenas para o admin.
-        if (unidadeTemTolerancia(unidade)) {
-            return { tipo: 'neutro', mensagem: '' };
-        }
-        const valorEsperado = Number(qtdEsperada || 0);
-        const fatorConversao = Number(String(fator || '1').replace(',', '.')) || 1;
-        if (!Number.isFinite(valorInformado)) {
+        if (String(qtdDigitada || '').trim() !== '' && !Number.isFinite(valorInformado)) {
             return { tipo: 'erro', mensagem: 'Quantidade inválida.' };
         }
-        const valorConvertido = valorInformado * fatorConversao;
-        const diferenca = Math.abs(valorConvertido - valorEsperado);
-        return diferenca <= 0.0001 ? { tipo: 'ok', mensagem: '' } : { tipo: 'erro', mensagem: '' };
+        return { tipo: 'neutro', mensagem: '' };
     }
 
     // Bloqueio com motivo e lista de itens (o servidor manda: 1ª linha = o
@@ -1733,36 +1704,22 @@
         carregarNotas();
     }
 
-    function toggleMenuReceb(ev) {
-        ev?.stopPropagation();
-        const menu = document.getElementById('receb-toolbar-menu');
-        if (!menu) return;
-        menu.classList.toggle('open');
-    }
-
-    function fecharMenuReceb() {
-        const menu = document.getElementById('receb-toolbar-menu');
-        if (menu) menu.classList.remove('open');
-    }
-
     function aplicarFiltroReceb(slug, elemento) {
-        filtroReceb = (filtroReceb === slug) ? null : slug;
+        filtroReceb = slug || 'pendente';
         const enderecando = filtroReceb === 'enderecamento';
         document.getElementById('receb-notas-painel').classList.toggle('hidden', enderecando);
         document.getElementById('receb-enderecamento-painel')?.classList.toggle('hidden', !enderecando);
         if (enderecando) document.dispatchEvent(new Event('recebimento:abrir-enderecamento'));
 
-        document.querySelectorAll('#dashboard-resumo .eui-stat').forEach(el => el.classList.remove('is-active'));
-        if (filtroReceb) {
-            const alvo = elemento || document.querySelector(`#dashboard-resumo .eui-stat[data-filter="${filtroReceb}"]`);
-            if (alvo) alvo.classList.add('is-active');
-        }
-        const btn = document.getElementById('notas-btn-limpar-filtro');
-        if (btn) btn.classList.toggle('hidden', !filtroReceb);
+        document.querySelectorAll('#dashboard-resumo .eui-tab').forEach((el) => {
+            const ativa = el.dataset.filter === filtroReceb;
+            el.classList.toggle('is-active', ativa);
+            el.setAttribute('aria-selected', ativa ? 'true' : 'false');
+        });
         const sub = document.getElementById('notas-subtitulo');
         if (sub) {
-            const labels = { pendente: 'Pendentes de conferência.', conferido: 'Conferidas — aguardando lançamento.', divergencia: 'Conferidas com divergência.', lancado: 'Notas já lançadas no ERP.', enderecamento: 'Endereçamento dos materiais conferidos.' };
-            sub.textContent = filtroReceb ? labels[filtroReceb] : 'Fila operacional das NF-es no recebimento.';
+            const labels = { pendente: 'NFs aguardando a contagem física.', conferido: 'Conferidas sem divergência, aguardando o lançamento.', divergencia: 'Conferidas com divergência, com o fiscal e compras.', lancado: 'Já lançadas no ERP.' };
+            sub.textContent = labels[filtroReceb] || '';
         }
         carregarNotas();
     }
@@ -1850,7 +1807,7 @@
             const badge = RECEB_BADGE[n.status_slug] || 'eui-badge--neutral';
             const ref = n.remessa ? 'NF de remessa'
                 : (n.material_cliente ? 'Material do cliente'
-                : (n.pedido_compra ? ('Pedido: ' + _rcEsc(n.pedido_compra)) : '—'));
+                : (n.pedido_compra ? _rcEsc(n.pedido_compra) : '—'));
             const divTag = (isAdminReceb && n.tem_divergencia && n.status_slug !== 'divergencia')
                 ? ` <span class="eui-badge eui-badge--danger" style="margin-left:4px;"><span class="eui-badge__dot"></span>Diverg.</span>` : '';
             const lanc = n.status_slug === 'lancado' && n.numero_lancamento
@@ -1891,7 +1848,7 @@
         if (subtitulo) {
             subtitulo.innerText = modoVisualizacao
                 ? 'Visualização completa da conferência e da trilha de logs desta NF.'
-                : 'Conferência cega — informe a contagem física de cada item.';
+                : 'Conte cada item e digite a quantidade. O Sync só diz se bateu quando você validar.';
         }
     }
 
@@ -1931,7 +1888,7 @@
                 <td style="font-weight:600">${_rcEscape(i.descricao)}</td>
                 <td style="text-align:center; font-weight:800; color:#475569;">${_rcEscape(unidadeItem)}</td>
                 <td style="text-align: center;">
-                    <input type="number" class="qtd-input" data-id="${i.id}" data-qtd-esperada="${i.qtd_esperada}" data-unidade="${unidadeItem}"${ehChapa ? ' data-chapa="1"' : ''} ${somenteLeitura ? 'disabled readonly' : `oninput="atualizarStatusLinha(this)"`} step="0.001" value="${_rcEscape(valorContagem)}">
+                    <input type="number" class="qtd-input" data-id="${i.id}" data-unidade="${unidadeItem}"${ehChapa ? ' data-chapa="1"' : ''} ${somenteLeitura ? 'disabled readonly' : `oninput="atualizarStatusLinha(this)"`} step="0.001" value="${_rcEscape(valorContagem)}">
                     ${detalheVisual}
                 </td>
                 <td style="text-align:center;">
@@ -1974,18 +1931,7 @@
             const r = await fetch('/api/conferencia/nota/' + encodeURIComponent(nota) + '/historico' + _rcIdentityQuery(cnpjEmitente, fornecedor));
             if (!r.ok) throw new Error();
             const lista = await r.json();
-            box.innerHTML = (!lista || !lista.length)
-                ? '<div class="rc-hist-empty">Sem logs registrados para esta nota.</div>'
-                : lista.map(e => {
-                    const cat = _rcCategoria(e.tipo);
-                    return `<div class="rc-hist-item ${cat.item}">
-                        <div class="rc-hist-head-row">
-                            <span class="rc-hist-tipo ${cat.tag}">${_rcEscape(e.tipo)}</span>
-                            <span class="rc-hist-data">${_rcEscape(e.data)}</span>
-                        </div>
-                        <div class="rc-hist-desc">${_rcEscape(e.descricao)}</div>
-                    </div>`;
-                }).join('');
+            box.innerHTML = _rcLogsHtml(lista);
         } catch (e) {
             box.innerHTML = '<div class="rc-hist-empty">Não foi possível carregar o histórico.</div>';
         }
@@ -2006,27 +1952,50 @@
             return { item: 'is-success', tag: 'rc-hist-tipo--success' };
         return { item: '', tag: '' };
     }
+    // Linha do tempo agrupada por dia. "Visualização" (alguém abriu a tela)
+    // fica apagada: é ruído perto de importação, divergência e lançamento.
+    function _rcLogsHtml(lista) {
+        if (!lista || !lista.length) return '<div class="rc-hist-empty">Nenhum evento registrado para esta nota.</div>';
+        const icone = (tipo) => {
+            const t = (tipo || '').toLowerCase();
+            if (t.includes('import')) return 'fa-file-import';
+            if (t.includes('diverg') || t.includes('recus') || t.includes('devolu')) return 'fa-triangle-exclamation';
+            if (t.includes('estorno') || t.includes('exclus')) return 'fa-rotate-left';
+            if (t.includes('lança') || t.includes('lanca')) return 'fa-book';
+            if (t.includes('visualiz')) return 'fa-eye';
+            if (t.includes('confer')) return 'fa-clipboard-check';
+            return 'fa-circle-info';
+        };
+        const grupos = [];
+        lista.forEach((e) => {
+            const [dia, hora] = String(e.data || '').split(' ');
+            let g = grupos[grupos.length - 1];
+            if (!g || g.dia !== dia) { g = { dia, itens: [] }; grupos.push(g); }
+            g.itens.push({ ...e, hora: hora || '' });
+        });
+        return grupos.map((g) => `
+            <div class="rc-tl-dia">${_rcEscape(g.dia || '—')}</div>
+            <ul class="rc-tl">${g.itens.map((e) => {
+                const cat = _rcCategoria(e.tipo);
+                const apagado = (e.tipo || '').toLowerCase().includes('visualiz');
+                const tom = cat.item || (apagado ? 'is-muted' : '');
+                const tipo = String(e.tipo || '');
+                const tipoFmt = tipo.charAt(0).toUpperCase() + tipo.slice(1).toLowerCase();
+                return `<li class="${apagado ? 'is-muted' : ''}">
+                    <span class="rc-tl__ico ${tom}"><i class="fas ${icone(e.tipo)}"></i></span>
+                    <div><div class="rc-tl__tipo">${_rcEscape(tipoFmt)}${e.hora ? ` · <span class="rc-tl__hora">${_rcEscape(e.hora)}</span>` : ''}</div><div class="rc-tl__desc">${_rcEscape(e.descricao)}</div></div>
+                </li>`;
+            }).join('')}</ul>`).join('');
+    }
+
     function renderHistoricoNota(lista) {
         const box = document.getElementById('rc-hist-lista');
         if (!box) return;
-        if (!lista || !lista.length) {
-            box.innerHTML = '<div class="rc-hist-empty">Sem logs registrados para esta nota.</div>';
-            return;
-        }
-        // Ordem cronológica (mais antigo primeiro).
-        box.innerHTML = lista.map(e => {
-            const cat = _rcCategoria(e.tipo);
-            return `<div class="rc-hist-item ${cat.item}">
-                <div class="rc-hist-head-row">
-                    <span class="rc-hist-tipo ${cat.tag}">${_rcEscape(e.tipo)}</span>
-                    <span class="rc-hist-data">${_rcEscape(e.data)}</span>
-                </div>
-                <div class="rc-hist-desc">${_rcEscape(e.descricao)}</div>
-            </div>`;
-        }).join('');
+        box.innerHTML = _rcLogsHtml(lista);
     }
     async function carregarHistoricoNota(nota, cnpjEmitente = '', fornecedor = '') {
         const box = document.getElementById('rc-hist-lista');
+        if (!box) return; // só admin tem o quadro (e a API)
         if (box) box.innerHTML = '<div class="rc-hist-empty">Carregando…</div>';
         try {
             const r = await fetch('/api/conferencia/nota/' + encodeURIComponent(nota) + '/historico' + _rcIdentityQuery(cnpjEmitente, fornecedor));
@@ -2170,19 +2139,30 @@
                 return;
             }
 
+            // Conferência cega: nunca diz QUAL item divergiu. 1ª vez: reconte.
+            // Da 2ª em diante (o servidor decide): registra a pendência.
             const ok = dados.sucesso;
+            const podePendencia = !ok && dados.pode_registrar_pendencia === true;
+            const titulo = ok ? 'A contagem confere com a NF' : (podePendencia ? 'A contagem não bateu de novo' : 'A contagem não bateu com a NF');
+            const texto = ok
+                ? 'Confirme para concluir o recebimento.'
+                : (podePendencia
+                    ? 'O recebimento segue com pendência. O fiscal e compras analisam a diferença.'
+                    : 'Reconte todos os itens e valide de novo. Na conferência cega o Sync não diz qual item.');
             document.getElementById('modal-conteudo').innerHTML = `
                 <div class="validation-summary ${ok ? 'ok' : 'warn'}">
                     <i class="fas ${ok ? 'fa-check-circle' : 'fa-triangle-exclamation'}"></i>
                     <div>
-                        <strong>${ok ? 'Conferência validada' : 'Divergência identificada'}</strong>
-                        <span>${ok ? 'As quantidades informadas estão compatíveis com a NF. Confirme para concluir o recebimento.' : 'Revise os itens abaixo ou registre a pendência com justificativa operacional.'}</span>
+                        <strong>${titulo}</strong>
+                        <span>${texto}</span>
                     </div>
                 </div>
-                <div class="resumo-val" style="margin:0 0 12px; color:#475569; font-weight:700;">Resumo: ${dados?.resumo?.ok || 0} item(ns) sem divergência.</div>
-                <table class="erp-table">${dados.itens.map(i => `<tr><td>${i.descricao}<div style="font-size:11px; color:#64748b; margin-top:4px;">${i.msg || ''}</div></td><td><span class="result-status ${i.status==='OK'?'ok':'warn'}"><i class="fas ${i.status==='OK'?'fa-check':'fa-triangle-exclamation'}"></i>${i.status}</span></td></tr>`).join('')}</table>`;
-            recontarBtn.style.display = ok ? 'none' : 'inline-block';
-            pendenciaBtn.style.display = ok ? 'none' : 'inline-block';
+                ${podePendencia ? `
+                <label class="form-label" for="rc-pend-obs" style="margin-top:12px; display:block;">Observação (opcional)</label>
+                <textarea id="rc-pend-obs" class="rc-pend-obs" maxlength="500" placeholder="Ex.: caixa avariada, faltou um volume"></textarea>
+                <div class="rc-pend-msg" id="rc-pend-msg" role="alert"></div>` : ''}`;
+            recontarBtn.style.display = (!ok && !podePendencia) ? 'inline-block' : 'none';
+            pendenciaBtn.style.display = podePendencia ? 'inline-block' : 'none';
             efetivarBtn.style.display = ok ? 'inline-block' : 'none';
         } catch (e) {
             document.getElementById('modal-resultado').style.display = 'flex';
@@ -2198,7 +2178,7 @@
             pendenciaBtn.style.display = 'none';
             efetivarBtn.style.display = 'none';
         } finally {
-            btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-double"></i> Validar Conferência';
+            btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-double"></i> Validar conferência';
         }
     }
 
@@ -2254,95 +2234,41 @@
         }
     }
 
-    function prepararModalJustificativa() {
-        if (!ultimosDadosValidacao || !Array.isArray(ultimosDadosValidacao.itens)) {
-            avisarRecebimento('Faça a validação da conferência antes de registrar a pendência.');
-            return;
-        }
-
-        const itensDivergentes = ultimosDadosValidacao.itens.filter((item) => item.status !== 'OK');
-        if (itensDivergentes.length === 0) {
-            avisarRecebimento('Nenhum item divergente encontrado para registrar pendência.');
-            return;
-        }
-
-        const container = document.getElementById('lista-itens-divergentes');
-        document.getElementById('pendencia-feedback').innerText = '';
-        container.innerHTML = itensDivergentes.map((item) => `
-            <div class="pendencia-item">
-                <strong>${item.descricao}</strong>
-                <div class="pendencia-meta">Situação identificada: ${item.msg || 'Divergência de conferência.'}</div>
-                <label class="form-label">Motivo da pendência</label>
-                <select id="pendencia-tipo-${item.id}" data-item-id="${item.id}">
-                    <option value="">Selecione...</option>
-                    ${motivosPadrao.map((motivo) => `<option value="${motivo}">${motivo}</option>`).join('')}
-                </select>
-                <label class="form-label" style="margin-top:10px;">Observação</label>
-                <textarea id="pendencia-obs-${item.id}" data-item-id="${item.id}" placeholder="Explique melhor o que aconteceu com este item..."></textarea>
-            </div>
-        `).join('');
-
-        document.getElementById('btn-confirmar-motivo').onclick = confirmarPendencia;
-        document.getElementById('modal-motivo').style.display = 'flex';
-    }
-
     async function confirmarPendencia() {
-        const itensDivergentes = (ultimosDadosValidacao?.itens || []).filter((item) => item.status !== 'OK');
-        const motivosItens = {};
-        const motivosTipos = {};
-        const motivosObservacoes = {};
-        const feedback = document.getElementById('pendencia-feedback');
-        feedback.innerText = '';
-
-        document.querySelectorAll('#lista-itens-divergentes select, #lista-itens-divergentes textarea').forEach((el) => {
-            el.style.borderColor = '#cbd5e1';
-        });
-
-        for (const item of itensDivergentes) {
-            const motivoTipo = (document.getElementById(`pendencia-tipo-${item.id}`)?.value || '').trim();
-            const observacao = (document.getElementById(`pendencia-obs-${item.id}`)?.value || '').trim();
-            if (!motivoTipo) {
-                const campoMotivo = document.getElementById(`pendencia-tipo-${item.id}`);
-                if (campoMotivo) campoMotivo.style.borderColor = '#d92d20';
-                feedback.innerText = `Selecione o motivo da pendência para o item ${item.descricao}.`;
-                return;
-            }
-            motivosTipos[String(item.id)] = motivoTipo;
-            motivosObservacoes[String(item.id)] = observacao;
-            motivosItens[String(item.id)] = observacao ? `${motivoTipo}: ${observacao}` : motivoTipo;
+        const btn = document.getElementById('btn-gravar-pendencia');
+        const msg = document.getElementById('rc-pend-msg');
+        if (msg) msg.textContent = '';
+        btn.disabled = true;
+        let response, data;
+        try {
+            response = await fetch('/validar', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    nota: notaSel,
+                    documento_ref: documentoRefSel,
+                    chave_acesso: chaveSel,
+                    contagens: coletarContagens(),
+                    conversoes_itens: coletarConversoes(),
+                    chapas_itens: coletarChapas(),
+                    forcar_pendencia: true,
+                    observacao_pendencia: (document.getElementById('rc-pend-obs')?.value || '').trim(),
+                }),
+            });
+            data = await response.json().catch(() => ({}));
+        } catch (e) {
+            if (msg) msg.textContent = 'Erro de conexão. Tente de novo.';
+            return;
+        } finally {
+            btn.disabled = false;
         }
-
-        const response = await fetch('/validar', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                nota: notaSel,
-                documento_ref: documentoRefSel,
-                chave_acesso: chaveSel,
-                contagens: coletarContagens(),
-                conversoes_itens: coletarConversoes(),
-                chapas_itens: coletarChapas(),
-                forcar_pendencia: true,
-                motivos_itens: motivosItens,
-                motivos_tipos: motivosTipos,
-                motivos_observacoes: motivosObservacoes,
-            }),
-        });
-        const data = await response.json();
 
         if (!response.ok) {
-            if (Array.isArray(data.motivos_pendentes)) {
-                data.motivos_pendentes.forEach((itemId) => {
-                    const campoMotivo = document.getElementById(`pendencia-tipo-${itemId}`);
-                    if (campoMotivo) campoMotivo.style.borderColor = '#d92d20';
-                });
-            }
-            feedback.innerText = data.msg || 'Não foi possível registrar a pendência.';
+            if (msg) msg.textContent = data.msg || 'Não foi possível registrar a pendência.';
             return;
         }
 
         enderecamentoAposRecebimento = data.enderecamento_ids || [];
-        document.getElementById('modal-motivo').style.display = 'none';
         document.getElementById('modal-resultado').style.display = 'none';
 
         if (data.instrucoes_pendencia) {
@@ -2438,21 +2364,13 @@
         row.classList.toggle('contado', input.value !== "");
         const id = input.dataset.id;
         const alerta = document.querySelector(`.item-alerta[data-id="${id}"]`);
-        const fator = document.querySelector(`.fator-input[data-id="${id}"]`)?.value || '1';
-        const estado = obterEstadoContagem(input.value, input.dataset.qtdEsperada, input.dataset.unidade, fator);
+        const estado = obterEstadoContagem(input.value);
         
         // Remover classes de feedback
         input.classList.remove('input-ok', 'input-warning', 'input-error');
         
         if (input.value !== '') {
-            // Aplicar feedback visual colorido
-            if (estado.tipo === 'ok') {
-                input.classList.add('input-ok');
-            } else if (estado.tipo === 'warning') {
-                input.classList.add('input-warning');
-            } else if (estado.tipo === 'erro') {
-                input.classList.add('input-error');
-            }
+            if (estado.tipo === 'erro') input.classList.add('input-error');
         }
         
         if (alerta) {
@@ -2785,14 +2703,6 @@
     }
 
     // Inicialização
-    document.addEventListener('click', (ev) => {
-        const menu = document.getElementById('receb-toolbar-menu');
-        if (!menu) return;
-        const alvo = ev.target;
-        if (!(alvo instanceof Element)) return;
-        if (!menu.contains(alvo)) menu.classList.remove('open');
-    });
-
     carregarNotas();
     atualizarIconeSom();
     carregarDevolucoesPendentes();
