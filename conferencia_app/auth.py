@@ -122,6 +122,7 @@ PERMISSION_CATALOG = {
     "PAGE_LOGISTICA_MOVIMENTACAO": "Logística > Inventário > Movimentação de estoque (entradas e saídas do depósito 1)",
     "PAGE_LOGISTICA_CONSUMO_CHAPA": "Logística > Intralog > Consumo de Chapa (Nesting)",
     "PAGE_INTRALOG_PICKING": "Logística > Intralog > Picking Almoxarifado",
+    "PAGE_INTRALOG_FERRAMENTAS": "Logística > Intralog > Ferramentas (empréstimo e devolução)",
     "PAGE_PRODUCAO": "Produção > Acompanhamento de OS",
     "EXECUTE_RPA_GRV": "Produção > Executar apontamento agrupado no GRV",
     "PAGE_PROJETOS": "Projetos > Ver projetos e atualizar tarefas (iniciar, concluir, observação)",

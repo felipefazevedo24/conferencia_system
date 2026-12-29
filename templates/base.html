@@ -277,13 +277,11 @@
                 {# Uniao de TODAS as permissoes dos subgrupos abaixo - esquecer uma esconde o grupo inteiro de quem so tem ela. #}
                 {% if can_access('PAGE_CONFERENCIA') or can_access('PAGE_FISCAL_LIBERADAS') or can_access('PAGE_QUALIDADE')
                     or can_access('PAGE_EXPEDICAO_CONFERENCIA') or can_access('PAGE_EXPEDICAO_CONF_CEGA') or can_access('PAGE_EXPEDICAO_ROMANEIO')
-                    or can_access('PAGE_RECEBIMENTO_ENDERECAMENTO')
                     or can_access('PAGE_LOGISTICA_AGENDAMENTO') or can_access('PAGE_LOGISTICA_SOLICITACAO') or can_access('PAGE_LOGISTICA_MOTORISTA')
                     or can_access('PAGE_LOGISTICA_VIAGEM')
                     or can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_INVENTARIO_VALIDACAO')
                     or can_access('PAGE_LOGISTICA_INVENTARIO_FINANCE') or can_access('PAGE_LOGISTICA_INVENTARIO_FISCAL')
                     or can_access('PAGE_LOGISTICA_INVENTARIO_ANALISE_CAUSA') or can_access('PAGE_LOGISTICA_INVENTARIO_PAINEL')
-                    or can_access('PAGE_LOGISTICA_ESTOQUE') or can_access('PAGE_LOGISTICA_CARDEX')
                     or can_access('PAGE_INVENTARIO_GERAL_CONTAGEM') or can_access('PAGE_INVENTARIO_GERAL_GESTAO') %}
                 <div class="menu-item">
                     <button class="list-group-item list-group-item-action menu-toggle" type="button" data-shell-target="menu-logistica" aria-expanded="true">
@@ -292,12 +290,11 @@
                     </button>
                     <div class="submenu-panel" id="menu-logistica">
 
-                        {% if can_access('PAGE_CONFERENCIA') or can_access('PAGE_FISCAL_LIBERADAS') or can_access('PAGE_QUALIDADE') or can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
+                        {% if can_access('PAGE_CONFERENCIA') or can_access('PAGE_FISCAL_LIBERADAS') or can_access('PAGE_QUALIDADE') %}
                         <div class="submenu-subgroup" data-subgroup="recebimento">
                             <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-box-open submenu-icon"></i> Recebimento <i class="fas fa-chevron-down submenu-chevron"></i></button>
                             <div class="submenu-items">
                                 {% if can_access('PAGE_CONFERENCIA') %}<a href="/conferencia" class="list-group-item list-group-item-action"><i class="fas fa-barcode"></i> Conferência de Recebimento</a>{% endif %}
-                                {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}<a href="/wms/enderecamento" class="list-group-item list-group-item-action"><i class="fas fa-right-left"></i> Endereçamento e movimentações</a>{% endif %}
                                 {% if can_access('PAGE_FISCAL_LIBERADAS') %}<a href="/fiscal/liberadas" class="list-group-item list-group-item-action"><i class="fas fa-file-circle-check"></i> NF-e liberadas</a>{% endif %}
                                 {% if can_access('PAGE_QUALIDADE') %}<a href="/qualidade" class="list-group-item list-group-item-action"><i class="fas fa-award"></i> Qualidade</a>{% endif %}
                             </div>
@@ -318,7 +315,6 @@
                         {% if can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_INVENTARIO_VALIDACAO')
                             or can_access('PAGE_LOGISTICA_INVENTARIO_FINANCE') or can_access('PAGE_LOGISTICA_INVENTARIO_FISCAL')
                             or can_access('PAGE_LOGISTICA_INVENTARIO_ANALISE_CAUSA') or can_access('PAGE_LOGISTICA_INVENTARIO_PAINEL')
-                            or can_access('PAGE_LOGISTICA_ESTOQUE') or can_access('PAGE_LOGISTICA_CARDEX') or can_access('PAGE_LOGISTICA_MOVIMENTACAO')
                             or can_access('PAGE_INVENTARIO_GERAL_CONTAGEM') or can_access('PAGE_INVENTARIO_GERAL_GESTAO')
                             or can_access('PAGE_INVENTARIO_CICLICO_CONTAGEM') or can_access('PAGE_INVENTARIO_CICLICO_GESTAO') %}
                         <div class="submenu-subgroup" data-subgroup="inventario">
@@ -332,16 +328,6 @@
                                 {% endif %}
                                 {% if can_access('PAGE_INVENTARIO_GERAL_CONTAGEM') or can_access('PAGE_INVENTARIO_GERAL_GESTAO') %}
                                 <a href="/logistica/inventario-geral" class="list-group-item list-group-item-action"><i class="fas fa-warehouse"></i> Inventário geral</a>
-                                {% endif %}
-                                {% if can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_ESTOQUE') %}
-                                <a href="/logistica/estoque" class="list-group-item list-group-item-action"><i class="fas fa-boxes-stacked"></i> Estoque</a>
-                                <a href="/logistica/estoque/baixas-avulsas" class="list-group-item list-group-item-action"><i class="fas fa-dolly"></i> Relatório de baixas avulsas</a>
-                                {% endif %}
-                                {% if can_access('PAGE_LOGISTICA_CARDEX') %}
-                                <a href="/logistica/cardex" class="list-group-item list-group-item-action"><i class="fas fa-book"></i> Cardex</a>
-                                {% endif %}
-                                {% if can_access('PAGE_LOGISTICA_MOVIMENTACAO') %}
-                                <a href="/logistica/movimentacao-estoque" class="list-group-item list-group-item-action"><i class="fas fa-right-left"></i> Movimentação de estoque</a>
                                 {% endif %}
                             </div>
                         </div>
@@ -365,19 +351,61 @@
 
                 {% endif %}
 
-                {% if can_access('PAGE_LOGISTICA_CONSUMO_CHAPA') or can_access('PAGE_INTRALOG_PICKING') %}
+                {% if can_access('PAGE_LOGISTICA_CONSUMO_CHAPA') or can_access('PAGE_INTRALOG_PICKING') or can_access('PAGE_INTRALOG_FERRAMENTAS')
+                    or can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') or can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_ESTOQUE')
+                    or can_access('PAGE_LOGISTICA_CARDEX') or can_access('PAGE_LOGISTICA_MOVIMENTACAO') %}
                 <div class="menu-item">
                     <button class="list-group-item list-group-item-action menu-toggle" type="button" data-shell-target="menu-intralog" aria-expanded="true">
                         <span class="nav-group-title"><i class="fas fa-dolly"></i><span>Intralog</span></span>
                         <i class="fas fa-chevron-right nav-chevron"></i>
                     </button>
                     <div class="submenu-panel" id="menu-intralog">
-                        {% if can_access('PAGE_LOGISTICA_CONSUMO_CHAPA') %}
-                        <a href="/logistica/consumo-chapa" class="list-group-item list-group-item-action"><i class="fas fa-layer-group"></i> Consumo de Chapa (Nesting)</a>
+
+                        {% if can_access('PAGE_RECEBIMENTO_ENDERECAMENTO') %}
+                        <div class="submenu-subgroup" data-subgroup="intralog-armazenagem">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-warehouse submenu-icon"></i> Armazenagem <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                <a href="/wms/enderecamento" class="list-group-item list-group-item-action"><i class="fas fa-right-left"></i> Endereçamento e movimentações</a>
+                            </div>
+                        </div>
                         {% endif %}
-                        {% if can_access('PAGE_INTRALOG_PICKING') %}
-                        <a href="/intralog/picking" class="list-group-item list-group-item-action"><i class="fas fa-cart-flatbed"></i> Picking Almoxarifado</a>
+
+                        {% if can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_ESTOQUE')
+                            or can_access('PAGE_LOGISTICA_CARDEX') or can_access('PAGE_LOGISTICA_MOVIMENTACAO') %}
+                        <div class="submenu-subgroup" data-subgroup="intralog-estoque">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-boxes-stacked submenu-icon"></i> Estoque <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                {% if can_access('PAGE_LOGISTICA_INVENTARIO') or can_access('PAGE_LOGISTICA_ESTOQUE') %}
+                                <a href="/logistica/estoque" class="list-group-item list-group-item-action"><i class="fas fa-boxes-stacked"></i> Estoque</a>
+                                <a href="/logistica/estoque/baixas-avulsas" class="list-group-item list-group-item-action"><i class="fas fa-dolly"></i> Relatório de baixas avulsas</a>
+                                {% endif %}
+                                {% if can_access('PAGE_LOGISTICA_CARDEX') %}
+                                <a href="/logistica/cardex" class="list-group-item list-group-item-action"><i class="fas fa-book"></i> Cardex</a>
+                                {% endif %}
+                                {% if can_access('PAGE_LOGISTICA_MOVIMENTACAO') %}
+                                <a href="/logistica/movimentacao-estoque" class="list-group-item list-group-item-action"><i class="fas fa-right-left"></i> Movimentação de estoque</a>
+                                {% endif %}
+                            </div>
+                        </div>
                         {% endif %}
+
+                        {% if can_access('PAGE_LOGISTICA_CONSUMO_CHAPA') or can_access('PAGE_INTRALOG_PICKING') or can_access('PAGE_INTRALOG_FERRAMENTAS') %}
+                        <div class="submenu-subgroup" data-subgroup="intralog-producao">
+                            <button type="button" class="submenu-subtitle" data-subgroup-toggle><i class="fas fa-industry submenu-icon"></i> Abastecimento da produção <i class="fas fa-chevron-down submenu-chevron"></i></button>
+                            <div class="submenu-items">
+                                {% if can_access('PAGE_LOGISTICA_CONSUMO_CHAPA') %}
+                                <a href="/logistica/consumo-chapa" class="list-group-item list-group-item-action"><i class="fas fa-layer-group"></i> Consumo de Chapa (Nesting)</a>
+                                {% endif %}
+                                {% if can_access('PAGE_INTRALOG_PICKING') %}
+                                <a href="/intralog/picking" class="list-group-item list-group-item-action"><i class="fas fa-cart-flatbed"></i> Picking Almoxarifado</a>
+                                {% endif %}
+                                {% if can_access('PAGE_INTRALOG_FERRAMENTAS') %}
+                                <a href="/intralog/ferramentas" class="list-group-item list-group-item-action"><i class="fas fa-screwdriver-wrench"></i> Ferramentas</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
                     </div>
                 </div>
                 {% endif %}

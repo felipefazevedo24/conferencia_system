@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+
+{% block title %}Ferramentas{% endblock %}
+{% block shell_title %}Ferramentas{% endblock %}
+
+{% block extra_head %}
+<style>
+    .fe-wrap { display: grid; gap: 18px; }
+    .fe-muted { color: var(--eui-muted); font-size: 12.5px; }
+    .fe-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--eui-border); }
+    .fe-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--eui-muted); cursor: pointer; }
+    .fe-tab.is-active { color: var(--eui-primary); border-bottom-color: var(--eui-primary); }
+    .fe-tab .eui-badge { margin-left: 6px; }
+    .fe-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--eui-border); }
+    .fe-bar .eui-input { max-width: 320px; }
+    .fe-table-wrap { overflow-x: auto; }
+    .fe-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .fe-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--eui-muted); padding: 10px 12px; border-bottom: 1px solid var(--eui-border); white-space: nowrap; }
+    .fe-table td { padding: 10px 12px; border-bottom: 1px solid var(--eui-border); vertical-align: middle; }
+    .fe-table tr:last-child td { border-bottom: 0; }
+    .fe-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fe-cod { font-weight: 700; white-space: nowrap; }
+    .fe-sub { display: block; color: var(--eui-muted); font-size: 12px; }
+    .fe-aviso { border-left: 4px solid var(--eui-warning, #fab219); padding: 10px 14px; background: var(--eui-surface); border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .fe-regras { display: grid; gap: 14px; padding: 16px; border-bottom: 1px solid var(--eui-border); }
+    .fe-regra-linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .fe-regra-linha > strong { font-size: 12.5px; min-width: 130px; }
+    .fe-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--eui-surface-3); font-size: 12.5px; font-weight: 600; }
+    .fe-chip button { border: 0; background: none; color: var(--eui-muted); cursor: pointer; padding: 0 4px; }
+    .fe-chip button:hover { color: var(--eui-danger); }
+    .fe-add { display: flex; gap: 6px; }
+    .fe-add .eui-input { width: 260px; }
+    dialog.fe-dlg { margin: auto; }
+    .fe-dlg { width: min(480px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 16px; background: var(--eui-surface); color: var(--eui-text); box-shadow: var(--eui-shadow-lg); }
+    .fe-dlg::backdrop { background: rgba(15, 23, 42, .55); }
+    .fe-dlg form { display: grid; gap: 14px; padding: 22px; }
+    .fe-dlg h2 { margin: 0; font-size: 18px; font-weight: 800; }
+    .fe-campo { display: grid; gap: 5px; }
+    .fe-campo > label { font-size: 12px; font-weight: 700; }
+    .fe-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .fe-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+    .fe-erro { min-height: 16px; font-size: 12.5px; color: var(--eui-danger); font-weight: 600; }
+    .hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fe-wrap">
+    <header class="eui-page-header">
+        <div>
+            <div class="eui-page-header__eyebrow">Intralog</div>
+            <h1 class="eui-page-header__title"><i class="fas fa-screwdriver-wrench"></i> Ferramentas</h1>
+            <p class="eui-page-header__sub">Quem está com cada ferramenta do almoxarifado.</p>
+        </div>
+        <button type="button" class="eui-btn eui-btn--primary" id="fe-novo"><i class="fas fa-plus"></i> Emprestar</button>
+    </header>
+
+    <div id="fe-aviso" class="fe-aviso hidden"></div>
+
+    <div class="eui-card" style="padding:0;">
+        <nav class="fe-tabs" role="tablist" style="padding:0 8px;">
+            <button type="button" class="fe-tab is-active" data-tab="emprestadas" role="tab">Emprestadas <span class="eui-badge eui-badge--warning" id="fe-n-emp">0</span></button>
+            <button type="button" class="fe-tab" data-tab="historico" role="tab">Histórico</button>
+            <button type="button" class="fe-tab" data-tab="cadastro" role="tab">Cadastro</button>
+        </nav>
+
+        <section data-painel="emprestadas">
+            <div class="fe-bar"><input type="search" class="eui-input" id="fe-busca-emp" placeholder="Buscar ferramenta ou pessoa…"></div>
+            <div class="fe-table-wrap"><table class="fe-table">
+                <thead><tr><th>Ferramenta</th><th class="fe-num">Qtd</th><th>Com quem</th><th>Desde</th><th>Lançado por</th><th></th></tr></thead>
+                <tbody id="fe-emp"></tbody>
+            </table></div>
+        </section>
+
+        <section data-painel="historico" class="hidden">
+            <div class="fe-bar"><input type="search" class="eui-input" id="fe-busca-hist" placeholder="Buscar ferramenta ou pessoa…"></div>
+            <div class="fe-table-wrap"><table class="fe-table">
+                <thead><tr><th>Ferramenta</th><th class="fe-num">Qtd</th><th class="fe-num">Voltou</th><th class="fe-num">Consumida</th><th>Com quem</th><th>Retirada</th><th>Encerrado</th><th>Obs.</th></tr></thead>
+                <tbody id="fe-hist"></tbody>
+            </table></div>
+        </section>
+
+        <section data-painel="cadastro" class="hidden">
+            <div class="fe-regras">
+                <div class="fe-regra-linha"><strong>Nome contém</strong><span id="fe-r-termo"></span>
+                    <form class="fe-add" data-tipo="termo"><input class="eui-input" placeholder="Ex. machos, serra copo…" required><button class="eui-btn eui-btn--subtle eui-btn--sm">Adicionar</button></form></div>
+                <div class="fe-regra-linha"><strong>Códigos incluídos</strong><span id="fe-r-incluir"></span>
+                    <form class="fe-add" data-tipo="incluir"><input class="eui-input" placeholder="Código, ex. 28-01-00768" required><button class="eui-btn eui-btn--subtle eui-btn--sm">Incluir</button></form></div>
+                <div class="fe-regra-linha"><strong>Códigos excluídos</strong><span id="fe-r-excluir"></span></div>
+            </div>
+            <div class="fe-bar"><input type="search" class="eui-input" id="fe-busca-cad" placeholder="Buscar ferramenta…"><span class="fe-muted" id="fe-n-cad"></span><span class="fe-muted" id="fe-atualizado" style="margin-left:auto;"></span></div>
+            <div class="fe-table-wrap"><table class="fe-table">
+                <thead><tr><th>Ferramenta</th><th>Família no GRV</th><th class="fe-num">Saldo GRV</th><th class="fe-num">Emprestada</th><th class="fe-num">Na prateleira</th><th></th></tr></thead>
+                <tbody id="fe-cad"></tbody>
+            </table></div>
+        </section>
+    </div>
+</div>
+
+<dialog id="fe-dlg-emp" class="fe-dlg" aria-labelledby="fe-dlg-emp-t"><form id="fe-form-emp" novalidate>
+    <h2 id="fe-dlg-emp-t">Emprestar ferramenta</h2>
+    <div class="fe-campo"><label for="fe-e-ferr">Ferramenta</label><input id="fe-e-ferr" class="eui-input" list="fe-dl-ferr" autocomplete="off" placeholder="Código ou descrição"><span class="fe-muted" id="fe-e-disp"></span></div>
+    <div class="fe-campo"><label for="fe-e-func">Quem está retirando</label><input id="fe-e-func" class="eui-input" list="fe-dl-func" autocomplete="off" placeholder="Nome do funcionário"></div>
+    <div class="fe-campo"><label for="fe-e-qtd">Quantidade</label><input id="fe-e-qtd" class="eui-input" type="number" min="0" step="any" value="1"></div>
+    <div class="fe-campo"><label for="fe-e-obs">Observação</label><input id="fe-e-obs" class="eui-input" maxlength="300"></div>
+    <div class="fe-erro" id="fe-e-erro" role="alert"></div>
+    <div class="fe-acoes"><button type="button" class="eui-btn eui-btn--subtle" data-fechar>Cancelar</button><button type="submit" class="eui-btn eui-btn--primary">Emprestar</button></div>
+    <datalist id="fe-dl-ferr"></datalist><datalist id="fe-dl-func"></datalist>
+</form></dialog>
+
+<dialog id="fe-dlg-dev" class="fe-dlg" aria-labelledby="fe-dlg-dev-t"><form id="fe-form-dev" novalidate>
+    <h2 id="fe-dlg-dev-t">Devolução</h2>
+    <p class="fe-muted" id="fe-d-info" style="margin:0;"></p>
+    <div class="fe-duas">
+        <div class="fe-campo"><label for="fe-d-volt">Voltou</label><input id="fe-d-volt" class="eui-input" type="number" min="0" step="any"></div>
+        <div class="fe-campo"><label for="fe-d-cons">Quebrou / gastou</label><input id="fe-d-cons" class="eui-input" type="number" min="0" step="any" value="0"></div>
+    </div>
+    <span class="fe-muted">O que quebrou ou gastou tem que ser baixado no GRV.</span>
+    <div class="fe-campo"><label for="fe-d-obs">Observação</label><input id="fe-d-obs" class="eui-input" maxlength="300"></div>
+    <div class="fe-erro" id="fe-d-erro" role="alert"></div>
+    <div class="fe-acoes"><button type="button" class="eui-btn eui-btn--subtle" data-fechar>Cancelar</button><button type="submit" class="eui-btn eui-btn--primary">Confirmar</button></div>
+</form></dialog>
+
+<div class="eui-toast" id="fe-toast" role="status"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const num = (v) => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+    const dataBr = (iso) => iso ? new Date(iso).toLocaleDateString("pt-BR") : "";
+    const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    let dados = { emprestadas: [], ferramentas: [], regras: [] };
+    let funcionarios = [];
+    let devolvendo = null;
+
+    function toast(msg, tipo = "success") {
+        const t = $("fe-toast");
+        t.className = `eui-toast eui-toast--${tipo} is-show`;
+        t.textContent = msg;
+        clearTimeout(t._h);
+        t._h = setTimeout(() => t.classList.remove("is-show"), 3200);
+    }
+
+    async function api(url, opts = {}) {
+        const r = await fetch(url, { headers: { "Content-Type": "application/json", Accept: "application/json" }, ...opts });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Não foi possível concluir.");
+        return d;
+    }
+
+    const vazio = (cols, txt) => `<tr><td colspan="${cols}"><div class="eui-empty"><strong>${txt}</strong></div></td></tr>`;
+
+    function kebab(itens) {
+        return `<div class="eui-kebab"><button type="button" class="eui-btn eui-btn--ghost eui-btn--icon eui-btn--sm" data-kebab aria-label="Ações"><i class="fas fa-ellipsis-vertical"></i></button>
+            <div class="eui-kebab__menu">${itens}</div></div>`;
+    }
+
+    function renderEmp() {
+        const termo = norm($("fe-busca-emp").value);
+        const linhas = dados.emprestadas.filter((e) => !termo || norm(`${e.codigo} ${e.descricao} ${e.funcionario} ${e.setor}`).includes(termo));
+        $("fe-n-emp").textContent = dados.emprestadas.length;
+        $("fe-emp").innerHTML = linhas.length ? linhas.map((e) => `<tr>
+            <td><span class="fe-cod">${esc(e.codigo)}</span><span class="fe-sub">${esc(e.descricao)}</span></td>
+            <td class="fe-num">${num(e.pendente)} ${esc(e.unidade)}${e.pendente !== e.quantidade ? `<span class="fe-sub">de ${num(e.quantidade)}</span>` : ""}</td>
+            <td>${esc(e.funcionario)}<span class="fe-sub">${esc(e.setor)}</span></td>
+            <td>${dataBr(e.retirado_em)} <span class="eui-badge ${e.dias >= 7 ? "eui-badge--warning" : "eui-badge--neutral"}">${e.dias === 0 ? "hoje" : e.dias + (e.dias === 1 ? " dia" : " dias")}</span>${e.observacao ? `<span class="fe-sub">${esc(e.observacao)}</span>` : ""}</td>
+            <td>${esc(e.retirado_por)}</td>
+            <td class="fe-num">${kebab(`<button type="button" data-devolver="${e.id}"><i class="fas fa-rotate-left"></i> Devolução</button>`)}</td>
+        </tr>`).join("") : vazio(6, termo ? "Nada encontrado." : "Nenhuma ferramenta emprestada.");
+    }
+
+    function chips(tipo) {
+        const rs = dados.regras.filter((r) => r.tipo === tipo);
+        $(`fe-r-${tipo}`).innerHTML = rs.length ? rs.map((r) => `<span class="fe-chip">${esc(r.valor)}<button type="button" data-remover-regra="${r.id}" aria-label="Remover ${esc(r.valor)}"><i class="fas fa-xmark"></i></button></span>`).join(" ") : `<span class="fe-muted">nenhum</span>`;
+    }
+
+    function renderCad() {
+        ["termo", "incluir", "excluir"].forEach(chips);
+        const termo = norm($("fe-busca-cad").value);
+        const linhas = dados.ferramentas.filter((f) => !termo || norm(`${f.codigo} ${f.descricao} ${f.familia}`).includes(termo));
+        $("fe-n-cad").textContent = `${dados.ferramentas.length} ferramentas`;
+        $("fe-cad").innerHTML = linhas.length ? linhas.map((f) => `<tr>
+            <td><span class="fe-cod">${esc(f.codigo)}</span><span class="fe-sub">${esc(f.descricao)}</span></td>
+            <td>${esc(f.familia)}</td>
+            <td class="fe-num">${num(f.saldo)} ${esc(f.unidade)}</td>
+            <td class="fe-num">${f.emprestada ? num(f.emprestada) : "—"}</td>
+            <td class="fe-num">${num(f.disponivel)}</td>
+            <td class="fe-num">${kebab(`<button type="button" class="is-danger" data-excluir="${esc(f.codigo)}"><i class="fas fa-ban"></i> Não é ferramenta</button>`)}</td>
+        </tr>`).join("") : vazio(6, dados.regras.length ? "Nada encontrado." : "Adicione acima as palavras que identificam ferramenta.");
+        $("fe-dl-ferr").innerHTML = dados.ferramentas.map((f) => `<option value="${esc(f.codigo)} — ${esc(f.descricao)}">`).join("");
+    }
+
+    async function carregar() {
+        try {
+            dados = await api("/api/intralog/ferramentas");
+        } catch (err) {
+            toast(err.message, "error");
+            return;
+        }
+        $("fe-atualizado").textContent = dados.atualizado_em ? `GRV de ${new Date(dados.atualizado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : "";
+        $("fe-aviso").textContent = dados.erro || "";
+        $("fe-aviso").classList.toggle("hidden", !dados.erro);
+        renderEmp();
+        renderCad();
+    }
+
+    async function carregarHist() {
+        try {
+            const d = await api("/api/intralog/ferramentas/historico?busca=" + encodeURIComponent($("fe-busca-hist").value));
+            $("fe-hist").innerHTML = d.linhas.length ? d.linhas.map((e) => `<tr>
+                <td><span class="fe-cod">${esc(e.codigo)}</span><span class="fe-sub">${esc(e.descricao)}</span></td>
+                <td class="fe-num">${num(e.quantidade)} ${esc(e.unidade)}</td>
+                <td class="fe-num">${num(e.devolvida)}</td>
+                <td class="fe-num">${e.consumida ? `<span class="eui-badge eui-badge--danger">${num(e.consumida)}</span>` : "—"}</td>
+                <td>${esc(e.funcionario)}<span class="fe-sub">${esc(e.setor)}</span></td>
+                <td>${dataBr(e.retirado_em)}<span class="fe-sub">${esc(e.retirado_por)}</span></td>
+                <td>${dataBr(e.encerrado_em)}<span class="fe-sub">${esc(e.devolucao_por)}</span></td>
+                <td class="fe-muted">${esc(e.devolucao_obs)}</td>
+            </tr>`).join("") : vazio(8, "Nenhum empréstimo encerrado.");
+        } catch (err) { toast(err.message, "error"); }
+    }
+
+    async function carregarFuncionarios() {
+        if (funcionarios.length) return;
+        const d = await api("/api/intralog/ferramentas/funcionarios").catch(() => ({ funcionarios: [], erro: "Lista de funcionários indisponível." }));
+        funcionarios = d.funcionarios;
+        if (d.erro) $("fe-e-erro").textContent = d.erro;
+        $("fe-dl-func").innerHTML = funcionarios.map((f) => `<option value="${esc(f.nome)}">${esc(f.setor)}</option>`).join("");
+    }
+
+    // Abas
+    document.querySelectorAll(".fe-tab").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll(".fe-tab").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("[data-painel]").forEach((p) => p.classList.toggle("hidden", p.dataset.painel !== b.dataset.tab));
+        if (b.dataset.tab === "historico") carregarHist();
+    }));
+
+    $("fe-busca-emp").addEventListener("input", renderEmp);
+    $("fe-busca-cad").addEventListener("input", renderCad);
+    let histTimer;
+    $("fe-busca-hist").addEventListener("input", () => { clearTimeout(histTimer); histTimer = setTimeout(carregarHist, 300); });
+
+    // Kebab + ações das linhas
+    document.addEventListener("click", async (ev) => {
+        const k = ev.target.closest("[data-kebab]");
+        document.querySelectorAll(".eui-kebab.is-open").forEach((m) => { if (!k || m !== k.parentElement) m.classList.remove("is-open"); });
+        if (k) { k.parentElement.classList.toggle("is-open"); return; }
+
+        const dev = ev.target.closest("[data-devolver]");
+        if (dev) {
+            devolvendo = dados.emprestadas.find((e) => String(e.id) === dev.dataset.devolver);
+            if (!devolvendo) return;
+            $("fe-d-info").textContent = `${devolvendo.codigo} · ${devolvendo.descricao} — com ${devolvendo.funcionario}: ${num(devolvendo.pendente)} ${devolvendo.unidade}`;
+            $("fe-d-volt").value = devolvendo.pendente;
+            $("fe-d-cons").value = 0;
+            $("fe-d-obs").value = "";
+            $("fe-d-erro").textContent = "";
+            $("fe-dlg-dev").showModal();
+            $("fe-d-volt").focus();
+            return;
+        }
+        const exc = ev.target.closest("[data-excluir]");
+        if (exc) { regra("excluir", exc.dataset.excluir); return; }
+        const rem = ev.target.closest("[data-remover-regra]");
+        if (rem) {
+            try { await api(`/api/intralog/ferramentas/regras/${rem.dataset.removerRegra}`, { method: "DELETE" }); await carregar(); }
+            catch (err) { toast(err.message, "error"); }
+        }
+    });
+
+    async function regra(tipo, valor) {
+        try {
+            await api("/api/intralog/ferramentas/regras", { method: "POST", body: JSON.stringify({ tipo, valor }) });
+            await carregar();
+            return true;
+        } catch (err) { toast(err.message, "error"); return false; }
+    }
+
+    document.querySelectorAll(".fe-add").forEach((f) => f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const input = f.querySelector("input");
+        if (input.value.trim() && await regra(f.dataset.tipo, input.value.trim())) input.value = "";
+    }));
+
+    document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+    // Emprestar
+    function ferramentaEscolhida() {
+        const v = $("fe-e-ferr").value.trim();
+        const cod = v.split(" — ")[0].trim().toUpperCase();
+        return dados.ferramentas.find((f) => f.codigo === cod);
+    }
+    $("fe-e-ferr").addEventListener("input", () => {
+        const f = ferramentaEscolhida();
+        $("fe-e-disp").textContent = f ? `Na prateleira: ${num(f.disponivel)} ${f.unidade}` : "";
+    });
+
+    $("fe-novo").addEventListener("click", () => {
+        $("fe-form-emp").reset();
+        $("fe-e-disp").textContent = "";
+        $("fe-e-erro").textContent = "";
+        if (!funcionarios.length) carregarFuncionarios();
+        $("fe-dlg-emp").showModal();
+        $("fe-e-ferr").focus();
+    });
+
+    $("fe-form-emp").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const f = ferramentaEscolhida();
+        const nome = $("fe-e-func").value.trim();
+        const func = funcionarios.find((x) => norm(x.nome) === norm(nome));
+        if (!f) { $("fe-e-erro").textContent = "Escolha uma ferramenta da lista."; return; }
+        if (!func) { $("fe-e-erro").textContent = "Escolha o funcionário da lista."; return; }
+        const btn = ev.submitter; btn.disabled = true;
+        try {
+            await api("/api/intralog/ferramentas/emprestar", { method: "POST", body: JSON.stringify({
+                codigo: f.codigo, descricao: f.descricao, unidade: f.unidade, quantidade: $("fe-e-qtd").value,
+                funcionario_codigo: func.codigo, funcionario_nome: func.nome, funcionario_setor: func.setor,
+                observacao: $("fe-e-obs").value,
+            }) });
+            $("fe-dlg-emp").close();
+            toast("Empréstimo registrado.");
+            await carregar();
+        } catch (err) { $("fe-e-erro").textContent = err.message; }
+        finally { btn.disabled = false; }
+    });
+
+    $("fe-form-dev").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        if (!devolvendo) return;
+        const btn = ev.submitter; btn.disabled = true;
+        try {
+            const d = await api(`/api/intralog/ferramentas/${devolvendo.id}/devolver`, { method: "POST", body: JSON.stringify({
+                devolvida: $("fe-d-volt").value, consumida: $("fe-d-cons").value, observacao: $("fe-d-obs").value,
+            }) });
+            $("fe-dlg-dev").close();
+            toast(d.encerrado ? "Devolução registrada." : "Devolução parcial registrada.");
+            await carregar();
+        } catch (err) { $("fe-d-erro").textContent = err.message; }
+        finally { btn.disabled = false; }
+    });
+
+    carregar();
+    carregarFuncionarios();
+})();
+</script>
+{% endblock %}

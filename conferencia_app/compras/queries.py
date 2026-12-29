@@ -2618,3 +2618,28 @@ WHERE os.cod_empresa = %(cod_empresa)s
 ORDER BY os.codigo DESC
 LIMIT 10;
 """
+
+# -------------------------------------------------------------------
+# Intralog > Ferramentas (ferramenta_service). Todos os itens da familia
+# INSUMOS DA PRODUCAO com o saldo do deposito 1; o Sync guarda uma copia
+# por dia e filtra pelo nome (BROCA, FRESA...). LIKE sem o "CAO" final: o
+# nome da familia pode ter ou nao o "N - xx" na frente e o acento varia.
+# A ferramenta emprestada continua com saldo no GRV.
+# -------------------------------------------------------------------
+
+SQL_FERRAMENTAS_ITENS = """
+SELECT UPPER(TRIM(p.codigo_interno)) AS codigo,
+       COALESCE(p.nome, '') AS descricao,
+       COALESCE(NULLIF(TRIM(p.unidade), ''), 'UN') AS unidade,
+       COALESCE(TRIM(f.nome), '') AS familia,
+       COALESCE(pd.qtde_disponivel, 0)::double precision AS saldo
+FROM public.tproduto p
+LEFT JOIN public.tfamilia f ON f.cod_empresa = p.cod_empresa AND f.codigo = p.cod_familia
+LEFT JOIN public.tproduto_deposito pd
+  ON pd.cod_empresa = p.cod_empresa AND pd.cod_produto = p.codigo AND pd.cod_deposito = 1
+WHERE p.cod_empresa = %(cod_empresa)s
+  AND COALESCE(TRIM(p.codigo_interno), '') <> ''
+  AND UPPER(COALESCE(f.nome, '')) LIKE '%%INSUMOS DA PRODU%%'
+ORDER BY p.nome
+LIMIT 5000;
+"""

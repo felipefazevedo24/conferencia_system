@@ -2957,6 +2957,79 @@ class IntralogPickingSeparacao(db.Model):
     atualizado_em = db.Column(db.DateTime, default=agora_br, onupdate=agora_br)
 
 
+class FerramentaRegra(db.Model):
+    """O que conta como ferramenta no Intralog > Ferramentas.
+
+    tipo 'termo': palavra no nome do item (BROCA, FRESA...). Pelo nome e nao
+    pela familia: as familias do GRV nao sao confiaveis (usuario, 29/12/2026).
+    tipo 'incluir' / 'excluir': codigo avulso que entra ou sai da lista,
+    alem do que os termos trazem."""
+
+    __tablename__ = "ferramenta_regra"
+    __table_args__ = (db.UniqueConstraint("tipo", "valor", name="uq_ferramenta_regra"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(10), nullable=False)
+    valor = db.Column(db.String(120), nullable=False)
+    criado_por = db.Column(db.String(100))
+    criado_em = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+
+class FerramentaItem(db.Model):
+    """Copia dos itens da familia INSUMOS DA PRODUCAO do GRV, com o saldo
+    do deposito 1. Atualiza 1x por dia (no primeiro acesso do dia): a tela
+    abre na hora, sem esperar o GRV. Termo/incluir/excluir se aplicam em
+    cima desta copia, entao mudar regra nao precisa ir ao GRV."""
+
+    __tablename__ = "ferramenta_item"
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(40), nullable=False, unique=True)
+    descricao = db.Column(db.String(200))
+    unidade = db.Column(db.String(10))
+    familia = db.Column(db.String(120))
+    saldo = db.Column(db.Float, nullable=False, default=0)
+    atualizado_em = db.Column(db.DateTime, nullable=False, default=agora_br)
+
+
+class FerramentaEmprestimo(db.Model):
+    """Ferramenta que saiu do almoxarifado e tem que voltar.
+
+    So' no Sync: no GRV a ferramenta continua com saldo enquanto esta'
+    emprestada. Baixa no GRV = consumida de verdade (quebrou/gastou).
+
+    Controle por codigo e quantidade (nao ha numero de serie). Encerra
+    quando devolvida + consumida = quantidade; aberto se calcula, nao se
+    grava. O almoxarife lanca e escolhe o funcionario na lista do GRV."""
+
+    __tablename__ = "ferramenta_emprestimo"
+
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(40), nullable=False, index=True)
+    descricao = db.Column(db.String(200))
+    unidade = db.Column(db.String(10))
+    quantidade = db.Column(db.Float, nullable=False)
+
+    funcionario_codigo = db.Column(db.String(40), index=True)
+    funcionario_nome = db.Column(db.String(150), nullable=False)
+    funcionario_setor = db.Column(db.String(100))
+
+    retirado_em = db.Column(db.DateTime, default=agora_br, nullable=False, index=True)
+    retirado_por = db.Column(db.String(100), nullable=False)
+    observacao = db.Column(db.Text)
+
+    quantidade_devolvida = db.Column(db.Float, nullable=False, default=0)
+    # Quebrou/gastou: nao volta e tem que ser baixada no GRV.
+    quantidade_consumida = db.Column(db.Float, nullable=False, default=0)
+    encerrado_em = db.Column(db.DateTime, index=True)
+    devolucao_por = db.Column(db.String(100))
+    devolucao_obs = db.Column(db.Text)
+
+    @property
+    def pendente(self) -> float:
+        return round((self.quantidade or 0) - (self.quantidade_devolvida or 0) - (self.quantidade_consumida or 0), 4)
+
+
 class ConsertoEstoque(db.Model):
     __tablename__ = 'conserto_estoque'
     id = db.Column(db.Integer, primary_key=True)
