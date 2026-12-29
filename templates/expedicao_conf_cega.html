@@ -1122,6 +1122,7 @@
             else if (act === "corrigir-nf") corrigirNf(cod);
             else if (act === "alterar-volumes") alterarVolumes(cod);
             else if (act === "informar-nf") informarNf(cod);
+            else if (act === "nf-entrega") informarNfEntrega(cod);
             else if (act === "fotos") abrirModalFotosPreexpedicao(cfg.apiBase, cod, ordemPorCod(cod));
             else if (act === "ver-registro") verRegistroExpedicao(ordemPorCod(cod));
             else if (act === "imprimir-etiqueta-red-molds") imprimirEtiquetaRedMolds(cod);
@@ -1183,6 +1184,9 @@
                 }
             } else {
                 add("Conferência", "ver", "fa-eye", "Detalhes");
+            }
+            if (cfg.podeNfEntrega && (s === "faturado" || s === "faturado_sem_conf") && (o.triangulacao || o.numero_nf_entrega)) {
+                add("Ajustes", "nf-entrega", "fa-truck", o.numero_nf_entrega ? "Trocar NF de entrega" : "Informar NF de entrega");
             }
             // Numero de serie (Faturamento): precisa da conferencia (OS + data).
             if (ehFat && !semConferencia) add("Etiquetas", "imprimir-etiqueta-serie", "fa-barcode", "Nº de série");
@@ -1631,7 +1635,13 @@
             tb.innerHTML = ordens.map((o) => {
                 const cod = codDe(o);
                 const acao = `<button class="ce-actions-btn" data-kebab="${escapeHtml(cod)}" title="Ações"><i class="fas fa-ellipsis-vertical"></i></button>`;
-                const nf = o.numero_nf ? escapeHtml(o.numero_nf) : "—";
+                let nf = o.numero_nf ? escapeHtml(o.numero_nf) : "—";
+                // Triangulação: a ordem é da venda; o material viaja com a NF de entrega.
+                if (o.numero_nf_entrega) {
+                    nf += `<div style="margin-top:2px; font-size:11px; color:var(--eui-text-muted, #8a94a6);" title="${escapeHtml(o.cliente_entrega || "")}"><i class="fas fa-truck"></i> Entrega ${escapeHtml(o.numero_nf_entrega)}</div>`;
+                } else if (o.triangulacao) {
+                    nf += `<div class="ce-diverg" title="Venda em triangulação: falta a NF de remessa para quem recebe."><i class="fas fa-triangle-exclamation"></i> Falta NF de entrega</div>`;
+                }
                 const div = o.divergente ? `<div class="ce-diverg"><i class="fas fa-triangle-exclamation"></i> Divergente</div>` : "";
                 const divNf = o.divergente_nf
                     ? `<div class="ce-diverg" title="O que foi conferido não bate com os itens da nota fiscal. Abra a ordem para ver."><i class="fas fa-triangle-exclamation"></i> Conferido ≠ faturado</div>`
@@ -2435,6 +2445,29 @@
             }
         }
 
+        async function informarNfEntrega(cod) {
+            const o = ordemPorCod(cod);
+            if (!cod || !o) return;
+            const numero = await pedirMotivo({
+                title: "NF de entrega",
+                sub: `Triangulação: a NF ${escapeHtml(o.numero_nf || "")} é a venda para quem paga. Informe a NF de remessa para quem recebe — é ela que vai no romaneio e na etiqueta.`,
+                okLabel: "Salvar",
+                label: "Número da NF de entrega",
+                placeholder: "Ex.: 12581",
+                errLabel: "Informe o número da NF de entrega.",
+            });
+            if (numero === null) return; // cancelou
+            try {
+                await api(cfg.apiBase + "/ordens/" + encodeURIComponent(cod) + "/nf-entrega", {
+                    method: "POST", body: JSON.stringify({ numero_nf: numero }),
+                });
+                toast("NF de entrega " + numero.trim() + " salva.", "success");
+                carregarDashboard();
+            } catch (e) {
+                toast(e.message, "error");
+            }
+        }
+
         async function excluirOrdem(cod) {
             if (!CE_IS_ADMIN || !cod) return;
             const motivo = await pedirMotivo({
@@ -2762,6 +2795,7 @@
         podeAlterarVolumes: true,
         podeInformarNf: true,
         podeExpedirSemConf: true,
+        podeNfEntrega: true,
         colunas: (o) => [o.nf_manual ? `NF ${o.numero_nf}` : "#" + o.cod_ordem_fat, o.cliente, o.orcamento],
         previsao: (o) => o.dt_previsao_entrega,
         onCount: (n) => { $("fat-tab-count").textContent = n; },

@@ -833,12 +833,22 @@ def _ensure_expedicao_ordem_fat_columns() -> None:
             conn.execute(db.text("ALTER TABLE expedicao_ordem_fat ADD COLUMN excluido_by VARCHAR(100)"))
         if "excluido_motivo" not in cols:
             conn.execute(db.text("ALTER TABLE expedicao_ordem_fat ADD COLUMN excluido_motivo VARCHAR(300)"))
+        if "nf_venda_cfop" not in cols:
+            conn.execute(db.text("ALTER TABLE expedicao_ordem_fat ADD COLUMN nf_venda_cfop VARCHAR(10)"))
+        if "numero_nf_entrega" not in cols:
+            conn.execute(db.text("ALTER TABLE expedicao_ordem_fat ADD COLUMN numero_nf_entrega VARCHAR(80)"))
+        if "cliente_entrega" not in cols:
+            conn.execute(db.text("ALTER TABLE expedicao_ordem_fat ADD COLUMN cliente_entrega VARCHAR(160)"))
         conn.commit()
 
         _backfill_codigo_interno(conn, "expedicao_ordem_fat", "OF-")
         _create_index_if_missing(
             conn, "expedicao_ordem_fat", "ix_expedicao_ordem_fat_codigo_interno",
             "CREATE UNIQUE INDEX ix_expedicao_ordem_fat_codigo_interno ON expedicao_ordem_fat (codigo_interno)",
+        )
+        _create_index_if_missing(
+            conn, "expedicao_ordem_fat", "ix_expedicao_ordem_fat_numero_nf_entrega",
+            "CREATE INDEX ix_expedicao_ordem_fat_numero_nf_entrega ON expedicao_ordem_fat (numero_nf_entrega)",
         )
     finally:
         conn.close()

@@ -47,6 +47,17 @@ def executar_ciclo(app: Flask) -> dict[str, Any]:
             app.logger.warning("Scheduler Expedicao FAT: falha: %s", exc)
             resumo["fat_erro"] = str(exc)
 
+        # Triangulacao: liga a NF de entrega (remessa) a venda das ordens
+        # recem-faturadas. Falha aqui so adia a ligacao pro proximo ciclo.
+        try:
+            from . import expedicao_triangulacao_service as triangulacao_svc
+            resumo["fat_triangulacoes"] = triangulacao_svc.verificar_pendentes()
+        except Exception as exc:  # noqa: BLE001
+            from ..extensions import db
+
+            db.session.rollback()
+            app.logger.warning("Scheduler Expedicao FAT: triangulacao falhou: %s", exc)
+
         # Conferido x faturado das ordens que acabaram de ganhar NF (e do
         # passivo, aos poucos). Falha aqui nao marca a sincronizacao como erro.
         try:

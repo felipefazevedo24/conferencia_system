@@ -36,6 +36,7 @@ from ..services import expedicao_grv_trilha_service as grv_trilha_svc
 from ..services import expedicao_log_service as log_svc
 from ..services import expedicao_pendentes_pdf as pendentes_pdf
 from ..services import expedicao_relatorio_service as relatorio_svc
+from ..services import expedicao_triangulacao_service as triangulacao_svc
 from ..services.expedicao_photo_storage import using_drive, upload_to_drive
 from ..tempo import agora_br
 from .bia_trilha_routes import exige_trilha
@@ -100,6 +101,9 @@ def _ordem_resumo(ordem: ExpedicaoOrdemFat, total_itens: int | None = None) -> d
         "divergente": bool(ordem.divergente),
         "editavel": _ordem_editavel(ordem),
         "numero_nf": ordem.numero_nf,
+        "triangulacao": ordem.triangulacao,
+        "numero_nf_entrega": ordem.numero_nf_entrega,
+        "cliente_entrega": ordem.cliente_entrega,
         "conferente": ordem.conferente,
         "conferido_pos_faturamento": bool(ordem.conferido_pos_faturamento),
         "total_itens": total_itens,
@@ -216,6 +220,23 @@ def sincronizar_conf_cega():
         current_app.logger.error("Falha ao sincronizar conferencia de expedicao: %s", exc)
         return jsonify({"error": f"Nao foi possivel consultar a API: {exc}"}), 502
     return jsonify({"sucesso": True, **resumo})
+
+
+@expedicao_fat_bp.route("/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/nf-entrega", methods=["POST"])
+@permission_required(PERMISSION)
+def definir_nf_entrega_conf_cega(cod_ordem_fat):
+    """NF de entrega da triangulacao informada a mao (quando a ligacao
+    automatica nao achou a remessa). Vazio desfaz."""
+    ordem = ExpedicaoOrdemFat.query.filter_by(cod_ordem_fat=cod_ordem_fat, excluido=False).first()
+    if not ordem:
+        return jsonify({"error": "Ordem de faturamento nao encontrada."}), 404
+    payload = request.get_json(silent=True) or {}
+    try:
+        triangulacao_svc.definir_nf_entrega(ordem, payload.get("numero_nf"), session.get("username") or "desconhecido")
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"sucesso": True, "ordem": _ordem_resumo(ordem)})
 
 
 @expedicao_fat_bp.route("/api/expedicao/conf-cega/nf-manual", methods=["POST"])
@@ -567,6 +588,8 @@ def _dados_etiqueta(cod_ordem_fat):
         return None, (jsonify({"error": "Ordem de faturamento nao encontrada."}), 404)
     if not ordem.numero_nf:
         return None, (jsonify({"error": "Essa ordem ainda nao tem NF - etiqueta disponivel so apos o faturamento."}), 400)
+    if ordem.triangulacao and not ordem.numero_nf_entrega:
+        return None, (jsonify({"error": "Triangulação: informe a NF de entrega antes de imprimir a etiqueta."}), 400)
 
     os_texto = "/".join(
         dict.fromkeys(str(it.n_os).strip() for it in ordem.itens if str(it.n_os or "").strip())
@@ -579,16 +602,17 @@ def _dados_etiqueta(cod_ordem_fat):
 
     # Endereco do destinatario da propria NF; sem ela (bridge fora, NF sem
     # XML), cai na busca do cliente pelo nome no ERP, como antes.
-    dados_nf = etiqueta_svc.dados_da_nf(ordem.numero_nf)
+    dados_nf = etiqueta_svc.dados_da_nf(ordem.nf_fisica)
+    cliente = (ordem.cliente_entrega if ordem.numero_nf_entrega else "") or ordem.cliente or ""
     endereco_linhas = dados_nf.get("endereco_linhas") or etiqueta_svc.montar_endereco_formatado(
-        etiqueta_svc.buscar_endereco_cliente(ordem.cliente)
+        etiqueta_svc.buscar_endereco_cliente(cliente)
     )
 
     return {
-        "numero_nf": ordem.numero_nf,
+        "numero_nf": ordem.nf_fisica,
         "orcamento": ordem.orcamento or dados_nf.get("orcamento") or "",
         "os_texto": os_texto or dados_nf.get("os") or "",
-        "cliente": ordem.cliente or "",
+        "cliente": cliente,
         "endereco_linhas": endereco_linhas,
         "qtde_volumes": qtde_volumes,
     }, None
@@ -666,18 +690,18 @@ def _obter_ou_criar_registro_rascunho(ordem, usuario):
     registro = None
     if ordem.expedicao_registro_id:
         registro = ExpedicaoConferenciaSimples.query.get(ordem.expedicao_registro_id)
-    if registro is None and ordem.numero_nf:
+    if registro is None and ordem.nf_fisica:
         registro = (
             ExpedicaoConferenciaSimples.query
-            .filter_by(numero_nf=ordem.numero_nf, origem="Romaneio")
+            .filter_by(numero_nf=ordem.nf_fisica, origem="Romaneio")
             .filter(ExpedicaoConferenciaSimples.status.in_(
                 ["Pendente de expedição", "Pendente de expedicao"]))
             .order_by(ExpedicaoConferenciaSimples.id.desc())
             .first()
         )
-    if registro is not None and not str(registro.numero_nf or "").strip() and ordem.numero_nf:
+    if registro is not None and not str(registro.numero_nf or "").strip() and ordem.nf_fisica:
         # Rascunho criado antes da nota sair: assume a NF assim que ela existe.
-        registro.numero_nf = ordem.numero_nf
+        registro.numero_nf = ordem.nf_fisica
     if registro is None:
         registro = ExpedicaoConferenciaSimples(
             orcamento=ordem.orcamento or "",
@@ -731,10 +755,10 @@ def listar_fotos_preexpedicao(cod_ordem_fat):
     registro = None
     if ordem.expedicao_registro_id:
         registro = ExpedicaoConferenciaSimples.query.get(ordem.expedicao_registro_id)
-    elif ordem.numero_nf:
+    elif ordem.nf_fisica:
         registro = (
             ExpedicaoConferenciaSimples.query
-            .filter_by(numero_nf=ordem.numero_nf, origem="Romaneio")
+            .filter_by(numero_nf=ordem.nf_fisica, origem="Romaneio")
             .order_by(ExpedicaoConferenciaSimples.id.desc())
             .first()
         )

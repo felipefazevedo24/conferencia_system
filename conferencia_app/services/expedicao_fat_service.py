@@ -10,6 +10,7 @@ from datetime import datetime
 
 import requests
 from flask import current_app
+from sqlalchemy import or_
 
 from ..extensions import db
 from ..models import ExpedicaoOrdemFat, ExpedicaoOrdemFatItem
@@ -306,11 +307,7 @@ def marcar_expedido_por_nf(numero_nf, registro_id=None, usuario=None) -> int:
     if not nfs:
         return 0
 
-    ordens = (
-        ExpedicaoOrdemFat.query
-        .filter(ExpedicaoOrdemFat.numero_nf.in_(nfs))
-        .all()
-    )
+    ordens = _ordens_das_nfs(nfs)
     afetadas = 0
     agora = agora_br()
     for ordem in ordens:
@@ -340,6 +337,25 @@ def marcar_expedido_por_nf(numero_nf, registro_id=None, usuario=None) -> int:
     return afetadas
 
 
+def _ordens_das_nfs(nfs: list) -> list:
+    """Ordens cuja NF de venda ou de entrega (triangulacao) esta na lista."""
+    return ExpedicaoOrdemFat.query.filter(or_(
+        ExpedicaoOrdemFat.numero_nf.in_(nfs),
+        ExpedicaoOrdemFat.numero_nf_entrega.in_(nfs),
+    )).all()
+
+
+def ordem_por_nf(numero_nf):
+    """Ordem da NF, seja ela a de venda ou a de entrega da triangulacao."""
+    numero = str(numero_nf or "").strip()
+    if not numero:
+        return None
+    return ExpedicaoOrdemFat.query.filter(or_(
+        ExpedicaoOrdemFat.numero_nf == numero,
+        ExpedicaoOrdemFat.numero_nf_entrega == numero,
+    )).first()
+
+
 def _nfs_da_string(numero_nf) -> list:
     if not numero_nf:
         return []
@@ -355,7 +371,7 @@ def marcar_em_romaneio_por_nf(numero_nf, *, commit=True) -> int:
     if not nfs:
         return 0
 
-    ordens = ExpedicaoOrdemFat.query.filter(ExpedicaoOrdemFat.numero_nf.in_(nfs)).all()
+    ordens = _ordens_das_nfs(nfs)
     afetadas = 0
     agora = agora_br()
     for ordem in ordens:
@@ -385,7 +401,7 @@ def reverter_romaneio_por_nf(numero_nf) -> int:
     if not nfs:
         return 0
 
-    ordens = ExpedicaoOrdemFat.query.filter(ExpedicaoOrdemFat.numero_nf.in_(nfs)).all()
+    ordens = _ordens_das_nfs(nfs)
     afetadas = 0
     agora = agora_br()
     for ordem in ordens:
@@ -414,7 +430,7 @@ def reverter_expedicao_por_nf(numero_nf) -> int:
     if not nfs:
         return 0
 
-    ordens = ExpedicaoOrdemFat.query.filter(ExpedicaoOrdemFat.numero_nf.in_(nfs)).all()
+    ordens = _ordens_das_nfs(nfs)
     afetadas = 0
     agora = agora_br()
     for ordem in ordens:
@@ -478,6 +494,9 @@ def registrar_nf_manual(numero_nf, usuario: str) -> ExpedicaoOrdemFat:
         raise ValueError("Digite o número da NF.")
 
     existente = ExpedicaoOrdemFat.query.filter_by(numero_nf=numero_nf, excluido=False).first()
+    entrega = ExpedicaoOrdemFat.query.filter_by(numero_nf_entrega=numero_nf, excluido=False).first()
+    if entrega and not existente:
+        raise ValueError(f"A NF {numero_nf} já é a NF de entrega da OF #{entrega.cod_ordem_fat} (triangulação).")
     if existente:
         ref = "incluída manualmente" if eh_nf_manual(existente) else f"OF #{existente.cod_ordem_fat}"
         raise ValueError(f"A NF {numero_nf} já está na Conferência de Expedição ({ref}, {existente.status}).")

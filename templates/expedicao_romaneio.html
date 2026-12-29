@@ -605,7 +605,14 @@
         ]);
         const fat = (fatData.ordens || [])
             .filter((o) => o.numero_nf)
-            .map((o) => ({ numero_nf: o.numero_nf, cliente: o.cliente, orcamento: o.orcamento, origem: "FAT" }));
+            // Triangulação: no romaneio vai a NF de entrega, de quem recebe.
+            .map((o) => ({
+                numero_nf: o.numero_nf_entrega || o.numero_nf,
+                cliente: (o.numero_nf_entrega && o.cliente_entrega) || o.cliente,
+                orcamento: o.orcamento,
+                origem: "FAT",
+                aguardando: !!(o.triangulacao && !o.numero_nf_entrega),
+            }));
         const st = (stData.ordens || [])
             .filter((o) => o.numero_nf)
             .map((o) => ({ numero_nf: o.numero_nf, cliente: o.fornecedor, orcamento: "", origem: "ST" }));
@@ -618,7 +625,7 @@
         const valorAtual = selectEl.value;
         const opcoes = nfsDisponiveis.filter((o) => !jaAdicionadas.has(o.numero_nf));
         selectEl.innerHTML = '<option value="">' + (opcoes.length ? "Selecione uma NF faturada…" : "Nenhuma NF faturada disponível") + "</option>" +
-            opcoes.map((o) => `<option value="${escapeHtml(o.numero_nf)}">NF ${escapeHtml(o.numero_nf)} — ${escapeHtml(o.cliente || "—")}${o.orcamento ? ` (Orç. ${escapeHtml(o.orcamento)})` : ""} [${escapeHtml(o.origem || "FAT")}]</option>`).join("");
+            opcoes.map((o) => `<option value="${escapeHtml(o.numero_nf)}"${o.aguardando ? " disabled" : ""}>NF ${escapeHtml(o.numero_nf)} — ${escapeHtml(o.cliente || "—")}${o.orcamento ? ` (Orç. ${escapeHtml(o.orcamento)})` : ""} [${escapeHtml(o.origem || "FAT")}]${o.aguardando ? " · aguardando NF de entrega" : ""}</option>`).join("");
         if (valorAtual && opcoes.some((o) => o.numero_nf === valorAtual)) {
             selectEl.value = valorAtual;
         }
@@ -634,8 +641,8 @@
         }
         container.innerHTML = opcoes.map((o) => `
             <label class="rom-nf-check-item">
-                <input type="checkbox" value="${escapeHtml(o.numero_nf)}">
-                <span><strong>NF ${escapeHtml(o.numero_nf)}</strong> — ${escapeHtml(o.cliente || "—")}${o.orcamento ? ` (Orç. ${escapeHtml(o.orcamento)})` : ""} <span style="color:#9ca3af;">[${escapeHtml(o.origem || "FAT")}]</span></span>
+                <input type="checkbox" value="${escapeHtml(o.numero_nf)}"${o.aguardando ? " disabled" : ""}>
+                <span><strong>NF ${escapeHtml(o.numero_nf)}</strong> — ${escapeHtml(o.cliente || "—")}${o.orcamento ? ` (Orç. ${escapeHtml(o.orcamento)})` : ""} <span style="color:#9ca3af;">[${escapeHtml(o.origem || "FAT")}]</span>${o.aguardando ? ' <span style="color:#b45309;">· triangulação: aguardando NF de entrega</span>' : ""}</span>
             </label>
         `).join("");
     }

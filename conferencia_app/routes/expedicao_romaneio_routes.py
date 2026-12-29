@@ -366,7 +366,7 @@ def _finalizar_registro_expedicao_para_nf(nf, romaneio, usuario):
         return None
     agora = agora_br()
 
-    ordem = ExpedicaoOrdemFat.query.filter_by(numero_nf=numero_nf).first()
+    ordem = fat_svc.ordem_por_nf(numero_nf)
     if ordem is None:
         ordem = ExpedicaoOrdemST.query.filter_by(numero_nf=numero_nf).first()
     if ordem is None:
@@ -499,7 +499,7 @@ def _registro_conferencia_da_nf(numero_nf: str) -> ExpedicaoConferenciaSimples |
     numero_nf = str(numero_nf or "").strip()
     if not numero_nf:
         return None
-    ordem = ExpedicaoOrdemFat.query.filter_by(numero_nf=numero_nf).first()
+    ordem = fat_svc.ordem_por_nf(numero_nf)
     if ordem is None:
         ordem = ExpedicaoOrdemST.query.filter_by(numero_nf=numero_nf).first()
     if ordem is not None and ordem.expedicao_registro_id:
@@ -532,6 +532,10 @@ def _registros_por_nf(numeros_nf) -> dict:
     ordens: dict = {}
     for ordem in _em_lotes(ExpedicaoOrdemFat, ordem=ExpedicaoOrdemFat.id):
         ordens.setdefault(ordem.numero_nf, ordem)
+    for i in range(0, len(numeros), 500):
+        lote = numeros[i:i + 500]
+        for ordem in ExpedicaoOrdemFat.query.filter(ExpedicaoOrdemFat.numero_nf_entrega.in_(lote)).order_by(ExpedicaoOrdemFat.id):
+            ordens.setdefault(ordem.numero_nf_entrega, ordem)
     for ordem in _em_lotes(ExpedicaoOrdemST, ordem=ExpedicaoOrdemST.id):
         ordens.setdefault(ordem.numero_nf, ordem)
 
@@ -1079,8 +1083,22 @@ def incluir_nf_no_romaneio(romaneio, numero_nf, autor, payload=None, *, commit=T
     # identicos ao que consta na NF, nao digitados de novo aqui. So cai no
     # que veio no payload se a NF nao estiver rastreada em ExpedicaoOrdemFat
     # (ex.: NF fora do fluxo normal de faturamento).
-    ordem_fat = ExpedicaoOrdemFat.query.filter_by(numero_nf=numero_nf).first()
+    ordem_fat = fat_svc.ordem_por_nf(numero_nf)
     ordem_st = None if ordem_fat else ExpedicaoOrdemST.query.filter_by(numero_nf=numero_nf).first()
+
+    # Triangulacao: no romaneio so entra a NF de entrega (a que viaja com o
+    # material). A de venda, para quem paga, fica so na ordem.
+    if ordem_fat and numero_nf != (ordem_fat.numero_nf_entrega or ""):
+        if ordem_fat.numero_nf_entrega:
+            return None, (
+                f"NF {numero_nf} é a venda da triangulação. No romaneio vai a NF de "
+                f"entrega {ordem_fat.numero_nf_entrega}."
+            )
+        if ordem_fat.triangulacao:
+            return None, (
+                f"NF {numero_nf} é venda em triangulação e ainda não tem NF de entrega. "
+                "Informe a NF de entrega na Conferência de Expedição."
+            )
 
     ordem_com_conferencia = ordem_fat or ordem_st
     # Ordem liberada para expedir SEM conferencia cega (Conferencia de
@@ -1142,7 +1160,10 @@ def incluir_nf_no_romaneio(romaneio, numero_nf, autor, payload=None, *, commit=T
     if ordem_fat:
         orcamento = ordem_fat.orcamento or payload.get("orcamento") or romaneio.orcamento
         ordem_compra = ""
-        cliente = ordem_fat.cliente or payload.get("cliente") or romaneio.cliente
+        cliente = (
+            (ordem_fat.cliente_entrega if ordem_fat.numero_nf_entrega else "")
+            or ordem_fat.cliente or payload.get("cliente") or romaneio.cliente
+        )
         peso_bruto = _parse_float(ordem_fat.peso_bruto, _parse_float(payload.get("peso_bruto")))
         qtde_volumes = _parse_int(ordem_fat.qtde_volumes, _parse_int(payload.get("qtde_volumes")))
         especie_volumes = ordem_fat.especie_volumes or payload.get("especie_volumes") or ""

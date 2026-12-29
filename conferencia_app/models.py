@@ -769,6 +769,15 @@ class ExpedicaoOrdemFat(db.Model):
     numero_nf = db.Column(db.String(80), index=True)
     faturado_at = db.Column(db.DateTime)
 
+    # Triangulacao (venda a ordem): a NF da ordem (numero_nf) e a venda para
+    # quem paga (CFOP 5118/6118), mas o material viaja com a remessa para
+    # quem recebe (5923/6923). nf_venda_cfop e lido uma vez do XML da venda
+    # (None = ainda nao lido); a NF de entrega e ligada sozinha pela
+    # expedicao_triangulacao_service ou informada na Conferencia de Expedicao.
+    nf_venda_cfop = db.Column(db.String(10))
+    numero_nf_entrega = db.Column(db.String(80), index=True)
+    cliente_entrega = db.Column(db.String(160))
+
     # Expedicao (finalizacao no Registro de expedicao)
     expedido_at = db.Column(db.DateTime)
     expedido_by = db.Column(db.String(100))
@@ -784,6 +793,15 @@ class ExpedicaoOrdemFat(db.Model):
 
     created_at = db.Column(db.DateTime, default=agora_br, nullable=False)
     updated_at = db.Column(db.DateTime, default=agora_br, nullable=False)
+
+    @property
+    def triangulacao(self) -> bool:
+        return (self.nf_venda_cfop or "") in ("5118", "6118")
+
+    @property
+    def nf_fisica(self) -> str:
+        """NF que viaja com o material: a de entrega na triangulacao."""
+        return (self.numero_nf_entrega or self.numero_nf or "").strip()
 
     itens = db.relationship(
         "ExpedicaoOrdemFatItem",
