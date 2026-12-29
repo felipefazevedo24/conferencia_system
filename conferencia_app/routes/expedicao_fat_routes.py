@@ -853,7 +853,7 @@ def trilha_grv_ordem_conf_cega(cod_ordem_fat):
 
 
 @expedicao_fat_bp.route("/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>", methods=["DELETE"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_EXCLUIR_ORDEM")
 def excluir_ordem_conf_cega(cod_ordem_fat):
     """Exclui (soft-delete) uma ordem de faturamento do dashboard/fila.
 
@@ -1290,7 +1290,7 @@ def salvar_parcial_conf_cega(cod_ordem_fat):
     "/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/finalizar-sem-conferencia",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_FINALIZAR_SEM_CONFERENCIA")
 def finalizar_sem_conferencia_fat(cod_ordem_fat):
     """Encerra a ordem SEM conferencia fisica (acao exclusiva de Admin).
 
@@ -1339,7 +1339,7 @@ def finalizar_sem_conferencia_fat(cod_ordem_fat):
     "/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/seguir-sem-contagem",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_SEGUIR_SEM_CONTAGEM")
 def seguir_sem_contagem_fat(cod_ordem_fat):
     """Admin: pula a contagem e envia a ordem direto para 'Aguardando faturamento'.
 
@@ -1528,7 +1528,7 @@ def expedir_sem_conferencia_fat(cod_ordem_fat):
     "/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/estornar-conferencia",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_ESTORNAR_CONFERENCIA")
 def estornar_conferencia_fat(cod_ordem_fat):
     """Estorna a conferencia de uma ordem (acao exclusiva de Admin).
 
@@ -1618,7 +1618,7 @@ def estornar_conferencia_fat(cod_ordem_fat):
 
 
 @expedicao_fat_bp.route("/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/corrigir-nf", methods=["POST"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_NF_MANUAL")
 def corrigir_nf_ordem_fat(cod_ordem_fat):
     """Corrige o numero da NF de uma ordem ja Faturada (ex.: NF cancelada e
     reemitida com numero novo) SEM desfazer a conferencia/pesos ja
@@ -1768,7 +1768,7 @@ def alterar_volumes_ordem_fat(cod_ordem_fat):
 
 
 @expedicao_fat_bp.route("/api/expedicao/conf-cega/ordens/<int:cod_ordem_fat>/informar-nf", methods=["POST"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_NF_MANUAL")
 def informar_nf_ordem_fat(cod_ordem_fat):
     """Informa manualmente o numero da NF de uma ordem ja Conferida, faturando-a
     (acao exclusiva de Admin).

@@ -567,7 +567,7 @@
 </div>
 {% endmacro %}
 
-<div class="container-erp eui-scope" id="ce-root" data-is-admin="{{ 'true' if is_admin else 'false' }}">
+<div class="container-erp eui-scope" id="ce-root" data-pode="{{ {'nfManual': can_access('MANAGE_EXPEDICAO_NF_MANUAL'), 'estornar': can_access('MANAGE_EXPEDICAO_ESTORNAR_CONFERENCIA'), 'finalizarSem': can_access('MANAGE_EXPEDICAO_FINALIZAR_SEM_CONFERENCIA'), 'seguirSem': can_access('MANAGE_EXPEDICAO_SEGUIR_SEM_CONTAGEM'), 'excluir': can_access('MANAGE_EXPEDICAO_EXCLUIR_ORDEM')} | tojson | forceescape }}">
     <div class="module-shell">
         <div id="ce-toast" class="ce-toast"></div>
 
@@ -795,7 +795,8 @@
 <script>
 (function () {
     const $ = (id) => document.getElementById(id);
-    const CE_IS_ADMIN = ($("ce-root")?.dataset.isAdmin === "true");
+    // Ações que eram só do Admin: cada uma tem permissão própria.
+    const CE_PODE = JSON.parse($("ce-root")?.dataset.pode || "{}");
 
     const BADGE = {
         pendente: "eui-badge--warning",
@@ -1165,7 +1166,7 @@
                 add("Conferência", "fotos", "fa-camera", "Tirar fotos (material + cliente)");
                 add("Conferência", "ver", "fa-eye", "Detalhes da conferência");
                 etiquetasExpedicao();
-                if (CE_IS_ADMIN && cfg.podeCorrigirNf) add("Ajustes", "corrigir-nf", "fa-file-pen", "Corrigir NF");
+                if (CE_PODE.nfManual && cfg.podeCorrigirNf) add("Ajustes", "corrigir-nf", "fa-file-pen", "Corrigir NF");
             } else if (s === "romaneio" || s === "expedido") {
                 if (s === "romaneio" && o.romaneio) add("Expedição", "abrir-romaneio", "fa-receipt", "Abrir romaneio");
                 if (s === "expedido" && o.romaneio && o.romaneio.canhoto_pendente) {
@@ -1179,7 +1180,7 @@
                 add("Conferência", "conferir", "fa-pen-to-square", "Editar conferência");
                 add("Conferência", "fotos", "fa-camera", "Tirar fotos (material + cliente)");
                 add("Conferência", "ver", "fa-eye", "Detalhes");
-                if (s === "conferido" && CE_IS_ADMIN && cfg.podeInformarNf) {
+                if (s === "conferido" && CE_PODE.nfManual && cfg.podeInformarNf) {
                     add("Ajustes", "informar-nf", "fa-file-circle-plus", "Informar NF manualmente");
                 }
             } else {
@@ -1198,7 +1199,7 @@
             if (cfg.podeAlterarVolumes && s !== "expedido" && s !== "finalizado_sem_conf") {
                 add("Ajustes", "alterar-volumes", "fa-boxes-stacked", "Alterar qtde. de volumes");
             }
-            if (CE_IS_ADMIN) add("", "excluir", "fa-trash", "Excluir ordem", true);
+            if (CE_PODE.excluir) add("", "excluir", "fa-trash", "Excluir ordem", true);
             return lista;
         }
 
@@ -2175,10 +2176,10 @@
                 const bPendentes = el("btn-imprimir-pendentes");
                 if (bPendentes) bPendentes.style.display = (o.editavel && ["pendente", "faturado_sem_conf"].includes(o.status_slug)) ? "" : "none";
 
-                if (CE_IS_ADMIN) {
-                    const podeEstornar = ["conferido", "faturado", "finalizado_sem_conf"].includes(o.status_slug);
-                    const podeFinalizarSem = !["expedido", "finalizado_sem_conf"].includes(o.status_slug);
-                    const podeSeguirSemContagem = ["pendente", "faturado_sem_conf"].includes(o.status_slug);
+                if (CE_PODE.estornar || CE_PODE.finalizarSem || CE_PODE.seguirSem) {
+                    const podeEstornar = CE_PODE.estornar && ["conferido", "faturado", "finalizado_sem_conf"].includes(o.status_slug);
+                    const podeFinalizarSem = CE_PODE.finalizarSem && !["expedido", "finalizado_sem_conf"].includes(o.status_slug);
+                    const podeSeguirSemContagem = CE_PODE.seguirSem && ["pendente", "faturado_sem_conf"].includes(o.status_slug);
                     const bEst = el("btn-estornar-conf");
                     const bSem = el("btn-finalizar-sem-conf");
                     const bSeguir = el("btn-seguir-sem-contagem");
@@ -2400,7 +2401,7 @@
         }
 
         async function corrigirNf(cod) {
-            if (!CE_IS_ADMIN || !cod) return;
+            if (!CE_PODE.nfManual || !cod) return;
             const numeroNovo = await pedirMotivo({
                 title: "Corrigir NF",
                 sub: "Ação de Admin — corrige o número da NF desta ordem (ex.: nota cancelada/reemitida) <b>sem</b> apagar a conferência e os pesos já registrados. O número informado será validado no ERP.",
@@ -2423,7 +2424,7 @@
         }
 
         async function informarNf(cod) {
-            if (!CE_IS_ADMIN || !cod) return;
+            if (!CE_PODE.nfManual || !cod) return;
             const numeroNf = await pedirMotivo({
                 title: "Informar NF manualmente",
                 sub: "Ação de Admin — informe manualmente o número da NF desta ordem (ex.: a solicitação de faturamento foi excluída na origem antes da NF ser emitida). O número será validado no ERP e a ordem passará para Faturado.",
@@ -2469,7 +2470,7 @@
         }
 
         async function excluirOrdem(cod) {
-            if (!CE_IS_ADMIN || !cod) return;
+            if (!CE_PODE.excluir || !cod) return;
             const motivo = await pedirMotivo({
                 title: "Excluir ordem",
                 sub: "Ação de Admin — a ordem some desta tela, mas o histórico de conferência continua registrado.",
@@ -2492,7 +2493,7 @@
         }
 
         async function finalizarSemConferencia() {
-            if (!currentOrdem || !CE_IS_ADMIN) return;
+            if (!currentOrdem || !CE_PODE.finalizarSem) return;
             const motivo = await pedirMotivo();
             if (motivo === null) return; // cancelou
 
@@ -2513,7 +2514,7 @@
         }
 
         async function seguirSemContagem() {
-            if (!currentOrdem || !CE_IS_ADMIN) return;
+            if (!currentOrdem || !CE_PODE.seguirSem) return;
             const motivo = await pedirMotivo({
                 title: "Seguir para faturamento sem contagem",
                 sub: "Ação de Admin — a ordem <b>pula a contagem física</b> e segue direto para <b>Aguardando faturamento</b>. O restante do processo continua normal.",
@@ -2540,7 +2541,7 @@
         }
 
         async function estornarConferencia() {
-            if (!currentOrdem || !CE_IS_ADMIN) return;
+            if (!currentOrdem || !CE_PODE.estornar) return;
             const emFaturado = currentOrdem.status_slug === "faturado";
             const motivo = await pedirMotivo({
                 title: emFaturado ? "Habilitar correção em Faturado" : "Estornar conferência",
@@ -2673,7 +2674,7 @@
                 });
             }
         }
-        if (CE_IS_ADMIN) {
+        {
             const bSem = el("btn-finalizar-sem-conf");
             if (bSem) bSem.addEventListener("click", finalizarSemConferencia);
             const bEst = el("btn-estornar-conf");

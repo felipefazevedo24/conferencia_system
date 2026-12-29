@@ -222,7 +222,10 @@ const btnAbrirCamera = document.getElementById("btn-abrir-camera");
 const btnEscolherFotos = document.getElementById("btn-escolher-fotos");
 const btnSalvar = document.getElementById("btn-salvar-conferencia");
 const toastEl = document.getElementById("expedicao-toast");
-const isAdmin = {{ "true" if is_admin else "false" }};
+// Ações que eram só do Admin: cada uma tem permissão própria.
+    const podeEstorno = {{ "true" if can_access("MANAGE_EXPEDICAO_REGISTRO_ESTORNO") else "false" }};
+    const podeExcluirRegistro = {{ "true" if can_access("MANAGE_EXPEDICAO_REGISTRO_EXCLUIR") else "false" }};
+    const podeExcluirAnexos = {{ "true" if can_access("MANAGE_EXPEDICAO_REGISTRO_ANEXOS") else "false" }};
 let toastTimer = null;
 
 const btnSemConferencia = document.getElementById("btn-sem-conferencia");
@@ -638,7 +641,7 @@ function renderHistorico(data) {
                <div class="exp-fotos-wrap"><div class="eui-photos">${registro.fotos.map(foto => `
                     <div class="eui-photo">
                         <a href="${foto.url}" target="_blank" rel="noopener noreferrer" title="${foto.nome}"><img src="${foto.url}" alt="${foto.nome}"></a>
-                        ${isAdmin ? `<button class="eui-photo__rm" type="button" data-action="delete-foto" data-id="${registro.id}" data-foto-id="${foto.id}" title="Excluir foto"><i class="fas fa-times"></i></button>` : ""}
+                        ${podeExcluirAnexos ? `<button class="eui-photo__rm" type="button" data-action="delete-foto" data-id="${registro.id}" data-foto-id="${foto.id}" title="Excluir foto"><i class="fas fa-times"></i></button>` : ""}
                     </div>
                `).join("")}</div></div>`
             : `<div class="eui-caption"><i class="fas fa-image" style="opacity:0.5;margin-right:6px;"></i>Sem fotos anexadas.</div>`;
@@ -667,7 +670,7 @@ function renderHistorico(data) {
                 <div class="eui-callout eui-callout--success" style="gap:12px;">
                     <a href="${registro.canhoto_url}" target="_blank"><img src="${registro.canhoto_url}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;display:block;" alt="Canhoto"></a>
                     <div style="flex:1;"><strong><i class="fas fa-check-circle"></i> Canhoto anexado</strong><div style="margin-top:2px;font-size:11px;opacity:0.85;">${registro.canhoto_uploaded_at || "---"} por ${registro.canhoto_uploaded_by || "---"}</div></div>
-                    ${isAdmin ? `<button class="eui-btn eui-btn--danger eui-btn--sm" type="button" data-action="delete-canhoto" data-id="${registro.id}"><i class="fas fa-trash"></i> Excluir</button>` : ""}
+                    ${podeExcluirAnexos ? `<button class="eui-btn eui-btn--danger eui-btn--sm" type="button" data-action="delete-canhoto" data-id="${registro.id}"><i class="fas fa-trash"></i> Excluir</button>` : ""}
                 </div>`;
         }
 
@@ -698,9 +701,9 @@ function renderHistorico(data) {
             if (!aguardando) {
                 primaryAction += `<button class="eui-btn eui-btn--ghost eui-btn--sm" data-action="status" data-id="${registro.id}" data-status-slug="expedido" data-status-label="Expedido"><i class="fas fa-truck"></i> Expedir</button>`;
             }
-        } else if (aguardando && isAdmin && registro.estorno_pendente) {
+        } else if (aguardando && podeEstorno && registro.estorno_pendente) {
             primaryAction = `<button class="eui-btn eui-btn--success eui-btn--sm" data-action="admin-estorno" data-estorno-id="${registro.estorno_pendente.id}" data-orcamento="${registro.orcamento}" data-motivo="${registro.estorno_pendente.motivo}" data-solicitante="${registro.estorno_pendente.solicitante}"><i class="fas fa-user-shield"></i> Aprovar estorno</button>`;
-        } else if (aguardando && !isAdmin) {
+        } else if (aguardando && !podeEstorno) {
             primaryAction = `<span class="eui-badge eui-badge--warning"><i class="fas fa-clock"></i> Aguardando admin</span>`;
         }
 
@@ -708,13 +711,13 @@ function renderHistorico(data) {
         const menuItems = [];
         menuItems.push(`<button data-action="romaneio" data-id="${registro.id}"><i class="fas fa-print"></i> Romaneio</button>`);
         if ((expedido || finalizado) && !aguardando) {
-            if (isAdmin) {
+            if (podeEstorno) {
                 menuItems.push(`<button data-action="status" data-id="${registro.id}" data-status-slug="pendente_expedicao" data-status-label="Pendente de expedição"><i class="fas fa-undo"></i> Voltar para pendente</button>`);
             } else {
                 menuItems.push(`<button data-action="solicitar-estorno" data-id="${registro.id}" data-orcamento="${registro.orcamento}" class="is-danger"><i class="fas fa-undo-alt"></i> Solicitar estorno</button>`);
             }
         }
-        if (isAdmin) {
+        if (podeExcluirRegistro) {
             if (menuItems.length > 1) menuItems.push(`<div class="eui-kebab__divider"></div>`);
             menuItems.push(`<button data-action="delete" data-id="${registro.id}" data-orcamento="${registro.orcamento}" class="is-danger"><i class="fas fa-trash"></i> Excluir registro</button>`);
         }

@@ -291,7 +291,7 @@ def upload_fotos_preexpedicao_st(cod_ordem_compra):
 
 
 @expedicao_st_bp.route("/api/expedicao/conf-cega-st/ordens/<path:cod_ordem_compra>", methods=["DELETE"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_EXCLUIR_ORDEM")
 def excluir_ordem_conf_st(cod_ordem_compra):
     """Exclui (soft-delete) uma ordem ST do dashboard/fila. Mesma logica do
     FAT (ver expedicao_fat_routes.py::excluir_ordem_conf_cega): a linha e o
@@ -819,7 +819,7 @@ def salvar_parcial_conf_st(cod_ordem_compra):
     "/api/expedicao/conf-cega-st/ordens/<path:cod_ordem_compra>/finalizar-sem-conferencia",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_FINALIZAR_SEM_CONFERENCIA")
 def finalizar_sem_conferencia_st(cod_ordem_compra):
     """Encerra a ordem ST SEM conferencia fisica (acao exclusiva de Admin).
 
@@ -868,7 +868,7 @@ def finalizar_sem_conferencia_st(cod_ordem_compra):
     "/api/expedicao/conf-cega-st/ordens/<path:cod_ordem_compra>/seguir-sem-contagem",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_SEGUIR_SEM_CONTAGEM")
 def seguir_sem_contagem_st(cod_ordem_compra):
     """Admin: pula a contagem e envia a ordem ST direto para 'Aguardando faturamento'.
 
@@ -1058,7 +1058,7 @@ def expedir_sem_conferencia_st(cod_ordem_compra):
     "/api/expedicao/conf-cega-st/ordens/<path:cod_ordem_compra>/estornar-conferencia",
     methods=["POST"],
 )
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_ESTORNAR_CONFERENCIA")
 def estornar_conferencia_st(cod_ordem_compra):
     """Estorna a conferencia de uma ordem ST (acao exclusiva de Admin).
 
@@ -1144,7 +1144,7 @@ def estornar_conferencia_st(cod_ordem_compra):
 
 
 @expedicao_st_bp.route("/api/expedicao/conf-cega-st/ordens/<path:cod_ordem_compra>/informar-nf", methods=["POST"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_NF_MANUAL")
 def informar_nf_ordem_st(cod_ordem_compra):
     """Informa manualmente o numero da NF de uma ordem ST ja Conferida,
     faturando-a (acao exclusiva de Admin).

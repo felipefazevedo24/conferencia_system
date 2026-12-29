@@ -9147,7 +9147,7 @@ def atualizar_status_conferencia_simples(registro_id):
     status_slug = (payload.get("status_slug") or "").strip().lower()
     motivo = (payload.get("motivo") or "").strip()
     usuario = session.get("username") or "desconhecido"
-    is_admin = session.get("role") == "Admin"
+    is_admin = has_permission("MANAGE_EXPEDICAO_REGISTRO_ESTORNO")
     agora = agora_br()
 
     if status_slug == "expedido":
@@ -9227,7 +9227,7 @@ def atualizar_status_conferencia_simples(registro_id):
 
 
 @api_bp.route("/api/expedicao/conferencia-simples/estorno/<int:estorno_id>/<acao>", methods=["POST"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_REGISTRO_ESTORNO")
 def decidir_estorno_conferencia_simples(estorno_id, acao):
     """Admin aprova ou rejeita uma solicitação de estorno."""
     acao = (acao or "").lower().strip()
@@ -9601,7 +9601,7 @@ def obter_foto_conferencia_simples(registro_id, foto_id):
 
 
 @api_bp.route("/api/expedicao/conferencia-simples/<int:registro_id>/foto/<int:foto_id>", methods=["DELETE"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_REGISTRO_ANEXOS")
 def excluir_foto_conferencia_simples(registro_id, foto_id):
     """Exclui uma foto de um registro de conferência simples."""
     foto = ExpedicaoConferenciaSimplesFoto.query.filter_by(
@@ -9633,7 +9633,7 @@ def excluir_foto_conferencia_simples(registro_id, foto_id):
 
 
 @api_bp.route("/api/expedicao/conferencia-simples/<int:registro_id>/canhoto", methods=["DELETE"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_REGISTRO_ANEXOS")
 def excluir_canhoto_conferencia_simples(registro_id):
     """Exclui o canhoto de um registro de conferência simples."""
     registro = ExpedicaoConferenciaSimples.query.get(registro_id)
@@ -9675,7 +9675,7 @@ def excluir_canhoto_conferencia_simples(registro_id):
 
 
 @api_bp.route("/api/expedicao/conferencia-simples/<int:registro_id>", methods=["DELETE"])
-@roles_required("Admin")
+@permission_required("MANAGE_EXPEDICAO_REGISTRO_EXCLUIR")
 def excluir_registro_conferencia_simples(registro_id):
     """Exclui um registro de conferência simples e suas fotos/estornos."""
     registro = ExpedicaoConferenciaSimples.query.get(registro_id)
