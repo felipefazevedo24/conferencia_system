@@ -36,9 +36,9 @@
     })();
     </script>
     <title>{% block title %}Columbia Sync{% endblock %}</title>
-    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon16x16.png?v=20260402-2">
-    <link rel="shortcut icon" href="/static/favicon16x16.png?v=20260402-2">
-    <link rel="apple-touch-icon" href="/static/favicon16x16.png?v=20260402-2">
+    <link rel="icon" type="image/svg+xml" href="/static/brand/favicon.svg?v=20261229">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png?v=20261229">
+    <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png?v=20261229">
     <link rel="manifest" href="/static/manifest.webmanifest">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1149,6 +1149,7 @@ if ("serviceWorker" in navigator) {
 <link rel="stylesheet" href="{{ url_for('static', filename='css/bia_alerta.css') }}?v=1">
 <script src="{{ url_for('static', filename='js/bia_alerta.js') }}?v=1" defer></script>
 {% endif %}
+
 
 <!-- ===== Bia — assistente virtual (disponível em todas as páginas) ===== -->
 <button id="bia-toggle" class="bia-launcher" type="button" title="Falar com a Bia" aria-label="Assistente Bia" aria-expanded="false">
